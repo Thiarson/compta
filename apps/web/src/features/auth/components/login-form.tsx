@@ -1,15 +1,12 @@
-import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { getFieldErrors, toastFormError } from '@/lib/api-error';
+import { getFieldErrors } from '@/lib/api-error';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { useLogin } from '@/features/auth/auth.hooks';
-
-import type { SubmitEvent } from 'react';
+import { useLoginForm } from '@/features/auth/hooks/use-login-form';
 
 export function LoginForm({
   className,
@@ -17,20 +14,8 @@ export function LoginForm({
   onSuccess,
   ...props
 }: React.ComponentProps<'div'> & { redirect?: string; onSuccess?: () => void }) {
-  const login = useLogin();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    login.mutate(
-      { email, password },
-      {
-        onSuccess,
-        onError: toastFormError,
-      },
-    );
-  }
+  const { email, setEmail, password, setPassword, handleSubmit, error, isPending } =
+    useLoginForm(onSuccess);
 
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
@@ -53,7 +38,7 @@ export function LoginForm({
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
-                <FieldError errors={getFieldErrors(login.error, 'email')} />
+                <FieldError errors={getFieldErrors(error, 'email')} />
               </Field>
               <Field>
                 <div className="flex items-center">
@@ -73,11 +58,11 @@ export function LoginForm({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
-                <FieldError errors={getFieldErrors(login.error, 'password')} />
+                <FieldError errors={getFieldErrors(error, 'password')} />
               </Field>
               <Field>
-                <Button type="submit" disabled={login.isPending}>
-                  {login.isPending ? 'Logging in...' : 'Login'}
+                <Button type="submit" disabled={isPending}>
+                  {isPending ? 'Logging in...' : 'Login'}
                 </Button>
                 <FieldDescription className="text-center">
                   Don&apos;t have an account?{' '}

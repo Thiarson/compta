@@ -11,6 +11,7 @@ import {
   mockSession,
   verifiedUser,
 } from '@test/helpers/handlers';
+import { mockDownloads } from '@test/helpers/downloads';
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
@@ -289,5 +290,58 @@ describe('Deleting a transaction', () => {
 
     expect(await within(dialog).findByText('Transaction not found')).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
+  });
+
+  it('does not carry a failure over to another transaction', async () => {
+    const { user } = await renderDashboard();
+    server.use(
+      http.delete(apiUrl('/transactions/t2'), () =>
+        apiError(404, 'NOT_FOUND', 'Transaction not found'),
+      ),
+    );
+    const failed = await openDeleteDialog(user, 'Groceries');
+    await user.click(within(failed).getByRole('button', { name: 'Delete' }));
+    await within(failed).findByText('Transaction not found');
+    await user.click(within(failed).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    const dialog = await openDeleteDialog(user, 'Salary');
+
+    expect(within(dialog).queryByText('Transaction not found')).toBeNull();
+  });
+});
+
+describe('Exporting', () => {
+  it('downloads the workbook, with the button disabled while it is being built', async () => {
+    const { saved } = mockDownloads();
+    const gate = createGate();
+    const { user } = await renderDashboard();
+    server.use(
+      http.get(apiUrl('/export'), async () => {
+        await gate.opened;
+        return new HttpResponse('workbook');
+      }),
+    );
+    const button = await screen.findByRole('button', { name: 'Export' });
+
+    await user.click(button);
+
+    await waitFor(() => expect(button).toBeDisabled());
+    gate.open();
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(saved.map((download) => download.filename)).toEqual(['compta-2025-06-15.xlsx']);
+  });
+
+  it('shows the API message when the export fails', async () => {
+    const { saved } = mockDownloads();
+    const { user } = await renderDashboard();
+    server.use(
+      http.get(apiUrl('/export'), () => apiError(429, 'TOO_MANY_REQUESTS', 'Too many exports')),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
+
+    expect(await screen.findByText('Too many exports')).toBeInTheDocument();
+    expect(saved).toEqual([]);
   });
 });

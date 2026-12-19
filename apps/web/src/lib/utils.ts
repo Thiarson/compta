@@ -35,3 +35,12 @@ export function toIsoDate(date: Date) {
 export function isSameDay(a: Date, b: Date) {
   return toIsoDate(a) === toIsoDate(b);
 }
+
+export function downloadFile(file: Blob, filename: string) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

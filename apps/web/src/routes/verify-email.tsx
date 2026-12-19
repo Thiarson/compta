@@ -1,7 +1,7 @@
 import { ApiError } from '@/lib/api-error';
 import { authApi } from '@/features/auth/auth.api';
 import { VerifyEmailPage } from '@/pages/VerifyEmail';
-import { VerifyingEmail } from '@/components/auth/verify-email';
+import { VerifyingEmail } from '@/features/auth/components/verify-email';
 import { sessionQueryOptions } from '@/features/auth/auth.queries';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { validateVerifyEmailSearch } from '@/features/auth/auth.search';

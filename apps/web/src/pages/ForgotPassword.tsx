@@ -1,11 +1,10 @@
-import { ForgotPasswordForm } from '@/components/auth/forgot-password';
+import { CenteredPage } from '@/components/layout/centered-page';
+import { ForgotPasswordForm } from '@/features/auth/components/forgot-password-form';
 
 export function ForgotPasswordPage() {
   return (
-    <main className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <ForgotPasswordForm />
-      </div>
-    </main>
+    <CenteredPage>
+      <ForgotPasswordForm />
+    </CenteredPage>
   );
 }

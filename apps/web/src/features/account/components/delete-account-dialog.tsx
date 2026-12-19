@@ -1,7 +1,3 @@
-'use client';
-
-import * as React from 'react';
-
 import {
   AlertDialog,
   AlertDialogContent,
@@ -13,35 +9,28 @@ import {
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { useDeleteAccount } from '@/features/account/account.hooks';
+import { useDeleteAccountConfirmation } from '@/features/account/hooks/use-delete-account-confirmation';
 
-import type { AllAccountsResponse } from '@compta/contracts';
+import type { Account } from '@/features/account/account.hooks';
 
 export function DeleteAccountDialog({
   account,
   onOpenChange,
   onDeleted,
 }: {
-  account: AllAccountsResponse[number] | null;
+  account: Account | null;
   onOpenChange: (open: boolean) => void;
   onDeleted: (accountId: string) => void;
 }) {
-  const deleteAccount = useDeleteAccount();
-  const [confirmText, setConfirmText] = React.useState('');
-
-  const isConfirmed = account !== null && confirmText.trim() === account.category;
-
-  async function handleConfirm() {
-    if (!account || !isConfirmed) return;
-
-    try {
-      await deleteAccount.mutateAsync(account.id);
-      onDeleted(account.id);
-      onOpenChange(false);
-    } catch {
-      // surfaced via deleteAccount.isError below
-    }
-  }
+  const {
+    confirmText,
+    setConfirmText,
+    isConfirmed,
+    handleConfirm,
+    handleKeyDown,
+    error,
+    isPending,
+  } = useDeleteAccountConfirmation({ account, onOpenChange, onDeleted });
 
   return (
     <AlertDialog open={account !== null} onOpenChange={onOpenChange}>
@@ -62,15 +51,10 @@ export function DeleteAccountDialog({
             autoComplete="off"
             value={confirmText}
             onChange={(event) => setConfirmText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                handleConfirm();
-              }
-            }}
+            onKeyDown={handleKeyDown}
           />
         </Field>
-        {deleteAccount.isError && <FieldError>{deleteAccount.error.message}</FieldError>}
+        {error && <FieldError>{error.message}</FieldError>}
         <AlertDialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
@@ -78,9 +62,9 @@ export function DeleteAccountDialog({
           <Button
             variant="destructive"
             onClick={handleConfirm}
-            disabled={!isConfirmed || deleteAccount.isPending}
+            disabled={!isConfirmed || isPending}
           >
-            {deleteAccount.isPending ? 'Deleting...' : 'Delete account'}
+            {isPending ? 'Deleting...' : 'Delete account'}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

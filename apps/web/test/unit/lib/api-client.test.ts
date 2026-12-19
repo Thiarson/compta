@@ -133,6 +133,43 @@ describe('apiFetch response', () => {
   });
 });
 
+describe('apiFetch with responseType blob', () => {
+  it('returns the raw body, without parsing it', async () => {
+    server.use(http.get(url('/export'), () => new HttpResponse('PK not json')));
+
+    const file = await apiFetch<Blob>('/export', { responseType: 'blob' });
+
+    await expect(file.text()).resolves.toBe('PK not json');
+  });
+
+  it('still throws an ApiError built from the error body', async () => {
+    server.use(http.get(url('/export'), () => errorResponse(429, 'TOO_MANY_REQUESTS', 'Slow')));
+
+    await expect(apiFetch('/export', { responseType: 'blob' })).rejects.toMatchObject({
+      status: 429,
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Slow',
+    });
+  });
+
+  it('refreshes after a 401 and returns the file from the retry', async () => {
+    const refresh = mockRefresh();
+    server.use(
+      http.get(url('/export'), ({ request }) =>
+        request.headers.get('authorization') === 'Bearer fresh'
+          ? new HttpResponse('file')
+          : errorResponse(401, 'UNAUTHORIZED'),
+      ),
+    );
+    setAccessToken('expired');
+
+    const file = await apiFetch<Blob>('/export', { responseType: 'blob' });
+
+    await expect(file.text()).resolves.toBe('file');
+    expect(refresh.count).toBe(1);
+  });
+});
+
 describe('apiFetch 401 handling', () => {
   it('refreshes once, then retries the request with the new token', async () => {
     const refresh = mockRefresh();

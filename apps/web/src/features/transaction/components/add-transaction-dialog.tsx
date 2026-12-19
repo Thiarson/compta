@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 import {
   Dialog,
   DialogContent,
@@ -11,7 +9,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { toIsoDate } from '@/lib/utils';
 import {
   Select,
   SelectContent,
@@ -19,10 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
+
 import type { TransactionType } from '@/features/transaction/transaction.hooks';
 import type { AddTransactionBody } from '@compta/contracts';
-
-import type { SubmitEvent } from 'react';
 
 export function AddTransactionDialog({
   open,
@@ -37,43 +34,17 @@ export function AddTransactionDialog({
   onSubmit: (input: AddTransactionBody) => void;
   defaultDate?: string;
 }) {
-  const [type, setType] = React.useState<TransactionType>('expense');
-  const [amount, setAmount] = React.useState('');
-  const [description, setDescription] = React.useState('');
-  const [date, setDate] = React.useState(defaultDate ?? toIsoDate(new Date()));
-  const [touched, setTouched] = React.useState(false);
-  const [prevOpen, setPrevOpen] = React.useState(open);
-
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    if (open) {
-      // each opening starts a fresh transaction
-      setType('expense');
-      setAmount('');
-      setDescription('');
-      setTouched(false);
-      setDate(defaultDate ?? toIsoDate(new Date()));
-    }
-  }
-
-  const parsedAmount = Number(amount);
-  const isAmountValid = amount.trim() !== '' && Number.isFinite(parsedAmount) && parsedAmount > 0;
-  const isValid = isAmountValid && date !== '';
-
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setTouched(true);
-    if (!isValid) return;
-
-    onSubmit({
-      accountId: defaultAccountId,
-      type,
-      amount: Math.round(parsedAmount),
-      description: description.trim() || (type === 'income' ? 'Income' : 'Expense'),
-      date,
-    });
-    onOpenChange(false);
-  }
+  const {
+    type,
+    setType,
+    amount,
+    setAmount,
+    description,
+    setDescription,
+    showAmountError,
+    isSubmitDisabled,
+    handleSubmit,
+  } = useAddTransactionForm({ open, onOpenChange, defaultAccountId, onSubmit, defaultDate });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -108,9 +79,9 @@ export function AddTransactionDialog({
               placeholder="0"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              aria-invalid={touched && !isAmountValid}
+              aria-invalid={showAmountError}
             />
-            {touched && !isAmountValid && <FieldError>Amount must be greater than 0</FieldError>}
+            {showAmountError && <FieldError>Amount must be greater than 0</FieldError>}
           </Field>
 
           <Field>
@@ -125,7 +96,7 @@ export function AddTransactionDialog({
           </Field>
 
           <DialogFooter showCloseButton>
-            <Button type="submit" disabled={touched && !isValid}>
+            <Button type="submit" disabled={isSubmitDisabled}>
               Add transaction
             </Button>
           </DialogFooter>

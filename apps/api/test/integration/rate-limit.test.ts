@@ -8,14 +8,15 @@ let ipCount = 0;
 /** An IP no other test uses, so every test starts with a full rate-limit budget. */
 const freshIp = () => `192.0.2.${++ipCount}`;
 
-/** Per-route limits from auth.route.ts. Invalid bodies are fine: limits apply before validation. */
+/** Per-route limits from the route files. Invalid requests are fine: limits apply first. */
 const LIMITED_ROUTES = [
-  { url: `${API}/auth/register`, max: 5 },
-  { url: `${API}/auth/login`, max: 10 },
-  { url: `${API}/auth/resend-verification`, max: 3 },
-  { url: `${API}/auth/forgot-password`, max: 3 },
-  { url: `${API}/auth/reset-password`, max: 5 },
-];
+  { method: 'POST', url: `${API}/auth/register`, max: 5 },
+  { method: 'POST', url: `${API}/auth/login`, max: 10 },
+  { method: 'POST', url: `${API}/auth/resend-verification`, max: 3 },
+  { method: 'POST', url: `${API}/auth/forgot-password`, max: 3 },
+  { method: 'POST', url: `${API}/auth/reset-password`, max: 5 },
+  { method: 'GET', url: `${API}/export`, max: 10 },
+] as const;
 const GLOBAL_MAX = 100;
 
 describe('rate limiting', () => {
@@ -30,12 +31,14 @@ describe('rate limiting', () => {
     return responses;
   }
 
-  describe.each(LIMITED_ROUTES)('POST $url', ({ url, max }) => {
+  describe.each(LIMITED_ROUTES)('$method $url', ({ method, url, max }) => {
     it(`allows ${max} requests, then answers 429 in the standard error shape`, async () => {
       const ip = freshIp();
 
-      const allowed = await send(max, ip, { method: 'POST', url, payload: {} });
-      const [blocked] = await send(1, ip, { method: 'POST', url, payload: {} });
+      const request = { method, url, payload: method === 'POST' ? {} : undefined };
+
+      const allowed = await send(max, ip, request);
+      const [blocked] = await send(1, ip, request);
 
       expect(allowed.map((r) => r.statusCode)).not.toContain(429);
       expect(blocked.statusCode).toBe(429);

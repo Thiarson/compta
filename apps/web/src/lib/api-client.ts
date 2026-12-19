@@ -17,10 +17,14 @@ function parseJson(text: string): unknown {
   }
 }
 
-type RequestOptions = Omit<RequestInit, 'body'> & { body?: unknown };
+type RequestOptions = Omit<RequestInit, 'body'> & {
+  body?: unknown;
+  // 'blob' returns the raw response (file downloads); errors are still parsed as JSON
+  responseType?: 'json' | 'blob';
+};
 
 async function request<T>(path: string, options: RequestOptions): Promise<T> {
-  const { body, headers, ...rest } = options;
+  const { body, headers, responseType, ...rest } = options;
   const token = getAccessToken();
 
   const res = await fetch(`${API_URL}${path}`, {
@@ -34,6 +38,10 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
     credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  if (res.ok && responseType === 'blob') {
+    return (await res.blob()) as T;
+  }
 
   // No body to parse for empty responses (e.g. 202 Accepted, 204 No Content)
   const text = await res.text();

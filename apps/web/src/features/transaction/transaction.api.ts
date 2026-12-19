@@ -12,5 +12,7 @@ export const transactionApi = {
   createNewTransaction: (body: AddTransactionBody) =>
     apiFetch<AddTransactionResponse>('/transactions', { method: 'POST', body }),
 
+  exportWorkbook: () => apiFetch<Blob>('/export', { responseType: 'blob' }),
+
   deleteTransaction: (id: string) => apiFetch<void>(`/transactions/${id}`, { method: 'DELETE' }),
 };

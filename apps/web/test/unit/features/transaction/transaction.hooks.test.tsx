@@ -1,13 +1,15 @@
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { mockDownloads } from '@test/helpers/downloads';
 import { renderHookWithProviders } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
 import {
   useCreateTransaction,
   useDeleteTransaction,
+  useExportWorkbook,
   useTransactions,
 } from '@/features/transaction/transaction.hooks';
 
@@ -119,5 +121,33 @@ describe('useDeleteTransaction', () => {
 
     await waitFor(() => expect(result.current.remove.isError).toBe(true));
     expect(transactions.fetches).toBe(1);
+  });
+});
+
+describe('useExportWorkbook', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("downloads the workbook, named after today's date", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2025, 5, 15, 12, 0));
+    const { saved, createObjectURL } = mockDownloads();
+    server.use(http.get(url('/export'), () => new HttpResponse('workbook')));
+    const { result } = renderHookWithProviders(() => useExportWorkbook());
+
+    await act(() => result.current.mutateAsync());
+
+    expect(saved.map((download) => download.filename)).toEqual(['compta-2025-06-15.xlsx']);
+    await expect(createObjectURL.mock.calls[0][0].text()).resolves.toBe('workbook');
+  });
+
+  it('downloads nothing when the request fails', async () => {
+    const { saved } = mockDownloads();
+    server.use(http.get(url('/export'), serverError));
+    const { result } = renderHookWithProviders(() => useExportWorkbook());
+
+    await act(() => result.current.mutateAsync().catch(() => {}));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(saved).toEqual([]);
   });
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCurrency, getInitials, isSameDay, toIsoDate } from '@/lib/utils';
+import { mockDownloads } from '@test/helpers/downloads';
+
+import { downloadFile, formatCurrency, getInitials, isSameDay, toIsoDate } from '@/lib/utils';
 
 // Intl output uses non-breaking spaces; compare with plain ones.
 const plain = (text: string) => text.replace(/\s/g, ' ');
@@ -43,5 +45,18 @@ describe('getInitials', () => {
 
   it('handles a single word and surrounding whitespace', () => {
     expect(getInitials('  jane  ')).toBe('J');
+  });
+});
+
+describe('downloadFile', () => {
+  it('saves the file under the given name, then releases its URL', () => {
+    const { saved, createObjectURL, revokeObjectURL } = mockDownloads();
+    const file = new Blob(['content']);
+
+    downloadFile(file, 'report.xlsx');
+
+    expect(createObjectURL).toHaveBeenCalledWith(file);
+    expect(saved).toEqual([{ filename: 'report.xlsx', href: 'blob:download' }]);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:download');
   });
 });

@@ -1,9 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email and records a first transaction', async ({
+test('a new user signs up, verifies their email, records a transaction and exports it', async ({
   page,
 }) => {
   const email = newEmail();
@@ -29,4 +30,13 @@ test('a new user signs up, verifies their email and records a first transaction'
   await addTransaction(page, { amount: 1500, description: 'Lunch' });
 
   await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1500));
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const download = await downloading;
+
+  expect(download.suggestedFilename()).toMatch(/^compta-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  // an xlsx file is a zip archive, which starts with "PK"
+  const file = await readFile(await download.path());
+  expect(file.subarray(0, 2).toString()).toBe('PK');
 });
