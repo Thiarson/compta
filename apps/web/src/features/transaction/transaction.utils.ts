@@ -18,6 +18,12 @@ export function summarizeTransactions(transactions: Transaction[]) {
   return { income, expense, balance: income - expense };
 }
 
+// Only the given accounts count: the cache keeps a deleted account's transactions until a refetch.
+export function balanceOf(accounts: { id: string }[], transactions: Transaction[]) {
+  const ids = new Set(accounts.map((account) => account.id));
+  return summarizeTransactions(transactions.filter((t) => ids.has(t.accountId))).balance;
+}
+
 const normalize = (text: string) =>
   text
     .normalize('NFD')

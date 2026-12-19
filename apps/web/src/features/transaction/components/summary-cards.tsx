@@ -1,4 +1,4 @@
-import { ArrowDownCircleIcon, ArrowUpCircleIcon, ScaleIcon } from 'lucide-react';
+import { ArrowDownCircleIcon, ArrowUpCircleIcon, ScaleIcon, WalletIcon } from 'lucide-react';
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -7,13 +7,35 @@ export function SummaryCards({
   balance,
   income,
   expense,
+  totalBalance,
 }: {
   balance: number;
   income: number;
   expense: number;
+  totalBalance?: number;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div
+      className={cn(
+        'grid gap-4 sm:grid-cols-2',
+        totalBalance === undefined ? 'lg:grid-cols-3' : 'xl:grid-cols-4',
+      )}
+    >
+      {totalBalance !== undefined && (
+        <Card className="ring-2 ring-primary">
+          <CardHeader>
+            <CardDescription className="flex items-center gap-1.5 font-medium text-foreground">
+              <WalletIcon className="size-4" />
+              All accounts
+            </CardDescription>
+            <CardTitle
+              className={cn('text-2xl font-heading', totalBalance < 0 && 'text-destructive')}
+            >
+              {formatCurrency(totalBalance)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardDescription className="flex items-center gap-1.5">

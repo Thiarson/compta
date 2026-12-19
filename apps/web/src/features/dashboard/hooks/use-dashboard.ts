@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useActiveAccount } from '@/features/account/hooks/use-active-account';
 import { useCreateTransaction, useTransactions } from '@/features/transaction/transaction.hooks';
-import { summarizeTransactions } from '@/features/transaction/transaction.utils';
+import { balanceOf, summarizeTransactions } from '@/features/transaction/transaction.utils';
 import { toastApiError } from '@/lib/api-error';
 import { toIsoDate } from '@/lib/utils';
 
@@ -24,6 +24,13 @@ export function useDashboard() {
         (transaction) => transaction.accountId === activeAccount.id,
       )
     : [];
+
+  // With a single account the total would only repeat its balance.
+  const accounts = accountsQuery.data ?? [];
+  const totalBalance =
+    activeAccount && accounts.length > 1
+      ? balanceOf(accounts, transactionsQuery.data ?? [])
+      : undefined;
 
   const selectedIsoDate = toIsoDate(selectedDate);
   // Income first; the sort is stable, so each type keeps the newest-first order.
@@ -48,6 +55,7 @@ export function useDashboard() {
     activeAccount,
     transactions,
     summary: summarizeTransactions(transactions),
+    totalBalance,
     selectedDate,
     setSelectedDate,
     selectedIsoDate,

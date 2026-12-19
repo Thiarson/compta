@@ -17,13 +17,23 @@ import { Button } from '@/components/ui/button';
 import { AddAccountDialog } from '@/features/account/components/add-account-dialog';
 import { DeleteAccountDialog } from '@/features/account/components/delete-account-dialog';
 import { useAccountSwitcher } from '@/features/account/hooks/use-account-switcher';
+import { cn, formatCurrency } from '@/lib/utils';
 import { ChevronsUpDownIcon, PlusIcon, Trash2Icon, WalletIcon } from 'lucide-react';
+
+function Balance({ amount }: { amount: number }) {
+  return (
+    <span className={cn('tabular-nums', amount < 0 && 'text-destructive')}>
+      {formatCurrency(amount)}
+    </span>
+  );
+}
 
 export function AccountSwitcher() {
   const { isMobile } = useSidebar();
   const {
     accounts,
     activeAccount,
+    balances,
     addAccountKey,
     addAccountOpen,
     setAddAccountOpen,
@@ -40,6 +50,8 @@ export function AccountSwitcher() {
   }
 
   const canDelete = accounts.length > 1;
+  // With a single account the total would only repeat its balance.
+  const total = accounts.length > 1 ? balances?.total : undefined;
 
   return (
     <SidebarMenu>
@@ -64,7 +76,7 @@ export function AccountSwitcher() {
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-fit"
+            className="w-fit min-w-56"
             align="start"
             side={isMobile ? 'bottom' : 'right'}
             sideOffset={4}
@@ -72,9 +84,19 @@ export function AccountSwitcher() {
             {accounts.length > 0 && (
               <>
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-xs text-muted-foreground">
-                    Accounts
-                  </DropdownMenuLabel>
+                  {total === undefined ? (
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      Accounts
+                    </DropdownMenuLabel>
+                  ) : (
+                    <>
+                      <DropdownMenuLabel className="flex justify-between gap-4 pr-10 pl-2 text-sm text-foreground">
+                        <span>Total</span>
+                        <Balance amount={total} />
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
                   {accounts.map((account) => (
                     <DropdownMenuItem
                       key={account.id}
@@ -85,6 +107,7 @@ export function AccountSwitcher() {
                         <WalletIcon className="size-4" />
                       </div>
                       <span className="flex-1 truncate">{account.category}</span>
+                      {balances && <Balance amount={balances.byAccountId.get(account.id) ?? 0} />}
                       {canDelete && (
                         <Button
                           variant="ghost"

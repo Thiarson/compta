@@ -26,6 +26,7 @@ export function DashboardPage() {
     activeAccount,
     transactions,
     summary,
+    totalBalance,
     selectedDate,
     setSelectedDate,
     selectedIsoDate,
@@ -54,7 +55,7 @@ export function DashboardPage() {
             <DashboardError onRetry={retry} />
           ) : activeAccount ? (
             <>
-              <SummaryCards {...summary} />
+              <SummaryCards {...summary} totalBalance={totalBalance} />
               <DayTransactions
                 date={selectedDate}
                 transactions={dayTransactions}

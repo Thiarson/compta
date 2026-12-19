@@ -94,11 +94,34 @@ describe('Dashboard summary', () => {
     expect(screen.getByText('3 500 Ar')).toBeInTheDocument();
   });
 
+  const card = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-slot=card]')!;
+
+  it('shows the total of all accounts on its own card', async () => {
+    await renderDashboard();
+    await screen.findByText('Salary');
+
+    // 6 500 in this account plus 99 999 in the other
+    expect(card('All accounts')).toHaveTextContent('106 499 Ar');
+    expect(card('Balance')).toHaveTextContent('6 500 Ar');
+  });
+
+  it('leaves the total out when there is only one account', async () => {
+    mockSession(verifiedUser);
+    mockAccounts([accounts[0]]);
+    mockTransactionStore(transactions);
+
+    await renderApp('/accounts/a1');
+
+    expect(await screen.findByText('6 500 Ar')).toBeInTheDocument();
+    expect(screen.queryByText('All accounts')).toBeNull();
+  });
+
   it('shows a negative balance as such', async () => {
     // dated another day, so only the balance card shows the amount
     await renderDashboard([tx('t1', 'a1', 'expense', 500, 'Coffee', '2025-06-10')]);
 
-    expect(await screen.findByText('-500 Ar')).toHaveClass('text-destructive');
+    await screen.findByText('Balance');
+    expect(within(card('Balance')).getByText('-500 Ar')).toHaveClass('text-destructive');
   });
 
   it('switches totals and list when another account is opened', async () => {

@@ -13,12 +13,26 @@ import {
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
-import type { AllAccountsResponse } from '@compta/contracts';
+import type { AllAccountsResponse, AllTransactionResponse } from '@compta/contracts';
 
 const twoAccounts = [
   { id: 'a1', category: 'Cash' },
   { id: 'a2', category: 'Bank' },
 ];
+
+const transaction = (
+  accountId: string,
+  type: 'income' | 'expense',
+  amount: number,
+): AllTransactionResponse[number] => ({
+  id: `${accountId}-${type}`,
+  accountId,
+  type,
+  amount,
+  description: null,
+  date: '2025-06-15',
+  createdAt: '2025-06-15T00:00:00.000Z',
+});
 
 // Serves a mutable account list and records what the switcher sends.
 function mockAccountStore(initial: AllAccountsResponse) {
@@ -41,11 +55,11 @@ function mockAccountStore(initial: AllAccountsResponse) {
   return store;
 }
 
-async function renderSwitcher(accounts = twoAccounts, path = '/accounts/a1') {
+async function renderSwitcher(accounts = twoAccounts, transactions: AllTransactionResponse = []) {
   mockSession(verifiedUser);
-  mockTransactions();
+  mockTransactions(transactions);
   const store = mockAccountStore(accounts);
-  const app = await renderApp(path);
+  const app = await renderApp('/accounts/a1');
   const user = userEvent.setup();
   return { ...app, store, user };
 }
@@ -63,6 +77,31 @@ describe('AccountSwitcher', () => {
 
     expect(within(menu).getByRole('menuitem', { name: /Cash/ })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: /Bank/ })).toBeInTheDocument();
+  });
+
+  it('shows the balance of each account and their total', async () => {
+    const { user } = await renderSwitcher(twoAccounts, [
+      transaction('a1', 'income', 10000),
+      transaction('a2', 'expense', 2500),
+    ]);
+
+    const menu = await openMenu(user, 'Cash');
+
+    expect(within(menu).getByRole('menuitem', { name: /Cash/ })).toHaveTextContent('10 000 Ar');
+    expect(within(menu).getByRole('menuitem', { name: /Bank/ })).toHaveTextContent('-2 500 Ar');
+    expect(within(menu).getByText('Total').parentElement).toHaveTextContent('7 500 Ar');
+  });
+
+  it('shows no amount while the transactions cannot be loaded', async () => {
+    mockSession(verifiedUser);
+    mockAccountStore(twoAccounts);
+    server.use(http.get(apiUrl('/transactions'), () => apiError(500, 'INTERNAL', 'Database down')));
+    await renderApp('/accounts/a1');
+
+    const menu = await openMenu(userEvent.setup(), 'Cash');
+
+    expect(within(menu).queryByText(/Ar$/)).toBeNull();
+    expect(within(menu).queryByText('Total')).toBeNull();
   });
 
   it('opens the chosen account', async () => {
@@ -209,6 +248,22 @@ describe('Deleting an account', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(store.deleted).toEqual(['a2']);
     expect(router.state.location.pathname).toBe('/accounts/a1');
+  });
+
+  it('takes the deleted account out of the total', async () => {
+    const accounts = [...twoAccounts, { id: 'a3', category: 'Savings' }];
+    const { user } = await renderSwitcher(accounts, [
+      transaction('a1', 'income', 1000),
+      transaction('a2', 'income', 5000),
+    ]);
+    const dialog = await openDeleteDialog(user, 'Bank');
+
+    await user.type(within(dialog).getByLabelText(/to confirm/), 'Bank');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete account' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    const menu = await openMenu(user, 'Cash');
+
+    expect(within(menu).getByText('Total').parentElement).toHaveTextContent('Total1 000 Ar');
   });
 
   it('moves to another account when the open one is deleted', async () => {
