@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { RedisContainer } from '@testcontainers/redis';
 
 import { API_ORIGIN, API_PORT, MAIL_PORT, MAIL_URL, WEB_URL } from './support/env';
 import { startMailServer } from './support/mail-server';
@@ -18,10 +19,13 @@ async function waitForApi(timeoutMs = 30_000) {
   throw new Error(`The API did not become ready at ${API_ORIGIN} within ${timeoutMs}ms`);
 }
 
-// Starts everything the browser tests talk to: a throwaway Postgres, the real API,
-// and a fake Resend. The web app itself is started by `webServer` in playwright.config.ts.
+// Starts everything the browser tests talk to: a throwaway Postgres and Redis (the email queue),
+// the real API, and a fake Resend. The web app itself is started by `webServer` in playwright.config.ts.
 export default async function globalSetup() {
-  const database = await new PostgreSqlContainer('postgres:17-alpine').start();
+  const [database, redis] = await Promise.all([
+    new PostgreSqlContainer('postgres:17-alpine').start(),
+    new RedisContainer('redis:7-alpine').start(),
+  ]);
   const databaseUrl = database.getConnectionUri();
 
   execFileSync('pnpm', ['--filter', '@compta/db', 'db:migrate'], {
@@ -42,7 +46,7 @@ export default async function globalSetup() {
       APP_URL: WEB_URL,
       ALLOWED_ORIGINS: WEB_URL,
       DATABASE_URL: databaseUrl,
-      REDIS_URL: '', // empty → in-memory rate limit store
+      REDIS_URL: redis.getConnectionUrl(),
       JWT_ACCESS_TOKEN_SECRET: 'e2e-access-secret-at-least-32-chars!!!',
       JWT_REFRESH_TOKEN_SECRET: 'e2e-refresh-secret-at-least-32-chars!!',
       EMAIL_FROM: 'e2e@compta.dev',
@@ -56,6 +60,6 @@ export default async function globalSetup() {
   return async () => {
     api.kill('SIGTERM');
     await stopMailServer();
-    await database.stop();
+    await Promise.all([database.stop(), redis.stop()]);
   };
 }
