@@ -89,8 +89,8 @@ export function SummaryCards({
         aria-label="Balances"
         className={cn('grid gap-4', totalBalance !== undefined && '@lg:grid-cols-2')}
       >
-        <BalanceCard label="Current balance" amount={balance} />
         {totalBalance !== undefined && <BalanceCard label="All accounts" amount={totalBalance} />}
+        <BalanceCard label="Current balance" amount={balance} />
       </section>
       <dl className={cn('grid gap-4', showNet ? '@2xl:grid-cols-3' : '@2xl:grid-cols-2')}>
         <Figure icon={ArrowUpCircleIcon} label="Income">
