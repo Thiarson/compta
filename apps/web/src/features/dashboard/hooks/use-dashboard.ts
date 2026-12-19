@@ -26,9 +26,10 @@ export function useDashboard() {
     : [];
 
   const selectedIsoDate = toIsoDate(selectedDate);
-  const dayTransactions = transactions.filter(
-    (transaction) => transaction.date === selectedIsoDate,
-  );
+  // Income first; the sort is stable, so each type keeps the newest-first order.
+  const dayTransactions = transactions
+    .filter((transaction) => transaction.date === selectedIsoDate)
+    .sort((a, b) => Number(b.type === 'income') - Number(a.type === 'income'));
 
   function retry() {
     if (accountsQuery.isError) accountsQuery.refetch();

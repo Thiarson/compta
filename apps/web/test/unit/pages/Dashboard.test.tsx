@@ -162,6 +162,26 @@ describe('Dashboard day list', () => {
     expect(screen.queryByText('Other account')).toBeNull();
   });
 
+  it('lists income first, keeping the API order within each type', async () => {
+    await renderDashboard([
+      tx('t1', 'a1', 'expense', 100, 'Bread', '2025-06-15'),
+      tx('t2', 'a1', 'income', 200, 'Refund', '2025-06-15'),
+      tx('t3', 'a1', 'expense', 300, 'Milk', '2025-06-15'),
+      tx('t4', 'a1', 'income', 400, 'Bonus', '2025-06-15'),
+    ]);
+    await screen.findByText('Bread');
+
+    // the calendar has rows too
+    const [, ...rows] = within(screen.getByRole('table')).getAllByRole('row');
+
+    expect(rows.map((row) => within(row).getAllByRole('cell')[1]?.textContent)).toEqual([
+      'Refund',
+      'Bonus',
+      'Bread',
+      'Milk',
+    ]);
+  });
+
   it('says so when nothing was recorded today', async () => {
     await renderDashboard([]);
 
