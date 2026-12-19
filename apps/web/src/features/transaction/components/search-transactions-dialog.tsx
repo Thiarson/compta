@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import { Autocomplete } from '@base-ui/react/autocomplete';
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { searchTransactions } from '@/features/transaction/transaction.utils';
+import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
+
+import type { Transaction } from '@/features/transaction/transaction.hooks';
+
+// Drawing thousands of rows would make typing lag.
+const MAX_RESULTS = 50;
+
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
+
+export function SearchTransactionsDialog({
+  open,
+  onOpenChange,
+  accountName,
+  transactions,
+  onSelect,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  accountName: string;
+  transactions: Transaction[];
+  onSelect: (transaction: Transaction) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* anchored near the top, so a phone keyboard doesn't cover it */}
+      <DialogContent className="top-[10%] translate-y-0 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="truncate pr-8">Search in {accountName}</DialogTitle>
+          <DialogDescription>Choose a result to open its day.</DialogDescription>
+        </DialogHeader>
+        {/* mounted with the dialog, so the query starts empty every time */}
+        <SearchResults
+          transactions={transactions}
+          onSelect={(transaction) => {
+            onSelect(transaction);
+            onOpenChange(false);
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SearchResults({
+  transactions,
+  onSelect,
+}: {
+  transactions: Transaction[];
+  onSelect: (transaction: Transaction) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const matches = searchTransactions(transactions, query);
+  // the list arrives newest first, so these are the latest ones
+  const results = matches.slice(0, MAX_RESULTS);
+  const total = matches.length.toLocaleString('en-US');
+  const count =
+    matches.length > results.length
+      ? `${results.length} of ${total} results`
+      : `${total} ${matches.length === 1 ? 'result' : 'results'}`;
+
+  return (
+    <Autocomplete.Root
+      inline
+      open
+      mode="none"
+      autoHighlight="always"
+      keepHighlight
+      items={results}
+      value={query}
+      onValueChange={setQuery}
+    >
+      <Autocomplete.Input
+        render={<Input />}
+        aria-label="Search transactions"
+        aria-expanded={results.length > 0}
+        placeholder="Description or amount"
+      />
+      <Autocomplete.Status className="text-xs text-muted-foreground empty:hidden">
+        {query.trim() && (results.length > 0 ? count : 'No matching transactions.')}
+      </Autocomplete.Status>
+      <Autocomplete.List className="max-h-[50vh] overflow-y-auto empty:hidden">
+        {(transaction: Transaction) => (
+          <Autocomplete.Item
+            key={transaction.id}
+            value={transaction}
+            onClick={() => onSelect(transaction)}
+            className="group/result flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="truncate">{transaction.description}</div>
+              <div className="text-xs text-muted-foreground group-data-highlighted/result:text-accent-foreground">
+                {dateFormatter.format(fromIsoDate(transaction.date))}
+              </div>
+            </div>
+            <span
+              className={cn(
+                'font-medium whitespace-nowrap',
+                transaction.type === 'income'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-red-700 dark:text-destructive',
+              )}
+            >
+              {transaction.type === 'income' ? '+' : '-'}
+              {formatCurrency(transaction.amount)}
+            </span>
+          </Autocomplete.Item>
+        )}
+      </Autocomplete.List>
+    </Autocomplete.Root>
+  );
+}

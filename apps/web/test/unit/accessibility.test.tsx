@@ -90,6 +90,18 @@ describe('dialogs', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('search: accessible with results, and focuses the field', async () => {
+    const user = await renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Search in Cash' });
+    const input = within(dialog).getByRole('combobox', { name: 'Search transactions' });
+
+    await waitFor(() => expect(input).toHaveFocus());
+    await user.type(input, 'sal');
+    await expectNoA11yViolations(dialog);
+  });
+
   it('delete transaction: accessible, and Escape closes it without deleting', async () => {
     const user = await renderDashboard();
     let deleted = false;

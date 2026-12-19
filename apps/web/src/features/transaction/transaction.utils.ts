@@ -18,6 +18,28 @@ export function summarizeTransactions(transactions: Transaction[]) {
   return { income, expense, balance: income - expense };
 }
 
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+
+// Matches the description (ignoring case and accents) or, for a number, the amount.
+export function searchTransactions(transactions: Transaction[], query: string) {
+  const text = normalize(query);
+  if (!text) return [];
+
+  const digits = text.replace(/\s/g, '');
+  const isNumber = /^\d+$/.test(digits);
+
+  return transactions.filter(
+    (transaction) =>
+      normalize(transaction.description ?? '').includes(text) ||
+      (isNumber && String(transaction.amount).includes(digits)),
+  );
+}
+
 // The texts for the list of one day's transactions.
 export function describeDay(date: Date) {
   if (isSameDay(date, new Date())) {

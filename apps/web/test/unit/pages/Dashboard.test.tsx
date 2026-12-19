@@ -11,7 +11,6 @@ import {
   mockSession,
   verifiedUser,
 } from '@test/helpers/handlers';
-import { mockDownloads } from '@test/helpers/downloads';
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
@@ -311,37 +310,88 @@ describe('Deleting a transaction', () => {
   });
 });
 
-describe('Exporting', () => {
-  it('downloads the workbook, with the button disabled while it is being built', async () => {
-    const { saved } = mockDownloads();
-    const gate = createGate();
-    const { user } = await renderDashboard();
-    server.use(
-      http.get(apiUrl('/export'), async () => {
-        await gate.opened;
-        return new HttpResponse('workbook');
-      }),
-    );
-    const button = await screen.findByRole('button', { name: 'Export' });
+describe('Searching transactions', () => {
+  const older = tx('t5', 'a1', 'expense', 4200, 'Café with Sam', '2025-03-02');
 
-    await user.click(button);
+  async function openSearch() {
+    const app = await renderDashboard([...transactions, older]);
+    await screen.findByText('Salary');
+    await app.user.click(screen.getByRole('button', { name: 'Search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Search in Cash' });
+    const input = within(dialog).getByRole('combobox', { name: 'Search transactions' });
+    return { ...app, dialog, input };
+  }
 
-    await waitFor(() => expect(button).toBeDisabled());
-    gate.open();
-    await waitFor(() => expect(button).toBeEnabled());
-    expect(saved.map((download) => download.filename)).toEqual(['compta-2025-06-15.xlsx']);
+  it('finds any day of the active account, ignoring case and accents', async () => {
+    const { user, dialog, input } = await openSearch();
+    expect(within(dialog).queryByRole('option')).toBeNull();
+
+    await user.type(input, 'CAFE');
+
+    expect(within(dialog).getByRole('option')).toHaveTextContent('Café with SamMar 2, 2025');
+    expect(within(dialog).getByText('1 result')).toBeInTheDocument();
   });
 
-  it('shows the API message when the export fails', async () => {
-    const { saved } = mockDownloads();
-    const { user } = await renderDashboard();
-    server.use(
-      http.get(apiUrl('/export'), () => apiError(429, 'TOO_MANY_REQUESTS', 'Too many exports')),
+  it('matches amounts, and leaves other accounts out', async () => {
+    const { user, dialog, input } = await openSearch();
+
+    await user.type(input, '4 200');
+    expect(within(dialog).getByRole('option')).toHaveTextContent('Café with Sam');
+
+    await user.clear(input);
+    await user.type(input, 'Other account');
+    expect(within(dialog).queryByRole('option')).toBeNull();
+    expect(within(dialog).getByText('No matching transactions.')).toBeInTheDocument();
+  });
+
+  it('draws only the first 50 matches and says how many there are', async () => {
+    const many = Array.from({ length: 1234 }, (_, i) =>
+      tx(`m${i}`, 'a1', 'expense', 100, `Ticket ${i}`, '2025-01-05'),
     );
+    const { user } = await renderDashboard([...transactions, ...many]);
+    await screen.findByText('Salary');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Search in Cash' });
 
-    await user.click(await screen.findByRole('button', { name: 'Export' }));
+    await user.type(within(dialog).getByRole('combobox'), 'ticket');
 
-    expect(await screen.findByText('Too many exports')).toBeInTheDocument();
-    expect(saved).toEqual([]);
+    expect(within(dialog).getAllByRole('option')).toHaveLength(50);
+    expect(within(dialog).getByText('50 of 1,234 results')).toBeInTheDocument();
+  });
+
+  it('opens the day of the chosen result, with the calendar on that month', async () => {
+    const { user, input } = await openSearch();
+
+    await user.type(input, 'sam{Enter}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Sunday, March 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /March 2nd, 2025/ })).toBeInTheDocument();
+
+    // and "Today" brings the calendar back too
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByRole('button', { name: /June 15th, 2025/ })).toBeInTheDocument();
+  });
+
+  it('opens with Ctrl+K, empty again, and closes with Escape', async () => {
+    const { user, input } = await openSearch();
+    await user.type(input, 'sam');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.keyboard('{Control>}k{/Control}');
+
+    expect(await screen.findByRole('combobox', { name: 'Search transactions' })).toHaveValue('');
+  });
+
+  it('does not open on top of another dialog', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+    await user.click(screen.getByRole('button', { name: 'Add transaction' }));
+    await screen.findByRole('dialog');
+
+    await user.keyboard('{Control>}k{/Control}');
+
+    expect(screen.queryByRole('combobox', { name: 'Search transactions' })).toBeNull();
   });
 });

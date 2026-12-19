@@ -45,6 +45,7 @@ export function useDashboard() {
     isError,
     retry,
     activeAccount,
+    transactions,
     summary: summarizeTransactions(transactions),
     selectedDate,
     setSelectedDate,
