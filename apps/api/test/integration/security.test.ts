@@ -21,6 +21,7 @@ const PROTECTED_ROUTES = [
   { method: 'GET', url: `${API}/transactions` },
   { method: 'POST', url: `${API}/transactions`, payload: buildTransactionPayload(SOME_ID) },
   { method: 'DELETE', url: `${API}/transactions/${SOME_ID}` },
+  { method: 'GET', url: `${API}/export` },
 ] as const;
 
 describe('security', () => {

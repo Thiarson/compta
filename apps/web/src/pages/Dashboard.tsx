@@ -26,6 +26,7 @@ import {
 import { useAccount } from '@/features/account/account.hooks';
 import {
   useCreateTransaction,
+  useExportWorkbook,
   useTransactions,
   type Transaction,
 } from '@/features/transaction/transaction.hooks';
@@ -35,6 +36,7 @@ import { useParams } from '@tanstack/react-router';
 import {
   ArrowDownCircleIcon,
   ArrowUpCircleIcon,
+  DownloadIcon,
   PlusIcon,
   ReceiptTextIcon,
   ScaleIcon,
@@ -54,6 +56,7 @@ export default function DashboardPage() {
   const accountsQuery = useAccount();
   const transactionsQuery = useTransactions();
   const { mutate: createTransaction } = useCreateTransaction();
+  const { mutate: exportWorkbook, isPending: isExporting } = useExportWorkbook();
   const [addTransactionOpen, setAddTransactionOpen] = React.useState(false);
   const [selectedDate, setSelectedDate] = React.useState(() => new Date());
   const [deleteTransactionTarget, setDeleteTransactionTarget] = React.useState<Transaction | null>(
@@ -120,6 +123,15 @@ export default function DashboardPage() {
             </Breadcrumb>
             {hasAccounts && (
               <div className="ml-auto flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isExporting}
+                  onClick={() => exportWorkbook(undefined, { onError: toastApiError })}
+                >
+                  <DownloadIcon />
+                  Export
+                </Button>
                 <Button size="sm" onClick={() => setAddTransactionOpen(true)}>
                   <PlusIcon />
                   Add transaction

@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { downloadFile, toIsoDate } from '@/lib/utils';
 import { transactionApi } from './transaction.api';
 
 import type { AddTransactionBody, AllTransactionResponse } from '@compta/contracts';
@@ -36,5 +37,14 @@ export function useDeleteTransaction() {
   return useMutation({
     mutationFn: (id: string) => transactionApi.deleteTransaction(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: transactionKeys.transactions() }),
+  });
+}
+
+export function useExportWorkbook() {
+  return useMutation({
+    mutationFn: async () => {
+      const file = await transactionApi.exportWorkbook();
+      downloadFile(file, `compta-${toIsoDate(new Date())}.xlsx`);
+    },
   });
 }
