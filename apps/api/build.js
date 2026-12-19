@@ -20,6 +20,7 @@ const pluginFiles = await glob('src/plugins/**/*.ts');
 const moduleFiles = await glob('src/modules/**/*.ts');
 const utilFiles = await glob('src/utils/**/*.ts');
 const constantFiles = await glob('src/constants/**/*.ts');
+const workerFiles = await glob('src/workers/**/*.ts');
 
 const srcRoot = resolve('src');
 const externalizeRelativeImports = {
@@ -34,7 +35,13 @@ const externalizeRelativeImports = {
 };
 
 await build({
-  entryPoints: [...pluginFiles, ...moduleFiles, ...utilFiles, ...constantFiles],
+  entryPoints: [
+    ...pluginFiles,
+    ...moduleFiles,
+    ...utilFiles,
+    ...constantFiles,
+    ...workerFiles,
+  ],
   bundle: true,
   external,
   plugins: [externalizeRelativeImports],
