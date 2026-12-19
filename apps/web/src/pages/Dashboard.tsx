@@ -8,11 +8,13 @@ import { DashboardSkeleton } from '@/features/dashboard/components/dashboard-ske
 import { NoAccounts } from '@/features/dashboard/components/no-accounts';
 import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
 import { AddTransactionDialog } from '@/features/transaction/components/add-transaction-dialog';
-import { DayTransactions } from '@/features/transaction/components/day-transactions';
 import { DeleteTransactionDialog } from '@/features/transaction/components/delete-transaction-dialog';
+import { PeriodFilter } from '@/features/transaction/components/period-filter';
+import { PeriodTransactions } from '@/features/transaction/components/period-transactions';
 import { SearchTransactionsDialog } from '@/features/transaction/components/search-transactions-dialog';
 import { SummaryCards } from '@/features/transaction/components/summary-cards';
 import { useSearchShortcut } from '@/features/transaction/hooks/use-search-shortcut';
+import { emptyMessage, periodLabel } from '@/features/transaction/transaction.utils';
 
 import { fromIsoDate } from '@/lib/utils';
 
@@ -28,19 +30,27 @@ export function DashboardPage() {
     summary,
     totalBalance,
     selectedDate,
-    setSelectedDate,
-    selectedIsoDate,
-    dayTransactions,
+    selectDay,
+    period,
+    setPeriod,
+    stepPeriod,
+    isCurrentPeriod,
+    goToCurrentPeriod,
+    type,
+    setType,
+    listedTransactions,
+    entryIsoDate,
     addTransaction,
   } = useDashboard();
   const [addTransactionOpen, setAddTransactionOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   useSearchShortcut(() => setSearchOpen(true), activeAccount !== undefined);
+  const label = periodLabel(period, selectedDate);
 
   return (
     <SidebarProvider>
-      <AppSidebar selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+      <AppSidebar selectedDate={selectedDate} onSelectDate={selectDay} />
       <SidebarInset>
         <h1 className="sr-only">Dashboard</h1>
         <DashboardHeader
@@ -55,10 +65,22 @@ export function DashboardPage() {
             <DashboardError onRetry={retry} />
           ) : activeAccount ? (
             <>
-              <SummaryCards {...summary} totalBalance={totalBalance} />
-              <DayTransactions
-                date={selectedDate}
-                transactions={dayTransactions}
+              <PeriodFilter
+                period={period}
+                label={label}
+                isCurrentPeriod={isCurrentPeriod}
+                onPeriodChange={setPeriod}
+                onStep={stepPeriod}
+                onReset={goToCurrentPeriod}
+              />
+              <SummaryCards {...summary} totalBalance={totalBalance} showNet={period !== 'all'} />
+              <PeriodTransactions
+                title={label}
+                period={period}
+                type={type}
+                onTypeChange={setType}
+                transactions={listedTransactions}
+                emptyMessage={emptyMessage(period, selectedDate, type)}
                 onDelete={setDeleteTarget}
               />
             </>
@@ -74,7 +96,10 @@ export function DashboardPage() {
           onOpenChange={setSearchOpen}
           accountName={activeAccount.category}
           transactions={transactions}
-          onSelect={(transaction) => setSelectedDate(fromIsoDate(transaction.date))}
+          onSelect={(transaction) => {
+            selectDay(fromIsoDate(transaction.date));
+            setType('all');
+          }}
         />
       )}
 
@@ -84,7 +109,7 @@ export function DashboardPage() {
           onOpenChange={setAddTransactionOpen}
           defaultAccountId={activeAccount.id}
           onSubmit={addTransaction}
-          defaultDate={selectedIsoDate}
+          defaultDate={entryIsoDate}
         />
       )}
 

@@ -77,6 +77,21 @@ async function renderDashboard(initial = transactions, path = '/accounts/a1') {
   return { ...app, store, user: userEvent.setup() };
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+const group = (name: string) => within(screen.getByRole('group', { name }));
+const choose = (user: User, groupName: string, option: string) =>
+  user.click(group(groupName).getByRole('button', { name: option }));
+const balances = () => screen.getByRole('region', { name: 'Balances' });
+// One of the period's figures: its name and amount.
+const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).parentElement!;
+// The list's rows, headings included, as their text; the calendar is a grid of its own.
+const listRows = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.textContent?.replace(/\s/g, ' '));
+
 beforeEach(() => {
   // "today" is 15 June 2025; only Date is faked so timers, MSW and queries keep working
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -94,15 +109,13 @@ describe('Dashboard summary', () => {
     expect(screen.getByText('3 500 Ar')).toBeInTheDocument();
   });
 
-  const card = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-slot=card]')!;
-
-  it('shows the total of all accounts on its own card', async () => {
+  it('shows the total of all accounts beside the current balance', async () => {
     await renderDashboard();
     await screen.findByText('Salary');
 
     // 6 500 in this account plus 99 999 in the other
-    expect(card('All accounts')).toHaveTextContent('106 499 Ar');
-    expect(card('Balance')).toHaveTextContent('6 500 Ar');
+    expect(balances()).toHaveTextContent('All accounts106 499 Ar');
+    expect(balances()).toHaveTextContent('6 500 Ar');
   });
 
   it('leaves the total out when there is only one account', async () => {
@@ -120,8 +133,10 @@ describe('Dashboard summary', () => {
     // dated another day, so only the balance card shows the amount
     await renderDashboard([tx('t1', 'a1', 'expense', 500, 'Coffee', '2025-06-10')]);
 
-    await screen.findByText('Balance');
-    expect(within(card('Balance')).getByText('-500 Ar')).toHaveClass('text-destructive');
+    await screen.findByText('Current balance');
+    const current = within(balances()).getByText('Current balance').nextElementSibling;
+    expect(current).toHaveTextContent('-500 Ar');
+    expect(current).toHaveClass('text-destructive');
   });
 
   it('switches totals and list when another account is opened', async () => {
@@ -150,9 +165,9 @@ describe('Dashboard loading and errors', () => {
 
     await renderApp('/accounts/a1');
 
-    expect(screen.queryByText('Balance')).not.toBeInTheDocument();
+    expect(screen.queryByText('Current balance')).not.toBeInTheDocument();
     gate.open();
-    expect(await screen.findByText('Balance')).toBeInTheDocument();
+    expect(await screen.findByText('Current balance')).toBeInTheDocument();
   });
 
   it('offers a retry instead of a zero balance when the transactions fail to load', async () => {
@@ -162,31 +177,167 @@ describe('Dashboard loading and errors', () => {
     const user = userEvent.setup();
     await renderApp('/accounts/a1');
     expect(await screen.findByText("Couldn't load your data")).toBeInTheDocument();
-    expect(screen.queryByText('Balance')).not.toBeInTheDocument();
+    expect(screen.queryByText('Current balance')).not.toBeInTheDocument();
 
     server.use(http.get(apiUrl('/transactions'), () => HttpResponse.json(transactions)));
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByText('Balance')).toBeInTheDocument();
+    expect(await screen.findByText('Current balance')).toBeInTheDocument();
   });
 });
 
-describe('Dashboard day list', () => {
-  it("lists today's transactions of the active account with signed amounts", async () => {
-    await renderDashboard();
+describe('Dashboard month view', () => {
+  const earlier = [
+    tx('t5', 'a1', 'expense', 700, 'May rent', '2025-05-31'),
+    tx('t6', 'a1', 'income', 300, 'Old gift', '2024-12-01'),
+  ];
 
-    expect(await screen.findByText('Salary')).toBeInTheDocument();
-    expect(screen.getByText('+10 000 Ar')).toBeInTheDocument();
-    expect(screen.getByText('Groceries')).toBeInTheDocument();
-    expect(screen.getByText('-2 500 Ar')).toBeInTheDocument();
-    expect(screen.getByText('Today')).toBeInTheDocument();
-    // other day, other account
+  it("opens on this month, with the active account's transactions grouped by day", async () => {
+    await renderDashboard([...transactions, ...earlier]);
+    await screen.findByText('Salary');
+
+    expect(listRows()).toEqual([
+      'Sunday, June 15',
+      expect.stringContaining('Salary+10 000 Ar'),
+      expect.stringContaining('Groceries-2 500 Ar'),
+      'Tuesday, June 10',
+      expect.stringContaining('Bus-1 000 Ar'),
+    ]);
+    expect(screen.getByText('3 transactions')).toBeInTheDocument();
+  });
+
+  it('limits income and expense to the month, but not the balance', async () => {
+    const { user } = await renderDashboard([...transactions, ...earlier]);
+    await screen.findByText('Salary');
+
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    expect(screen.getByText('May rent')).toBeInTheDocument();
+    expect(screen.queryByText('Salary')).toBeNull();
+    expect(figure('Income')).toHaveTextContent('0 Ar');
+    expect(figure('Expense')).toHaveTextContent('700 Ar');
+    expect(balances()).toHaveTextContent('6 100 Ar');
+    expect(figure('Net')).toHaveTextContent('-700 Ar');
+  });
+
+  it('moves the calendar with the arrows, and returns to this month', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+    expect(screen.queryByRole('button', { name: 'This month' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Next month' }));
+
+    expect(screen.getByText('No transactions recorded in this month.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /July 15th, 2025/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'This month' }));
+
+    expect(screen.getByText('Salary')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /June 15th, 2025/ })).toBeInTheDocument();
+  });
+
+  it('keeps the calendar in step past the end of this year', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+
+    // June 2025 to January 2026
+    for (let i = 0; i < 7; i++) {
+      await user.click(screen.getByRole('button', { name: 'Next month' }));
+    }
+
+    expect(screen.getByRole('button', { name: /January 15th, 2026/ })).toBeInTheDocument();
+  });
+
+  it('filters the list by type, leaving the totals alone', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+
+    await choose(user, 'Transaction type', 'Expense');
+
+    expect(screen.queryByText('Salary')).toBeNull();
+    expect(screen.getByText('2 expenses')).toBeInTheDocument();
+    expect(figure('Income')).toHaveTextContent('10 000 Ar');
+
+    // pressing the active option again keeps it on
+    await choose(user, 'Transaction type', 'Expense');
+    expect(screen.queryByText('Salary')).toBeNull();
+  });
+
+  it('says so when nothing was recorded this month', async () => {
+    await renderDashboard([]);
+
+    expect(await screen.findByText('No transactions recorded this month yet.')).toBeInTheDocument();
+  });
+});
+
+describe('Dashboard other periods', () => {
+  const older = [
+    tx('t5', 'a1', 'expense', 700, 'May rent', '2025-05-31'),
+    tx('t6', 'a1', 'income', 300, 'Old gift', '2024-12-01'),
+  ];
+
+  it('groups a year by month, dating each row', async () => {
+    const { user } = await renderDashboard([...transactions, ...older]);
+    await screen.findByText('Salary');
+
+    await choose(user, 'Period', 'Year');
+
+    expect(listRows()).toEqual([
+      'June 2025',
+      expect.stringContaining('SalaryJun 15'),
+      expect.stringContaining('GroceriesJun 15'),
+      expect.stringContaining('BusJun 10'),
+      'May 2025',
+      expect.stringContaining('May rentMay 31'),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Previous year' }));
+    expect(listRows()).toEqual(['December 2024', expect.stringContaining('Old giftDec 1')]);
+  });
+
+  it('shows everything for all time, without arrows', async () => {
+    const { user } = await renderDashboard([...transactions, ...older]);
+    await screen.findByText('Salary');
+
+    await choose(user, 'Period', 'All time');
+
+    expect(screen.getByText('May rent')).toBeInTheDocument();
+    expect(screen.getByText('Old gift')).toBeInTheDocument();
+    expect(figure('Income')).toHaveTextContent('10 300 Ar');
+    expect(screen.queryByText('Net', { selector: 'dt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Previous|Next) / })).toBeNull();
+  });
+
+  it('shows the day clicked in the calendar, and returns to today', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+
+    await user.click(screen.getByRole('button', { name: /June 10th, 2025/ }));
+
+    expect(screen.getByText('Bus')).toBeInTheDocument();
+    expect(screen.getAllByText('Tuesday, June 10')).not.toHaveLength(0);
+    expect(figure('Expense')).toHaveTextContent('1 000 Ar');
+    expect(figure('Net')).toHaveTextContent('-1 000 Ar');
+    expect(screen.queryByText('Salary')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+
+    expect(screen.getByText('Salary')).toBeInTheDocument();
     expect(screen.queryByText('Bus')).toBeNull();
-    expect(screen.queryByText('Other account')).toBeNull();
+  });
+
+  it('opens today when its date is clicked in the month view', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+
+    await user.click(screen.getByRole('button', { name: /June 15th, 2025/ }));
+
+    expect(screen.queryByText('Bus')).toBeNull();
+    expect(figure('Net')).toHaveTextContent('+7 500 Ar');
   });
 
   it('lists income first, keeping the API order within each type', async () => {
-    await renderDashboard([
+    const { user } = await renderDashboard([
       tx('t1', 'a1', 'expense', 100, 'Bread', '2025-06-15'),
       tx('t2', 'a1', 'income', 200, 'Refund', '2025-06-15'),
       tx('t3', 'a1', 'expense', 300, 'Milk', '2025-06-15'),
@@ -194,9 +345,9 @@ describe('Dashboard day list', () => {
     ]);
     await screen.findByText('Bread');
 
-    // the calendar has rows too
-    const [, ...rows] = within(screen.getByRole('table')).getAllByRole('row');
+    await choose(user, 'Period', 'Day');
 
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell')[1]?.textContent)).toEqual([
       'Refund',
       'Bonus',
@@ -205,35 +356,15 @@ describe('Dashboard day list', () => {
     ]);
   });
 
-  it('says so when nothing was recorded today', async () => {
-    await renderDashboard([]);
-
-    expect(await screen.findByText('No transactions recorded today yet.')).toBeInTheDocument();
-  });
-
-  it('shows another day from the calendar, and returns to today', async () => {
-    const { user } = await renderDashboard();
-    await screen.findByText('Salary');
-
-    await user.click(screen.getByRole('button', { name: /June 10th, 2025/ }));
-
-    expect(await screen.findByText('Bus')).toBeInTheDocument();
-    expect(screen.getByText('Tuesday, June 10')).toBeInTheDocument();
-    expect(screen.queryByText('Salary')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Today' }));
-
-    expect(await screen.findByText('Salary')).toBeInTheDocument();
-    expect(screen.queryByText('Bus')).toBeNull();
-  });
-
-  it('says so when nothing was recorded on the chosen day', async () => {
+  it('says so when nothing of that type was recorded on the chosen day', async () => {
     const { user } = await renderDashboard();
     await screen.findByText('Salary');
 
     await user.click(screen.getByRole('button', { name: /June 11th, 2025/ }));
+    expect(screen.getByText('No transactions recorded on this day.')).toBeInTheDocument();
 
-    expect(await screen.findByText('No transactions recorded on this day.')).toBeInTheDocument();
+    await choose(user, 'Transaction type', 'Income');
+    expect(screen.getByText('No income recorded on this day.')).toBeInTheDocument();
   });
 });
 
@@ -261,6 +392,29 @@ describe('Adding a transaction', () => {
       { accountId: 'a1', type: 'expense', amount: 700, description: 'Taxi', date: '2025-06-15' },
     ]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('dates it today when the month on screen includes today', async () => {
+    const { user, store } = await renderDashboard();
+    await screen.findByText('Salary');
+    await user.click(screen.getByRole('button', { name: /June 10th, 2025/ }));
+    await choose(user, 'Period', 'Month');
+
+    await addExpense(user, '700', 'Taxi');
+
+    expect(await screen.findByText('Taxi')).toBeInTheDocument();
+    expect(store.posted).toEqual([expect.objectContaining({ date: '2025-06-15' })]);
+  });
+
+  it('dates it in the month on screen when that is another month', async () => {
+    const { user, store } = await renderDashboard();
+    await screen.findByText('Salary');
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    await addExpense(user, '700', 'Taxi');
+
+    expect(await screen.findByText('Taxi')).toBeInTheDocument();
+    expect(store.posted).toEqual([expect.objectContaining({ date: '2025-05-15' })]);
   });
 
   it('records it on the day selected in the calendar', async () => {
@@ -408,12 +562,29 @@ describe('Searching transactions', () => {
     await user.type(input, 'sam{Enter}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText('Sunday, March 2')).toBeInTheDocument();
+    expect(group('Period').getByRole('button', { name: 'Day' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getAllByText('Sunday, March 2')).not.toHaveLength(0);
     expect(screen.getByRole('button', { name: /March 2nd, 2025/ })).toBeInTheDocument();
 
     // and "Today" brings the calendar back too
     await user.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByRole('button', { name: /June 15th, 2025/ })).toBeInTheDocument();
+  });
+
+  it('shows the chosen result even if its type was filtered out', async () => {
+    const { user } = await renderDashboard([...transactions, older]);
+    await screen.findByText('Salary');
+    await choose(user, 'Transaction type', 'Income');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Search in Cash' });
+
+    await user.type(within(dialog).getByRole('combobox'), 'sam{Enter}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('cell', { name: 'Café with Sam' })).toBeInTheDocument();
   });
 
   it('opens with Ctrl+K, empty again, and closes with Escape', async () => {
