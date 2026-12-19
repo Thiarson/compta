@@ -16,10 +16,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { ChevronsUpDownIcon, LogOutIcon } from 'lucide-react';
+import { useExportTransactions } from '@/features/transaction/hooks/use-export-transactions';
+import { ChevronsUpDownIcon, DownloadIcon, LogOutIcon } from 'lucide-react';
 
 export function NavUser() {
   const logout = useLogout();
+  const { handleExport, isExporting } = useExportTransactions();
   const { isMobile } = useSidebar();
   const { data: user } = useAuthenticatedSession();
   const initials = getInitials(user.username);
@@ -60,6 +62,10 @@ export function NavUser() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={isExporting} onClick={handleExport}>
+              <DownloadIcon />
+              Export
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => logout.mutate()}>
               <LogOutIcon />
               Log out

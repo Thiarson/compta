@@ -10,7 +10,11 @@ import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
 import { AddTransactionDialog } from '@/features/transaction/components/add-transaction-dialog';
 import { DayTransactions } from '@/features/transaction/components/day-transactions';
 import { DeleteTransactionDialog } from '@/features/transaction/components/delete-transaction-dialog';
+import { SearchTransactionsDialog } from '@/features/transaction/components/search-transactions-dialog';
 import { SummaryCards } from '@/features/transaction/components/summary-cards';
+import { useSearchShortcut } from '@/features/transaction/hooks/use-search-shortcut';
+
+import { fromIsoDate } from '@/lib/utils';
 
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
@@ -20,6 +24,7 @@ export function DashboardPage() {
     isError,
     retry,
     activeAccount,
+    transactions,
     summary,
     selectedDate,
     setSelectedDate,
@@ -29,6 +34,8 @@ export function DashboardPage() {
   } = useDashboard();
   const [addTransactionOpen, setAddTransactionOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  useSearchShortcut(() => setSearchOpen(true), activeAccount !== undefined);
 
   return (
     <SidebarProvider>
@@ -37,6 +44,7 @@ export function DashboardPage() {
         <h1 className="sr-only">Dashboard</h1>
         <DashboardHeader
           showActions={activeAccount !== undefined}
+          onSearch={() => setSearchOpen(true)}
           onAddTransaction={() => setAddTransactionOpen(true)}
         />
         <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
@@ -58,6 +66,16 @@ export function DashboardPage() {
           )}
         </div>
       </SidebarInset>
+
+      {activeAccount && (
+        <SearchTransactionsDialog
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          accountName={activeAccount.category}
+          transactions={transactions}
+          onSelect={(transaction) => setSelectedDate(fromIsoDate(transaction.date))}
+        />
+      )}
 
       {activeAccount && (
         <AddTransactionDialog

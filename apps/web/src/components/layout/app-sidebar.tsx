@@ -38,6 +38,13 @@ export function AppSidebar({
   onSelectDate: (date: Date) => void;
 }) {
   const today = new Date();
+  // The month on screen: browsed freely, but follows the selected date whenever that changes.
+  const [month, setMonth] = React.useState(selectedDate);
+  const [followedDate, setFollowedDate] = React.useState(selectedDate);
+  if (followedDate !== selectedDate) {
+    setFollowedDate(selectedDate);
+    setMonth(selectedDate);
+  }
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -61,6 +68,8 @@ export function AppSidebar({
               mode="single"
               required
               captionLayout="dropdown"
+              month={month}
+              onMonthChange={setMonth}
               selected={selectedDate}
               onSelect={onSelectDate}
               className="w-full p-0"

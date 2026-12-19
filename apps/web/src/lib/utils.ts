@@ -32,6 +32,12 @@ export function toIsoDate(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
+// Local midnight: `new Date('2025-06-15')` would be UTC, the day before west of Greenwich.
+export function fromIsoDate(isoDate: string) {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
 export function isSameDay(a: Date, b: Date) {
   return toIsoDate(a) === toIsoDate(b);
 }

@@ -31,8 +31,14 @@ test('a new user signs up, verifies their email, records a transaction and expor
 
   await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1500));
 
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('combobox', { name: 'Search transactions' }).fill('lun');
+  await page.getByRole('option', { name: /Lunch/ }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await page.getByRole('button', { name: email }).click();
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('menuitem', { name: 'Export' }).click();
   const download = await downloading;
 
   expect(download.suggestedFilename()).toMatch(/^compta-\d{4}-\d{2}-\d{2}\.xlsx$/);
