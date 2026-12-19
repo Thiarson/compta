@@ -1,21 +1,13 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { toast } from 'sonner';
-import { LoginForm } from '@/components/auth/login-form';
+import { CenteredPage } from '@/components/layout/centered-page';
+import { LoginForm } from '@/features/auth/components/login-form';
+import { useLoginPage } from '@/features/auth/hooks/use-login-page';
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const { redirect } = useSearch({ from: '/login' });
-
-  function handleSuccess() {
-    toast.success('Welcome back!');
-    navigate({ to: redirect ?? '/' });
-  }
+  const { redirect, handleSuccess } = useLoginPage();
 
   return (
-    <main className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <LoginForm redirect={redirect} onSuccess={handleSuccess} />
-      </div>
-    </main>
+    <CenteredPage>
+      <LoginForm redirect={redirect} onSuccess={handleSuccess} />
+    </CenteredPage>
   );
 }

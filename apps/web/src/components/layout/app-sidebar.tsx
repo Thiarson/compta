@@ -1,10 +1,8 @@
-'use client';
-
 import * as React from 'react';
 
-import { AccountSwitcher } from '@/components/account-switcher';
-import { NavMain } from '@/components/nav-main';
-import { NavUser } from '@/components/nav-user';
+import { AccountSwitcher } from '@/features/account/components/account-switcher';
+import { NavMain } from '@/components/layout/nav-main';
+import { NavUser } from '@/components/layout/nav-user';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {

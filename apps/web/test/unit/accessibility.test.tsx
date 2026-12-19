@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import { AuthPending } from '@/components/auth/auth-pending';
+import { AuthPending } from '@/features/auth/components/auth-pending';
 import {
   apiUrl,
   authPayload,

@@ -22,7 +22,7 @@ export function useAuthenticatedSession() {
 function useAuthSuccess() {
   const queryClient = useQueryClient();
 
-  return (data: AuthResponse) => {
+  return function handleAuthSuccess(data: AuthResponse) {
     setAccessToken(data.accessToken);
     queryClient.setQueryData(authKeys.session(), data.user);
   };
@@ -50,15 +50,17 @@ export function useLogout() {
   const queryClient = useQueryClient();
   const router = useRouter();
 
+  function handleLoggedOut() {
+    setAccessToken(null);
+    // Clear (not invalidate) the cache so the next user never sees this user's data.
+    queryClient.clear();
+    router.navigate({ to: '/login' });
+    toast.success('Signed out');
+  }
+
   return useMutation({
     mutationFn: authApi.logout,
-    onSuccess: () => {
-      setAccessToken(null);
-      // Clear (not invalidate) the cache so the next user never sees this user's data.
-      queryClient.clear();
-      router.navigate({ to: '/login' });
-      toast.success('Signed out');
-    },
+    onSuccess: handleLoggedOut,
     onError: toastApiError,
   });
 }

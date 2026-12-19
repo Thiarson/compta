@@ -291,6 +291,24 @@ describe('Deleting a transaction', () => {
     expect(await within(dialog).findByText('Transaction not found')).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
   });
+
+  it('does not carry a failure over to another transaction', async () => {
+    const { user } = await renderDashboard();
+    server.use(
+      http.delete(apiUrl('/transactions/t2'), () =>
+        apiError(404, 'NOT_FOUND', 'Transaction not found'),
+      ),
+    );
+    const failed = await openDeleteDialog(user, 'Groceries');
+    await user.click(within(failed).getByRole('button', { name: 'Delete' }));
+    await within(failed).findByText('Transaction not found');
+    await user.click(within(failed).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    const dialog = await openDeleteDialog(user, 'Salary');
+
+    expect(within(dialog).queryByText('Transaction not found')).toBeNull();
+  });
 });
 
 describe('Exporting', () => {

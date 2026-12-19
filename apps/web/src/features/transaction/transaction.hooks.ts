@@ -40,11 +40,11 @@ export function useDeleteTransaction() {
   });
 }
 
+async function downloadWorkbook() {
+  const file = await transactionApi.exportWorkbook();
+  downloadFile(file, `compta-${toIsoDate(new Date())}.xlsx`);
+}
+
 export function useExportWorkbook() {
-  return useMutation({
-    mutationFn: async () => {
-      const file = await transactionApi.exportWorkbook();
-      downloadFile(file, `compta-${toIsoDate(new Date())}.xlsx`);
-    },
-  });
+  return useMutation({ mutationFn: downloadWorkbook });
 }

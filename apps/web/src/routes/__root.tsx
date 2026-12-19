@@ -1,9 +1,8 @@
-import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
-import { Toaster } from 'sonner';
+import { createRootRouteWithContext } from '@tanstack/react-router';
 
 import { NotFound } from '@/components/errors/not-found';
 import { ErrorPage } from '@/components/errors/error-page';
+import { RootLayout } from '@/components/layout/root-layout';
 
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -12,13 +11,7 @@ interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-  component: () => (
-    <>
-      <Outlet />
-      <Toaster theme="system" richColors closeButton />
-      {import.meta.env.DEV && <TanStackRouterDevtools />}
-    </>
-  ),
+  component: RootLayout,
   notFoundComponent: NotFound,
   errorComponent: ErrorPage,
 });

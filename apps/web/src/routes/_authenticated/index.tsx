@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { accountQueryOptions } from '@/features/account/account.hooks';
 
-import DashboardPage from '@/pages/Dashboard';
+import { DashboardPage } from '@/pages/Dashboard';
 
 // Without an account in the URL, send the user to their first account.
 // With no accounts at all, render the dashboard's empty state.

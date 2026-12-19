@@ -1,39 +1,32 @@
-import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useRegister } from '@/features/auth/auth.hooks';
-import { getFieldErrors, toastFormError } from '@/lib/api-error';
+import { useSignupForm } from '@/features/auth/hooks/use-signup-form';
+import { getFieldErrors } from '@/lib/api-error';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-
-import type { SubmitEvent } from 'react';
 
 export function SignupForm({
   redirect,
   onSuccess,
   ...props
 }: React.ComponentProps<typeof Card> & { redirect?: string; onSuccess?: () => void }) {
-  const register = useRegister();
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-
-  const passwordsMatch = password === confirmPassword;
-
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!passwordsMatch) return;
-    register.mutate(
-      { username, email, password },
-      {
-        onSuccess,
-        onError: toastFormError,
-      },
-    );
-  }
+  const {
+    username,
+    setUsername,
+    email,
+    setEmail,
+    password,
+    setPassword,
+    confirmPassword,
+    setConfirmPassword,
+    passwordsMatch,
+    showMismatch,
+    handleSubmit,
+    error,
+    isPending,
+  } = useSignupForm(onSuccess);
 
   return (
     <Card {...props}>
@@ -56,7 +49,7 @@ export function SignupForm({
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
               />
-              <FieldError errors={getFieldErrors(register.error, 'username')} />
+              <FieldError errors={getFieldErrors(error, 'username')} />
             </Field>
             <Field>
               <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -69,7 +62,7 @@ export function SignupForm({
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
-              <FieldError errors={getFieldErrors(register.error, 'email')} />
+              <FieldError errors={getFieldErrors(error, 'email')} />
             </Field>
             <Field>
               <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -82,7 +75,7 @@ export function SignupForm({
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-              <FieldError errors={getFieldErrors(register.error, 'password')} />
+              <FieldError errors={getFieldErrors(error, 'password')} />
             </Field>
             <Field>
               <FieldLabel htmlFor="confirm-password">Confirm Password</FieldLabel>
@@ -93,13 +86,13 @@ export function SignupForm({
                 required
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                aria-invalid={confirmPassword.length > 0 && !passwordsMatch}
+                aria-invalid={showMismatch}
               />
             </Field>
             <FieldGroup>
               <Field>
-                <Button type="submit" disabled={register.isPending || !passwordsMatch}>
-                  {register.isPending ? 'Creating account...' : 'Create Account'}
+                <Button type="submit" disabled={isPending || !passwordsMatch}>
+                  {isPending ? 'Creating account...' : 'Create Account'}
                 </Button>
                 <FieldDescription className="px-6 text-center">
                   Already have an account?{' '}

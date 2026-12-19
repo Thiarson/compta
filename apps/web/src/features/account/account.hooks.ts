@@ -3,6 +3,8 @@ import { accountApi } from './account.api';
 
 import type { AllAccountsResponse } from '@compta/contracts';
 
+export type Account = AllAccountsResponse[number];
+
 const accountKeys = {
   accounts: () => ['account'] as const,
 };
@@ -40,7 +42,7 @@ export function createAccountDeletedHandler(
   activeAccountId: string | undefined,
   onSelect: (accountId: string) => void,
 ) {
-  return (deletedId: string) => {
+  return function handleAccountDeleted(deletedId: string) {
     if (deletedId !== activeAccountId) return;
 
     const next = accounts?.find((account) => account.id !== deletedId);

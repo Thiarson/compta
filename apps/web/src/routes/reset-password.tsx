@@ -2,7 +2,7 @@ import { ApiError } from '@/lib/api-error';
 import { authApi } from '@/features/auth/auth.api';
 import { ResetPasswordPage } from '@/pages/ResetPassword';
 import { createFileRoute } from '@tanstack/react-router';
-import { VerifyingResetToken } from '@/components/auth/reset-password';
+import { VerifyingResetToken } from '@/features/auth/components/reset-password';
 import { validateResetPasswordSearch } from '@/features/auth/auth.search';
 
 // Verification runs in the loader, not a component effect,
