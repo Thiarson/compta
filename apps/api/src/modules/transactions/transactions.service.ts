@@ -1,7 +1,7 @@
 import { NotFoundError } from '../../utils/http-error.js';
 
-import type { AddTransactionBody } from '@compta/contracts';
 import type { buildTransactionsRepository } from './transactions.repository.js';
+import type { AddTransactionBody, UpdateTransactionBody } from '@compta/contracts';
 
 type TransactionsRepository = ReturnType<typeof buildTransactionsRepository>;
 
@@ -19,6 +19,25 @@ export function buildTransactionsService(transactionsRepository: TransactionsRep
       }
 
       return await transactionsRepository.createTransaction(data);
+    },
+
+    async updateTransaction(userId: string, transactionId: string, data: UpdateTransactionBody) {
+      const account = await transactionsRepository.findAccountByIdAndUserId(data.accountId, userId);
+
+      if (!account) {
+        throw new NotFoundError('Account not found');
+      }
+
+      const transaction = await transactionsRepository.findByIdAndAccountId(
+        transactionId,
+        data.accountId,
+      );
+
+      if (!transaction) {
+        throw new NotFoundError('Transaction not found');
+      }
+
+      return await transactionsRepository.updateTransaction(transactionId, data);
     },
 
     async deleteTransaction(userId: string, transactionId: string) {

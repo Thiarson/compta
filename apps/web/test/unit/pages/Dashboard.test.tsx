@@ -46,7 +46,12 @@ const transactions = [
 ];
 
 function mockTransactionStore(initial: AllTransactionResponse) {
-  const store = { list: initial, posted: [] as unknown[], deleted: [] as string[] };
+  const store = {
+    list: initial,
+    posted: [] as unknown[],
+    put: [] as unknown[],
+    deleted: [] as string[],
+  };
   server.use(
     http.get(apiUrl('/transactions'), () => HttpResponse.json(store.list)),
     http.post(apiUrl('/transactions'), async ({ request }) => {
@@ -58,6 +63,13 @@ function mockTransactionStore(initial: AllTransactionResponse) {
       const created = { ...body, id: 't-new', createdAt: '2025-06-15T00:00:00.000Z' };
       store.list = [...store.list, created];
       return HttpResponse.json(created, { status: 201 });
+    }),
+    http.put(apiUrl('/transactions/:id'), async ({ params, request }) => {
+      const body = (await request.json()) as Partial<AllTransactionResponse[number]>;
+      store.put.push({ id: params.id, body });
+      const updated = { ...store.list.find(({ id }) => id === params.id)!, ...body };
+      store.list = store.list.map((item) => (item.id === params.id ? updated : item));
+      return HttpResponse.json(updated);
     }),
     http.delete(apiUrl('/transactions/:id'), ({ params }) => {
       store.deleted.push(params.id as string);
@@ -437,6 +449,161 @@ describe('Adding a transaction', () => {
     await addExpense(user, '700', 'Taxi');
 
     expect(await screen.findByText('Amount is too large')).toBeInTheDocument();
+  });
+});
+
+describe('Editing a transaction', () => {
+  async function openEditDialog(user: User, description: string) {
+    const row = (await screen.findByText(description)).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Edit transaction' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit transaction' });
+    return {
+      dialog,
+      amount: within(dialog).getByLabelText('Amount (Ar)'),
+      description: within(dialog).getByLabelText('Description'),
+      save: within(dialog).getByRole('button', { name: 'Save changes' }),
+    };
+  }
+
+  const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const failWith = (message: string) =>
+    server.use(http.put(apiUrl('/transactions/:id'), () => apiError(404, 'NOT_FOUND', message)));
+
+  it('starts from the current values', async () => {
+    const { user } = await renderDashboard();
+
+    const form = await openEditDialog(user, 'Salary');
+
+    expect(within(form.dialog).getByRole('combobox')).toHaveTextContent(/income/i);
+    expect(form.amount).toHaveValue(10000);
+    expect(form.description).toHaveValue('Salary');
+  });
+
+  it('saves the changes, keeping the account and date, and shows them', async () => {
+    const { user, store } = await renderDashboard();
+
+    const form = await openEditDialog(user, 'Bus');
+    await user.click(within(form.dialog).getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: 'Income' }));
+    await user.clear(form.amount);
+    await user.type(form.amount, '1200');
+    await user.clear(form.description);
+    await user.type(form.description, '  Refund ');
+    await user.click(form.save);
+
+    await closed();
+    expect(store.put).toEqual([
+      {
+        id: 't3',
+        body: {
+          accountId: 'a1',
+          type: 'income',
+          amount: 1200,
+          description: 'Refund',
+          date: '2025-06-10',
+        },
+      },
+    ]);
+    expect(screen.getByText('Refund').closest('tr')).toHaveTextContent('+1 200 Ar');
+    expect(screen.queryByText('Bus')).toBeNull();
+    expect(figure('Income')).toHaveTextContent('11 200 Ar');
+  });
+
+  it('names it after its type when the description is cleared', async () => {
+    const { user, store } = await renderDashboard();
+
+    const form = await openEditDialog(user, 'Groceries');
+    await user.clear(form.description);
+    await user.click(form.save);
+
+    await closed();
+    expect(store.put).toEqual([
+      { id: 't2', body: expect.objectContaining({ description: 'Expense' }) },
+    ]);
+  });
+
+  it.each([
+    ['an empty amount', 'amount', '', 'Amount must be greater than 0'],
+    ['a 1-character description', 'description', 'a', 'Description must be at least 2 characters'],
+  ] as const)('explains %s without saving', async (_name, field, value, message) => {
+    const { user, store } = await renderDashboard();
+
+    const form = await openEditDialog(user, 'Groceries');
+    await user.clear(form[field]);
+    if (value) await user.type(form[field], value);
+    await user.click(form.save);
+
+    expect(await within(form.dialog).findByText(message)).toBeInTheDocument();
+    expect(form.save).toBeDisabled();
+    expect(store.put).toEqual([]);
+  });
+
+  it('discards the changes on Cancel', async () => {
+    const { user, store } = await renderDashboard();
+
+    const form = await openEditDialog(user, 'Groceries');
+    await user.type(form.description, ' and more');
+    await user.click(within(form.dialog).getAllByRole('button', { name: 'Close' })[0]);
+    await closed();
+
+    expect((await openEditDialog(user, 'Groceries')).description).toHaveValue('Groceries');
+    expect(store.put).toEqual([]);
+  });
+
+  it('keeps the dialog open with what was typed when saving fails', async () => {
+    const { user } = await renderDashboard();
+    failWith('Transaction not found');
+
+    const form = await openEditDialog(user, 'Groceries');
+    await user.type(form.description, ' and more');
+    await user.click(form.save);
+
+    expect(await within(form.dialog).findByText('Transaction not found')).toBeInTheDocument();
+    expect(form.description).toHaveValue('Groceries and more');
+  });
+
+  it('does not carry a failure over to another transaction', async () => {
+    const { user } = await renderDashboard();
+    failWith('Transaction not found');
+    const failed = await openEditDialog(user, 'Groceries');
+    await user.click(failed.save);
+    await within(failed.dialog).findByText('Transaction not found');
+    await user.keyboard('{Escape}');
+    await closed();
+
+    const form = await openEditDialog(user, 'Salary');
+
+    expect(within(form.dialog).queryByText('Transaction not found')).toBeNull();
+    expect(form.description).toHaveValue('Salary');
+  });
+
+  it('leaves a newer dialog open when an abandoned save finishes', async () => {
+    const gate = createGate();
+    let answered = false;
+    const { user, store } = await renderDashboard();
+    server.use(
+      http.put(apiUrl('/transactions/t2'), async () => {
+        await gate.opened;
+        answered = true;
+        return HttpResponse.json(store.list[1]);
+      }),
+    );
+    const slow = await openEditDialog(user, 'Groceries');
+    await user.click(slow.save);
+    expect(within(slow.dialog).getByRole('button', { name: 'Saving...' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    await closed();
+    await openEditDialog(user, 'Salary');
+    // renames t1 on the server, so the refetch after the save becomes visible
+    store.list = store.list.map((item) =>
+      item.id === 't1' ? { ...item, description: 'Refetched' } : item,
+    );
+
+    gate.open();
+
+    expect(await screen.findByText('Refetched')).toBeInTheDocument();
+    expect(answered).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Edit transaction' })).toBeInTheDocument();
   });
 });
 

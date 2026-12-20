@@ -24,6 +24,8 @@ describe('transactions.service', () => {
     findAccountByIdAndUserId: vi.fn(),
     getAllTransactionsByUserId: vi.fn(),
     createTransaction: vi.fn(),
+    findByIdAndAccountId: vi.fn(),
+    updateTransaction: vi.fn(),
     findByIdAndUserId: vi.fn(),
     softDeleteById: vi.fn(),
   };
@@ -54,6 +56,46 @@ describe('transactions.service', () => {
         new NotFoundError('Account not found'),
       );
       expect(repository.createTransaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateTransaction', () => {
+    const update = () => service.updateTransaction(USER_ID, TRANSACTION_ID, newTransaction);
+
+    it("updates a transaction of one of the user's accounts", async () => {
+      const updated = buildTransaction(newTransaction);
+      repository.findAccountByIdAndUserId.mockResolvedValue({ id: newTransaction.accountId });
+      repository.findByIdAndAccountId.mockResolvedValue({ id: TRANSACTION_ID });
+      repository.updateTransaction.mockResolvedValue(updated);
+
+      await expect(update()).resolves.toBe(updated);
+      expect(repository.findAccountByIdAndUserId).toHaveBeenCalledWith(
+        newTransaction.accountId,
+        USER_ID,
+      );
+      expect(repository.findByIdAndAccountId).toHaveBeenCalledWith(
+        TRANSACTION_ID,
+        newTransaction.accountId,
+      );
+      expect(repository.updateTransaction).toHaveBeenCalledExactlyOnceWith(
+        TRANSACTION_ID,
+        newTransaction,
+      );
+    });
+
+    it('throws NotFoundError and updates nothing when the account is not found for this user', async () => {
+      repository.findAccountByIdAndUserId.mockResolvedValue(undefined);
+
+      await expect(update()).rejects.toThrow(new NotFoundError('Account not found'));
+      expect(repository.updateTransaction).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundError and updates nothing when the transaction is not in that account', async () => {
+      repository.findAccountByIdAndUserId.mockResolvedValue({ id: newTransaction.accountId });
+      repository.findByIdAndAccountId.mockResolvedValue(undefined);
+
+      await expect(update()).rejects.toThrow(new NotFoundError('Transaction not found'));
+      expect(repository.updateTransaction).not.toHaveBeenCalled();
     });
   });
 

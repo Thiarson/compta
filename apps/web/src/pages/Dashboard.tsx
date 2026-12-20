@@ -13,6 +13,7 @@ import { PeriodFilter } from '@/features/transaction/components/period-filter';
 import { PeriodTransactions } from '@/features/transaction/components/period-transactions';
 import { SearchTransactionsDialog } from '@/features/transaction/components/search-transactions-dialog';
 import { SummaryCards } from '@/features/transaction/components/summary-cards';
+import { UpdateTransactionDialog } from '@/features/transaction/components/update-transaction-dialog';
 import { useSearchShortcut } from '@/features/transaction/hooks/use-search-shortcut';
 import { emptyMessage, periodLabel } from '@/features/transaction/transaction.utils';
 
@@ -43,6 +44,7 @@ export function DashboardPage() {
     addTransaction,
   } = useDashboard();
   const [addTransactionOpen, setAddTransactionOpen] = useState(false);
+  const [updateTarget, setUpdateTarget] = useState<Transaction | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   useSearchShortcut(() => setSearchOpen(true), activeAccount !== undefined);
@@ -81,6 +83,7 @@ export function DashboardPage() {
                 onTypeChange={setType}
                 transactions={listedTransactions}
                 emptyMessage={emptyMessage(period, selectedDate, type)}
+                onUpdate={setUpdateTarget}
                 onDelete={setDeleteTarget}
               />
             </>
@@ -112,6 +115,12 @@ export function DashboardPage() {
           defaultDate={entryIsoDate}
         />
       )}
+
+      <UpdateTransactionDialog
+        key={updateTarget?.id}
+        transaction={updateTarget}
+        onOpenChange={(open) => !open && setUpdateTarget(null)}
+      />
 
       <DeleteTransactionDialog
         key={deleteTarget?.id}

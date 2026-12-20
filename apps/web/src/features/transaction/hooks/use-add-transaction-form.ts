@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
+import { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
 import { toIsoDate } from '@/lib/utils';
 
-import type { TransactionType } from '@/features/transaction/transaction.hooks';
 import type { AddTransactionBody } from '@compta/contracts';
 import type { SubmitEvent } from 'react';
 
@@ -19,52 +19,26 @@ export function useAddTransactionForm({
   onSubmit: (input: AddTransactionBody) => void;
   defaultDate?: string;
 }) {
-  const [type, setType] = useState<TransactionType>('expense');
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
+  const { fields, hasErrors, validate, reset } = useTransactionFields();
   const [date, setDate] = useState(defaultDate ?? toIsoDate(new Date()));
-  const [touched, setTouched] = useState(false);
   const [prevOpen, setPrevOpen] = useState(open);
 
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      setType('expense');
-      setAmount('');
-      setDescription('');
-      setTouched(false);
+      reset();
       setDate(defaultDate ?? toIsoDate(new Date()));
     }
   }
 
-  const parsedAmount = Number(amount);
-  const isAmountValid = amount.trim() !== '' && Number.isFinite(parsedAmount) && parsedAmount > 0;
-  const isValid = isAmountValid && date !== '';
-
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTouched(true);
-    if (!isValid) return;
+    const values = validate();
+    if (!values) return;
 
-    onSubmit({
-      accountId: defaultAccountId,
-      type,
-      amount: Math.round(parsedAmount),
-      description: description.trim() || (type === 'income' ? 'Income' : 'Expense'),
-      date,
-    });
+    onSubmit({ accountId: defaultAccountId, date, ...values });
     onOpenChange(false);
   }
 
-  return {
-    type,
-    setType,
-    amount,
-    setAmount,
-    description,
-    setDescription,
-    showAmountError: touched && !isAmountValid,
-    isSubmitDisabled: touched && !isValid,
-    handleSubmit,
-  };
+  return { fields, isSubmitDisabled: hasErrors, handleSubmit };
 }

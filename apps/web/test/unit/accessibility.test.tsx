@@ -90,6 +90,22 @@ describe('dialogs', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('edit transaction: accessible, moves focus inside, and gives it back on Escape', async () => {
+    const user = await renderDashboard();
+    const trigger = screen.getByRole('button', { name: 'Edit transaction' });
+
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Edit transaction' });
+
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await expectNoA11yViolations(dialog);
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
   it('search: accessible with results, and focuses the field', async () => {
     const user = await renderDashboard();
 

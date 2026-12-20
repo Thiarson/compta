@@ -1,4 +1,4 @@
-import { Trash2Icon } from 'lucide-react';
+import { PencilIcon, Trash2Icon } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,13 +17,19 @@ import type { TransactionGroup } from '@/features/transaction/transaction.utils'
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
+// hidden until the row is hovered or the button focused; always shown on touch screens
+const rowActionClassName =
+  'text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/transaction-row:opacity-100 focus-visible:opacity-100';
+
 export function TransactionTable({
   groups,
   showDates,
+  onUpdate,
   onDelete,
 }: {
   groups: TransactionGroup[];
   showDates: boolean;
+  onUpdate: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
 }) {
   return (
@@ -33,7 +39,7 @@ export function TransactionTable({
           <TableHead>Type</TableHead>
           <TableHead>Description</TableHead>
           <TableHead className="text-right">Amount</TableHead>
-          <TableHead className="w-10">
+          <TableHead className="w-16">
             <span className="sr-only">Actions</span>
           </TableHead>
         </TableRow>
@@ -74,15 +80,26 @@ export function TransactionTable({
                 {formatCurrency(transaction.amount)}
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/transaction-row:opacity-100 hover:text-destructive focus-visible:opacity-100"
-                  aria-label="Delete transaction"
-                  onClick={() => onDelete(transaction)}
-                >
-                  <Trash2Icon />
-                </Button>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className={cn(rowActionClassName, 'hover:text-foreground')}
+                    aria-label="Edit transaction"
+                    onClick={() => onUpdate(transaction)}
+                  >
+                    <PencilIcon />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className={cn(rowActionClassName, 'hover:text-destructive')}
+                    aria-label="Delete transaction"
+                    onClick={() => onDelete(transaction)}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}

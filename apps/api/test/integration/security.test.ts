@@ -20,6 +20,11 @@ const PROTECTED_ROUTES = [
   { method: 'DELETE', url: `${API}/accounts/${SOME_ID}` },
   { method: 'GET', url: `${API}/transactions` },
   { method: 'POST', url: `${API}/transactions`, payload: buildTransactionPayload(SOME_ID) },
+  {
+    method: 'PUT',
+    url: `${API}/transactions/${SOME_ID}`,
+    payload: buildTransactionPayload(SOME_ID),
+  },
   { method: 'DELETE', url: `${API}/transactions/${SOME_ID}` },
   { method: 'GET', url: `${API}/export` },
 ] as const;
@@ -88,41 +93,52 @@ describe('security', () => {
       const bobSavings = await createAccount(ctx.app, bob.headers);
       const bobTransaction = await createTransaction(ctx.app, bob.headers, bobPersonal.id);
 
-      const [accountsList, transactionsList, deleteAccount, deleteTransaction, createInBobs] =
-        await Promise.all([
-          call(ctx.app, { method: 'GET', url: `${API}/accounts`, headers: alice.headers }),
-          call(ctx.app, { method: 'GET', url: `${API}/transactions`, headers: alice.headers }),
-          call(ctx.app, {
-            method: 'DELETE',
-            url: `${API}/accounts/${bobSavings.id}`,
-            headers: alice.headers,
-          }),
-          call(ctx.app, {
-            method: 'DELETE',
-            url: `${API}/transactions/${bobTransaction.id}`,
-            headers: alice.headers,
-          }),
-          call(ctx.app, {
-            method: 'POST',
-            url: `${API}/transactions`,
-            headers: alice.headers,
-            payload: buildTransactionPayload(bobPersonal.id),
-          }),
-        ]);
+      const [
+        accountsList,
+        transactionsList,
+        deleteAccount,
+        deleteTransaction,
+        createInBobs,
+        updateTransaction,
+      ] = await Promise.all([
+        call(ctx.app, { method: 'GET', url: `${API}/accounts`, headers: alice.headers }),
+        call(ctx.app, { method: 'GET', url: `${API}/transactions`, headers: alice.headers }),
+        call(ctx.app, {
+          method: 'DELETE',
+          url: `${API}/accounts/${bobSavings.id}`,
+          headers: alice.headers,
+        }),
+        call(ctx.app, {
+          method: 'DELETE',
+          url: `${API}/transactions/${bobTransaction.id}`,
+          headers: alice.headers,
+        }),
+        call(ctx.app, {
+          method: 'POST',
+          url: `${API}/transactions`,
+          headers: alice.headers,
+          payload: buildTransactionPayload(bobPersonal.id),
+        }),
+        call(ctx.app, {
+          method: 'PUT',
+          url: `${API}/transactions/${bobTransaction.id}`,
+          headers: alice.headers,
+          payload: buildTransactionPayload(bobPersonal.id, { amount: 1 }),
+        }),
+      ]);
 
       expect(accountsList.json()).toHaveLength(1);
       expect(accountsList.body).not.toContain(bobPersonal.id);
       expect(transactionsList.json()).toEqual([]);
-      expect([deleteAccount, deleteTransaction, createInBobs].map((r) => r.statusCode)).toEqual([
-        404, 404, 404,
-      ]);
+      const writes = [deleteAccount, deleteTransaction, createInBobs, updateTransaction];
+      expect(writes.map((r) => r.statusCode)).toEqual([404, 404, 404, 404]);
       expect(await listAccounts(ctx.app, bob.headers)).toHaveLength(2);
       const bobTransactions = await call(ctx.app, {
         method: 'GET',
         url: `${API}/transactions`,
         headers: bob.headers,
       });
-      expect(bobTransactions.json()).toHaveLength(1);
+      expect(bobTransactions.json()).toEqual([bobTransaction]);
     });
   });
 

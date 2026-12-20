@@ -32,6 +32,18 @@ describe('transactions', () => {
   const remove = (headers: Headers, id: string) =>
     call(ctx.app, { method: 'DELETE', url: `${API}/transactions/${id}`, headers });
 
+  const update = (headers: Headers, id: string, payload: unknown) =>
+    call(ctx.app, {
+      method: 'PUT',
+      url: `${API}/transactions/${id}`,
+      headers,
+      payload: payload as object,
+    });
+  const findRow = async (id: string) => {
+    const [row] = await ctx.app.db.select().from(transactions).where(eq(transactions.id, id));
+    return row;
+  };
+
   async function aUser(username = 'alice') {
     const user = await registerUser(ctx.app, { username });
     const [account] = await listAccounts(ctx.app, user.headers);
@@ -267,6 +279,153 @@ describe('transactions', () => {
 
       expect(ids).toEqual([newest.id, middleSecond.id, middleFirst.id, oldest.id]);
     });
+  });
+
+  describe('PUT /transactions/:id', () => {
+    const changes = { type: 'income', amount: 2000, description: 'Refund', date: '2026-02-01' };
+
+    async function aTransaction() {
+      const alice = await aUser();
+      const transaction = await createTransaction(ctx.app, alice.headers, alice.account.id);
+      const payload = buildTransactionPayload(alice.account.id, changes);
+      return { alice, transaction, payload };
+    }
+
+    it('updates the transaction and returns it', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+
+      const res = await update(alice.headers, transaction.id, payload);
+
+      expect(res.statusCode).toBe(200);
+      // same keys as before: id and createdAt are kept, no internal column appears
+      expect(res.json()).toEqual({ ...transaction, ...changes });
+      expect(await list(alice.headers)).toEqual([res.json()]);
+    });
+
+    it('records when it was updated', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+      const before = await findRow(transaction.id);
+
+      await update(alice.headers, transaction.id, payload);
+
+      const after = await findRow(transaction.id);
+      expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    });
+
+    it('ignores fields the client may not set', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+      const before = await findRow(transaction.id);
+
+      const res = await update(alice.headers, transaction.id, {
+        ...payload,
+        id: NON_EXISTENT_ID,
+        createdAt: '2000-01-01T00:00:00.000Z',
+        deletedAt: '2000-01-01T00:00:00.000Z',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(await findRow(transaction.id)).toMatchObject({
+        createdAt: before.createdAt,
+        deletedAt: null,
+      });
+    });
+
+    it.each([
+      { name: 'an amount of 0', overrides: { amount: 0 } },
+      { name: 'a decimal amount', overrides: { amount: 12.5 } },
+      { name: 'an unknown type', overrides: { type: 'transfer' } },
+      { name: 'a 1-character description', overrides: { description: 'a' } },
+      { name: 'an impossible date', overrides: { date: '2026-02-30' } },
+    ])('rejects $name and changes nothing', async ({ overrides }) => {
+      const { alice, transaction, payload } = await aTransaction();
+
+      const res = await update(alice.headers, transaction.id, { ...payload, ...overrides });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe('VALIDATION_ERROR');
+      expect(await list(alice.headers)).toEqual([transaction]);
+    });
+
+    it('rejects a partial body', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+
+      const res = await update(alice.headers, transaction.id, omit(payload, 'date'));
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('rejects an id that is not a uuid', async () => {
+      const { alice, payload } = await aTransaction();
+
+      const res = await update(alice.headers, 'not-a-uuid', payload);
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('answers 404 for an unknown id', async () => {
+      const { alice, payload } = await aTransaction();
+
+      const res = await update(alice.headers, NON_EXISTENT_ID, payload);
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('answers 404 for a deleted transaction and leaves it unchanged', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+      await remove(alice.headers, transaction.id);
+
+      const res = await update(alice.headers, transaction.id, payload);
+
+      expect(res.statusCode).toBe(404);
+      expect(await findRow(transaction.id)).toMatchObject({ amount: transaction.amount });
+    });
+
+    it('does not move a transaction to another account', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+      const savings = await createAccount(ctx.app, alice.headers);
+
+      const res = await update(alice.headers, transaction.id, {
+        ...payload,
+        accountId: savings.id,
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(await list(alice.headers)).toEqual([transaction]);
+    });
+
+    it('answers 404 once the account is deleted', async () => {
+      const alice = await aUser();
+      const savings = await createAccount(ctx.app, alice.headers);
+      const transaction = await createTransaction(ctx.app, alice.headers, savings.id);
+      await call(ctx.app, {
+        method: 'DELETE',
+        url: `${API}/accounts/${savings.id}`,
+        headers: alice.headers,
+      });
+
+      const res = await update(alice.headers, transaction.id, buildTransactionPayload(savings.id));
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    // with their account id in the body, and with our own
+    it.each(['theirs', 'own'])(
+      "answers 404 for another user's transaction (%s accountId) and leaves it intact",
+      async (accountId) => {
+        const alice = await aUser();
+        const bob = await aUser('bob');
+        const bobTransaction = await createTransaction(ctx.app, bob.headers, bob.account.id);
+
+        const res = await update(
+          alice.headers,
+          bobTransaction.id,
+          buildTransactionPayload(accountId === 'own' ? alice.account.id : bob.account.id, changes),
+        );
+
+        expect(res.statusCode).toBe(404);
+        expect(await list(bob.headers)).toEqual([bobTransaction]);
+      },
+    );
   });
 
   describe('DELETE /transactions/:id', () => {

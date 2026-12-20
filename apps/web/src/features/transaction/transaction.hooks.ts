@@ -2,7 +2,11 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { downloadFile, toIsoDate } from '@/lib/utils';
 import { transactionApi } from './transaction.api';
 
-import type { AddTransactionBody, AllTransactionResponse } from '@compta/contracts';
+import type {
+  AddTransactionBody,
+  AllTransactionResponse,
+  UpdateTransactionBody,
+} from '@compta/contracts';
 
 export type { TransactionType } from '@compta/contracts';
 
@@ -27,6 +31,16 @@ export function useCreateTransaction() {
   return useMutation({
     mutationFn: (body: AddTransactionBody) => transactionApi.createNewTransaction(body),
     // returned so the mutation stays pending until the list is refetched
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: transactionKeys.transactions() }),
+  });
+}
+
+export function useUpdateTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateTransactionBody }) =>
+      transactionApi.updateTransaction(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: transactionKeys.transactions() }),
   });
 }

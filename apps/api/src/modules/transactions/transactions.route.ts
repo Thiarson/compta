@@ -4,6 +4,9 @@ import {
   allTransactionResponseSchema,
   deleteTransactionParamsSchema,
   deleteTransactionResponseSchema,
+  updateTransactionBodySchema,
+  updateTransactionParamsSchema,
+  updateTransactionResponseSchema,
 } from '@compta/contracts';
 import { buildTransactionsRepository } from './transactions.repository.js';
 import { buildTransactionsController } from './transactions.controller.js';
@@ -14,6 +17,7 @@ import type {
   AddTransactionRoute,
   AllTransactionsRoute,
   DeleteTransactionRoute,
+  UpdateTransactionRoute,
 } from './transactions.controller.js';
 
 const transactionsRoute: FastifyPluginAsyncTypebox = async (app) => {
@@ -37,6 +41,19 @@ const transactionsRoute: FastifyPluginAsyncTypebox = async (app) => {
       preHandler: [app.authenticate],
     },
     transactionsController.addTransaction,
+  );
+
+  app.put<UpdateTransactionRoute>(
+    '/:id',
+    {
+      schema: {
+        params: updateTransactionParamsSchema,
+        body: updateTransactionBodySchema,
+        response: updateTransactionResponseSchema,
+      },
+      preHandler: [app.authenticate],
+    },
+    transactionsController.updateTransaction,
   );
 
   app.delete<DeleteTransactionRoute>(

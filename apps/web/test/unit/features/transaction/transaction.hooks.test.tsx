@@ -11,6 +11,7 @@ import {
   useDeleteTransaction,
   useExportWorkbook,
   useTransactions,
+  useUpdateTransaction,
 } from '@/features/transaction/transaction.hooks';
 
 const url = (path: string) => `http://api.test/api/v1${path}`;
@@ -82,6 +83,47 @@ describe('useCreateTransaction', () => {
     await act(() => result.current.create.mutateAsync(newTransaction).catch(() => {}));
 
     await waitFor(() => expect(result.current.create.isError).toBe(true));
+    expect(transactions.fetches).toBe(1);
+  });
+});
+
+describe('useUpdateTransaction', () => {
+  const body = { ...newTransaction, amount: 6000 };
+
+  it('puts the changes, then refreshes the list before resolving', async () => {
+    const updated = { ...transaction, amount: 6000 };
+    const transactions = mockTransactionList([transaction]);
+    server.use(
+      http.put(url('/transactions/t1'), async ({ request }) => {
+        expect(await request.json()).toEqual(body);
+        transactions.list = [updated as unknown as typeof transaction];
+        return HttpResponse.json(updated);
+      }),
+    );
+    const { result } = renderHookWithProviders(() => ({
+      list: useTransactions(),
+      update: useUpdateTransaction(),
+    }));
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1));
+
+    await act(() => result.current.update.mutateAsync({ id: 't1', body }));
+
+    expect(transactions.fetches).toBe(2);
+    await waitFor(() => expect(result.current.list.data).toEqual([updated]));
+  });
+
+  it('does not refresh the list when the request fails', async () => {
+    const transactions = mockTransactionList([transaction]);
+    server.use(http.put(url('/transactions/t1'), serverError));
+    const { result } = renderHookWithProviders(() => ({
+      list: useTransactions(),
+      update: useUpdateTransaction(),
+    }));
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+    await act(() => result.current.update.mutateAsync({ id: 't1', body }).catch(() => {}));
+
+    await waitFor(() => expect(result.current.update.isError).toBe(true));
     expect(transactions.fetches).toBe(1);
   });
 });

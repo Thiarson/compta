@@ -21,6 +21,7 @@ export function PeriodTransactions({
   onTypeChange,
   transactions,
   emptyMessage,
+  onUpdate,
   onDelete,
 }: {
   title: string;
@@ -29,6 +30,7 @@ export function PeriodTransactions({
   onTypeChange: (type: TypeFilter) => void;
   transactions: Transaction[];
   emptyMessage: string;
+  onUpdate: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
 }) {
   return (
@@ -51,6 +53,7 @@ export function PeriodTransactions({
             groups={groupTransactions(transactions, period)}
             // a month's heading doesn't say which day a row is from
             showDates={period === 'year' || period === 'all'}
+            onUpdate={onUpdate}
             onDelete={onDelete}
           />
         ) : (
