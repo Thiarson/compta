@@ -24,7 +24,6 @@ export function useDashboard() {
 
   const isPending = accountsQuery.isPending || transactionsQuery.isPending;
   const isError = accountsQuery.isError || transactionsQuery.isError;
-  // Show nothing but a skeleton or an error until both loaded.
   const activeAccount = isPending || isError ? undefined : currentAccount;
 
   const transactions = activeAccount
@@ -43,7 +42,6 @@ export function useDashboard() {
   const periodTransactions = transactions.filter((transaction) =>
     isInPeriod(transaction.date, period, selectedDate),
   );
-  // Newest day first, then income first; the sort is stable for the rest.
   const listedTransactions = periodTransactions
     .filter((transaction) => type === 'all' || transaction.type === type)
     .sort(
@@ -53,7 +51,6 @@ export function useDashboard() {
 
   const today = new Date();
   const isCurrentPeriod = isInPeriod(toIsoDate(today), period, selectedDate);
-  // A new transaction is dated on the chosen day, or today when the period includes it.
   const entryDate = period !== 'day' && isCurrentPeriod ? today : selectedDate;
 
   function selectDay(date: Date) {

@@ -32,7 +32,6 @@ describe('transactions', () => {
   const remove = (headers: Headers, id: string) =>
     call(ctx.app, { method: 'DELETE', url: `${API}/transactions/${id}`, headers });
 
-  /** A user with their default account, ready to add transactions. */
   async function aUser(username = 'alice') {
     const user = await registerUser(ctx.app, { username });
     const [account] = await listAccounts(ctx.app, user.headers);
@@ -133,7 +132,7 @@ describe('transactions', () => {
     });
 
     describe('amount range', () => {
-      const INT_MAX = 2_147_483_647; // `transactions.amount` is a Postgres `integer`
+      const INT_MAX = 2_147_483_647;
 
       it('stores and returns the largest supported amount unchanged', async () => {
         const alice = await aUser();

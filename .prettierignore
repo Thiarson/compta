@@ -3,5 +3,4 @@ dist
 .turbo
 pnpm-lock.yaml
 
-# TanStack Router generated route tree
 **/routeTree.gen.ts

@@ -10,7 +10,6 @@ async function read(buffer: Buffer) {
   return workbook;
 }
 
-/** The cells of one row (formulas shown as their cached result). */
 function row(workbook: ExcelJS.Workbook, sheet: string, rowNumber: number) {
   const ws = workbook.getWorksheet(sheet)!;
   return Array.from({ length: ws.columnCount }, (_, i) => {
@@ -194,7 +193,6 @@ describe('buildWorkbook', () => {
       'B3:B5': 'B3=B2',
       'B7:B7': 'B7=B6',
     });
-    // the values are still there for filters and copying
     expect(row(workbook, '2026-01', 3).slice(0, 2)).toEqual([expect.any(Date), 'Personal']);
   });
 

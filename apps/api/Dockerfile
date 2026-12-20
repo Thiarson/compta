@@ -1,16 +1,13 @@
 FROM node:24-slim AS base
-# pnpm version comes from "packageManager" in package.json
 RUN corepack enable
 WORKDIR /app
 
-# Keep only the api workspace and what it depends on
 FROM base AS prune
 RUN npm install -g turbo@2.10.0
 COPY . .
 RUN turbo prune api --docker
 
 FROM base AS build
-# Install deps first so this layer is cached until the lockfile changes
 COPY --from=prune /app/out/json/ .
 RUN pnpm install --frozen-lockfile
 COPY --from=prune /app/out/full/ .

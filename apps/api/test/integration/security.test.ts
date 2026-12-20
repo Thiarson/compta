@@ -116,7 +116,6 @@ describe('security', () => {
       expect([deleteAccount, deleteTransaction, createInBobs].map((r) => r.statusCode)).toEqual([
         404, 404, 404,
       ]);
-      // Bob's data is untouched
       expect(await listAccounts(ctx.app, bob.headers)).toHaveLength(2);
       const bobTransactions = await call(ctx.app, {
         method: 'GET',

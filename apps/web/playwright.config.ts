@@ -16,7 +16,6 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    // The production build, as users get it (no dev overlays), pointed at the E2E API.
     command: `pnpm exec vite build && pnpm exec vite preview --port ${WEB_PORT} --strictPort`,
     url: WEB_URL,
     env: { VITE_API_URL: API_ORIGIN },

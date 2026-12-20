@@ -4,9 +4,8 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { buildTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 
-const UNREACHABLE_REDIS = 'redis://127.0.0.1:1'; // nothing listens on port 1
+const UNREACHABLE_REDIS = 'redis://127.0.0.1:1';
 
-/** Boots a separate app with environment overrides, closed when the test ends. */
 async function bootWith(env: Record<string, string>) {
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
   const { app } = await buildTestApp();

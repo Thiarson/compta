@@ -32,7 +32,6 @@ export function ResetPassword({ className, ...props }: React.ComponentProps<'div
   return <ResetPasswordForm token={result.token} className={className} {...props} />;
 }
 
-// Shown as the route's pendingComponent while the loader verifies the token.
 export function VerifyingResetToken(props: React.ComponentProps<'div'>) {
   return <AuthPending title="Verifying link…" {...props} />;
 }

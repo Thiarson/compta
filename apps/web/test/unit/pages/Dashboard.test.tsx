@@ -45,7 +45,6 @@ const transactions = [
   tx('t4', 'a2', 'income', 99999, 'Other account', '2025-06-15'),
 ];
 
-// Serves a mutable transaction list and records what the page sends.
 function mockTransactionStore(initial: AllTransactionResponse) {
   const store = { list: initial, posted: [] as unknown[], deleted: [] as string[] };
   server.use(
@@ -83,7 +82,6 @@ const group = (name: string) => within(screen.getByRole('group', { name }));
 const choose = (user: User, groupName: string, option: string) =>
   user.click(group(groupName).getByRole('button', { name: option }));
 const balances = () => screen.getByRole('region', { name: 'Balances' });
-// One of the period's figures: its name and amount.
 const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).parentElement!;
 // The list's rows, headings included, as their text; the calendar is a grid of its own.
 const listRows = () =>
@@ -258,7 +256,6 @@ describe('Dashboard month view', () => {
     expect(screen.getByText('2 expenses')).toBeInTheDocument();
     expect(figure('Income')).toHaveTextContent('10 000 Ar');
 
-    // pressing the active option again keeps it on
     await choose(user, 'Transaction type', 'Expense');
     expect(screen.queryByText('Salary')).toBeNull();
   });
@@ -569,7 +566,6 @@ describe('Searching transactions', () => {
     expect(screen.getAllByText('Sunday, March 2')).not.toHaveLength(0);
     expect(screen.getByRole('button', { name: /March 2nd, 2025/ })).toBeInTheDocument();
 
-    // and "Today" brings the calendar back too
     await user.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByRole('button', { name: /June 15th, 2025/ })).toBeInTheDocument();
   });

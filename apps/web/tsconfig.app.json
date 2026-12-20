@@ -9,11 +9,9 @@
       "@test/*": ["./test/*"]
     },
 
-    /* Bundler mode */
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
 
-    /* Linting */
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src", "test/unit", "test/helpers", "test/setup.ts"]

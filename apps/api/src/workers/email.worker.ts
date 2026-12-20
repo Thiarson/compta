@@ -54,7 +54,6 @@ export async function processEmailJob(
   try {
     await email.sendEmail(job.data.to, subject, html, job.id);
   } catch (err) {
-    // Permanent failure: retrying can't help, so skip the remaining attempts
     if (err instanceof EmailSendError && !err.retryable) {
       throw new UnrecoverableError(err.message);
     }
@@ -99,7 +98,7 @@ export function startEmailWorker(app: FastifyInstance) {
   });
 
   app.addHook('onClose', async () => {
-    await worker.close(); // waits for in-flight jobs
+    await worker.close();
     connection.disconnect();
   });
 

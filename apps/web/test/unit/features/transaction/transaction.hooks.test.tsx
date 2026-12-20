@@ -33,7 +33,6 @@ const newTransaction = {
   date: '2025-06-01',
 } as const;
 
-// Serves a mutable transaction list and counts how often it is fetched.
 function mockTransactionList(initial: (typeof transaction)[]) {
   const state = { list: initial, fetches: 0 };
   server.use(

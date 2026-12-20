@@ -10,17 +10,15 @@ services:
     security_opt: ['no-new-privileges:true']
     depends_on:
       postgres:
-        condition: service_healthy # wait until the DB accepts connections
+        condition: service_healthy
       redis:
         condition: service_healthy
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 8000
-      # Public address of the web app, used in email links and for CORS
       APP_URL: ${APP_URL:-http://localhost:8080}
       ALLOWED_ORIGINS: ${APP_URL:-http://localhost:8080}
-      # Service names are the hostnames inside the Compose network
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-compta}
       REDIS_URL: redis://redis:6379
       # No value = taken from .env / shell. If missing, the API refuses to start.
@@ -36,7 +34,6 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        # Public API URL, fixed at build time
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     restart: unless-stopped
     # Hardening: nginx-unprivileged only needs /tmp

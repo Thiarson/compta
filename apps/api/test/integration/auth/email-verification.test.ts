@@ -25,7 +25,6 @@ describe('email verification', () => {
         .where(eq(emailVerificationTokens.tokenHash, hashToken(token)))
     )[0];
 
-  /** Registers a user and returns it with the token from its welcome email. */
   async function registerWithToken() {
     const alice = await registerUser(ctx.app);
     return { alice, token: lastEmailToken(ctx.sendEmail) };

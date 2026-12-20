@@ -5,10 +5,8 @@
     "lib": ["ES2023"],
     "types": ["node"],
 
-    /* Bundler mode */
     "allowImportingTsExtensions": true,
 
-    /* Linting */
     "erasableSyntaxOnly": true
   },
   "include": ["vite.config.ts", "vitest.config.ts", "playwright.config.ts", "test/e2e"]

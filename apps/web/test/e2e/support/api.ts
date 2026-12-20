@@ -13,7 +13,6 @@ export interface TestUser {
 
 export const newEmail = () => `user-${randomUUID().slice(0, 8)}@example.test`;
 
-// Waits for an email to `to` whose subject contains `subject`, and returns the link in it.
 export async function waitForEmailLink(to: string, subject: string, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

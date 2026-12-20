@@ -34,7 +34,6 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
-    // sends the httpOnly refresh cookie set by apps/api
     credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -43,7 +42,6 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
     return (await res.blob()) as T;
   }
 
-  // No body to parse for empty responses (e.g. 202 Accepted, 204 No Content)
   const text = await res.text();
 
   if (!res.ok) {

@@ -1,4 +1,3 @@
-/** A failed send. `retryable` tells the queue worker whether trying again can help. */
 export class EmailSendError extends Error {
   retryable: boolean;
 

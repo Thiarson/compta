@@ -12,7 +12,6 @@ const url = (path: string) => `http://api.test/api/v1${path}`;
 const errorResponse = (status: number, code = 'ERROR', message = 'Failed') =>
   HttpResponse.json({ statusCode: status, code, message }, { status });
 
-// Counts hits on /auth/refresh and answers with a new access token.
 function mockRefresh() {
   const calls = { count: 0 };
   server.use(
@@ -25,7 +24,6 @@ function mockRefresh() {
   return calls;
 }
 
-// A protected endpoint that only accepts the refreshed token.
 function mockProtected(path = '/accounts') {
   const calls = { count: 0 };
   server.use(

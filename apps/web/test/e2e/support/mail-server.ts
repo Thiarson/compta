@@ -7,8 +7,6 @@ export interface SentEmail {
 }
 
 // Stands in for the Resend API (the API is pointed at it with RESEND_BASE_URL).
-//   POST /emails      records an email, like Resend's send endpoint
-//   GET  /emails?to=  lists what was recorded, so tests (separate processes) can read it
 export function startMailServer(port: number) {
   const sent: SentEmail[] = [];
 

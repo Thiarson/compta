@@ -34,7 +34,6 @@ const transaction = (
   createdAt: '2025-06-15T00:00:00.000Z',
 });
 
-// Serves a mutable account list and records what the switcher sends.
 function mockAccountStore(initial: AllAccountsResponse) {
   const store = { list: initial, posted: [] as unknown[], deleted: [] as string[] };
   server.use(

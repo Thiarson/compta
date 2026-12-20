@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-// Fallback for unmatched routes, registered as the root route's notFoundComponent.
 export function NotFound() {
   return (
     <CenteredPage>

@@ -54,7 +54,6 @@ const normalize = (text: string) =>
     .toLowerCase()
     .trim();
 
-// Matches the description (ignoring case and accents) or, for a number, the amount.
 export function searchTransactions(transactions: Transaction[], query: string) {
   const text = normalize(query);
   if (!text) return [];

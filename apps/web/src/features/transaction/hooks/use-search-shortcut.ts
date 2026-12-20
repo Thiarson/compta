@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
 
-// Ctrl+K (⌘K on a Mac) opens the search.
 export function useSearchShortcut(onOpen: () => void, enabled: boolean) {
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (!enabled || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;

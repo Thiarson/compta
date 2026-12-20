@@ -25,7 +25,6 @@ describe('health', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  /** Makes every database query fail until the end of the current test. */
   function simulateDatabaseDown() {
     const spy = vi
       .spyOn(ctx.app.db, 'execute')

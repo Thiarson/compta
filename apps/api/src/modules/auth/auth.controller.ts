@@ -104,7 +104,6 @@ function toUserResponse(user: User): MeResponse {
 }
 
 export function buildAuthController(authService: AuthService) {
-  /** Issues a new session (access token + stored refresh cookie) for a freshly authenticated user. */
   async function startSession(reply: FastifyReply, user: User): Promise<AuthResponse> {
     const { accessToken, refreshToken } = await signPairTokens(reply, user.id);
 

@@ -39,7 +39,7 @@ describe('email plugin', () => {
         subject: 'Hello',
         html: '<p>Hi</p>',
       },
-      { idempotencyKey: 'key-1' }, // lets Resend drop a repeated send of the same job
+      { idempotencyKey: 'key-1' },
     );
   });
 

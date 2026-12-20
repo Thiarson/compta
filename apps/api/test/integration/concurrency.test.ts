@@ -5,7 +5,6 @@ import { API, call } from '../helpers/api.js';
 import { buildRegisterPayload, registerUser } from '../helpers/auth.js';
 import { createAccount, listAccounts } from '../helpers/data.js';
 
-/** Status codes of responses sent at the same time, sorted so order doesn't matter. */
 async function statusesOf(requests: Promise<{ statusCode: number }>[]) {
   return (await Promise.all(requests)).map((r) => r.statusCode).sort((a, b) => a - b);
 }

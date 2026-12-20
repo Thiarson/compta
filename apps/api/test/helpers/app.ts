@@ -18,7 +18,6 @@ export async function buildTestApp() {
     return payload;
   });
   await app.ready();
-  // Never call Resend; capture emails so tests can read the tokens in them
   const sendEmail = vi.spyOn(app.email, 'sendEmail').mockResolvedValue();
   // Stand in for the worker: render each enqueued job and "send" it right away
   vi.spyOn(app.emailQueue, 'add').mockImplementation(async (_name, job, opts) => {
@@ -51,17 +50,12 @@ export function tokenFromEmail(body: string) {
   return body.match(/token=([a-f0-9]{64})/)![1];
 }
 
-/** The token embedded in the most recent email passed to `sendEmail`. */
 export function lastEmailToken(sendEmail: { mock: { lastCall?: unknown[] } }) {
   const lastCall = sendEmail.mock.lastCall;
   if (!lastCall) throw new Error('No email was sent');
   return tokenFromEmail(lastCall[2] as string);
 }
 
-/**
- * Boots one app per test file, empties the database before each test and
- * clears the captured emails. Returns the context the tests read from.
- */
 export function setupTestApp() {
   const ctx = {} as Awaited<ReturnType<typeof buildTestApp>>;
 
@@ -76,7 +70,7 @@ export function setupTestApp() {
     ctx.sendEmail.mockClear();
   });
   afterEach(() => {
-    vi.useRealTimers(); // undoes any `vi.setSystemTime` a test used
+    vi.useRealTimers();
   });
 
   return ctx;

@@ -53,7 +53,6 @@ describe('createAccountDeletedHandler', () => {
 
 const url = (path: string) => `http://api.test/api/v1${path}`;
 
-// Serves a mutable account list and counts how often it is fetched.
 function mockAccountList(initial: { id: string; category: string }[]) {
   const state = { list: initial, fetches: 0 };
   server.use(

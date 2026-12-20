@@ -12,7 +12,6 @@ import { ErrorPage } from '@/components/errors/error-page';
 
 afterEach(() => vi.unstubAllEnvs());
 
-// ErrorPage contains a router <Link>, so it must render inside a router.
 async function renderErrorPage(error: Error, reset = vi.fn()) {
   const rootRoute = createRootRoute({
     component: () => <ErrorPage error={error} reset={reset} />,

@@ -5,7 +5,6 @@ import { API, call } from '../helpers/api.js';
 import type { InjectOptions } from 'fastify';
 
 let ipCount = 0;
-/** An IP no other test uses, so every test starts with a full rate-limit budget. */
 const freshIp = () => `192.0.2.${++ipCount}`;
 
 /** Per-route limits from the route files. Invalid requests are fine: limits apply first. */
@@ -22,7 +21,6 @@ const GLOBAL_MAX = 100;
 describe('rate limiting', () => {
   const ctx = setupTestApp();
 
-  /** Sends `count` requests from `ip`, one after another, and returns every response. */
   async function send(count: number, ip: string, options: InjectOptions) {
     const responses = [];
     for (let i = 0; i < count; i++) {

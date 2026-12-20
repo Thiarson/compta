@@ -25,7 +25,6 @@ test('accounts keep their own transactions, and users never see each other’s d
   await expect(page.getByRole('cell', { name: 'Lunch' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Salary' })).toHaveCount(0);
 
-  // real-browser checks jsdom cannot do, such as colour contrast
   await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
 
   // --- deleting the open account moves on to the other one, data intact

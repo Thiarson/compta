@@ -29,7 +29,6 @@ export function useAddTransactionForm({
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      // each opening starts a fresh transaction
       setType('expense');
       setAmount('');
       setDescription('');

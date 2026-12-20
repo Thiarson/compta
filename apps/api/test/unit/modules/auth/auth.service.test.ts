@@ -72,7 +72,6 @@ describe('auth.service', () => {
     { appUrl: APP_URL },
   );
 
-  /** The email job the service saved for the relay to publish. */
   const savedJob = () => eventsRepository.create.mock.calls[0][0].payload as EmailJob;
 
   beforeEach(() => {
@@ -148,7 +147,7 @@ describe('auth.service', () => {
       );
       expect(eventsRepository.create).toHaveBeenCalledExactlyOnceWith(
         {
-          eventId: NOTIFICATION_ID, // the relay uses it as the job id
+          eventId: NOTIFICATION_ID,
           payload: {
             to: 'alice@test.dev',
             template: 'verify-email',

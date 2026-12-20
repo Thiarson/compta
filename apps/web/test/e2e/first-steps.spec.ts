@@ -18,7 +18,6 @@ test('a new user signs up, verifies their email, records a transaction and expor
 
   await expect(page.getByText('Verify your email')).toBeVisible();
 
-  // open the emailed link, as the user would
   await page.goto(await waitForEmailLink(email, 'Verify your Compta email'));
   await expect(page.getByText('Email verified')).toBeVisible();
   await page.getByRole('button', { name: 'Continue to dashboard' }).click();
