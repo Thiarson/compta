@@ -1,3 +1,5 @@
+import { getUserId } from '../../utils/get-user-id.js';
+
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { buildAccountsService } from './accounts.service.js';
 import type {
@@ -30,7 +32,7 @@ export function buildAccountsController(accountsService: AccountsService) {
       request: FastifyRequest<AllAccountsRoute>,
       reply: FastifyReply<AllAccountsRoute>,
     ) {
-      const { sub: userId } = request.accessTokenPayload!;
+      const userId = getUserId(request);
 
       const accounts = await accountsService.getAllUserAccounts(userId);
 
@@ -41,7 +43,7 @@ export function buildAccountsController(accountsService: AccountsService) {
       request: FastifyRequest<CreateAccountRoute>,
       reply: FastifyReply<CreateAccountRoute>,
     ) {
-      const { sub: userId } = request.accessTokenPayload!;
+      const userId = getUserId(request);
 
       const newAccount = await accountsService.createNewAccount(userId, request.body.category);
 
@@ -55,7 +57,7 @@ export function buildAccountsController(accountsService: AccountsService) {
       request: FastifyRequest<DeleteAccountRoute>,
       reply: FastifyReply<DeleteAccountRoute>,
     ) {
-      const { sub: userId } = request.accessTokenPayload!;
+      const userId = getUserId(request);
 
       await accountsService.deleteAccount(userId, request.params.id);
 

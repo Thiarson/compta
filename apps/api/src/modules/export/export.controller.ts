@@ -1,3 +1,4 @@
+import { getUserId } from '../../utils/get-user-id.js';
 import { XLSX_MIME } from '../../utils/workbook.js';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -8,7 +9,7 @@ type ExportService = ReturnType<typeof buildExportService>;
 export function buildExportController(exportService: ExportService) {
   return {
     async exportWorkbook(request: FastifyRequest, reply: FastifyReply) {
-      const { sub: userId } = request.accessTokenPayload!;
+      const userId = getUserId(request);
       const file = await exportService.exportWorkbook(userId);
       const today = new Date().toISOString().slice(0, 10);
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getUserId } from '../../utils/get-user-id.js';
 import { UnauthorizedError } from '../../utils/http-error.js';
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from '../../constants/token.js';
 
@@ -131,7 +132,7 @@ export function buildAuthController(authService: AuthService) {
       request: FastifyRequest<ResendVerificationRoute>,
       reply: FastifyReply<ResendVerificationRoute>,
     ) {
-      const { sub: userId } = request.accessTokenPayload!;
+      const userId = getUserId(request);
       await authService.resendVerification(userId);
 
       return reply.status(202).send();
@@ -191,7 +192,7 @@ export function buildAuthController(authService: AuthService) {
     },
 
     async me(request: FastifyRequest<MeRoute>, reply: FastifyReply<MeRoute>) {
-      const { sub: userId } = request.accessTokenPayload!;
+      const userId = getUserId(request);
       const user = await authService.getCurrentUser(userId);
 
       return reply.send(toUserResponse(user));

@@ -6,27 +6,27 @@ import type { AddTransactionBody, UpdateTransactionBody } from '@compta/contract
 type TransactionsRepository = ReturnType<typeof buildTransactionsRepository>;
 
 export function buildTransactionsService(transactionsRepository: TransactionsRepository) {
+  async function assertCanAccessAccount(userId: string, accountId: string) {
+    const account = await transactionsRepository.findAccountByIdAndUserId(accountId, userId);
+
+    if (!account) {
+      throw new NotFoundError('Account not found');
+    }
+  }
+
   return {
     async getAllUserTransactions(userId: string) {
       return await transactionsRepository.getAllTransactionsByUserId(userId);
     },
 
     async createTransaction(userId: string, data: AddTransactionBody) {
-      const account = await transactionsRepository.findAccountByIdAndUserId(data.accountId, userId);
-
-      if (!account) {
-        throw new NotFoundError('Account not found');
-      }
+      await assertCanAccessAccount(userId, data.accountId);
 
       return await transactionsRepository.createTransaction(data);
     },
 
     async updateTransaction(userId: string, transactionId: string, data: UpdateTransactionBody) {
-      const account = await transactionsRepository.findAccountByIdAndUserId(data.accountId, userId);
-
-      if (!account) {
-        throw new NotFoundError('Account not found');
-      }
+      await assertCanAccessAccount(userId, data.accountId);
 
       const transaction = await transactionsRepository.findByIdAndAccountId(
         transactionId,
