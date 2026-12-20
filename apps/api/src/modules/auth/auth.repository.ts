@@ -34,7 +34,6 @@ export function buildAuthRepository(db: Database['db']) {
       return db.query.refreshTokens.findFirst({ where: eq(refreshTokens.tokenHash, tokenHash) });
     },
 
-    /** Revokes the token if it is still active; returns whether this call revoked it. */
     async revokeRefreshToken(tokenHash: string) {
       const revoked = await db
         .update(refreshTokens)

@@ -32,11 +32,10 @@ export function buildAccountsRepository(db: Database['db']) {
 
     /**
      * Soft-deletes an account and its transactions, unless it is the user's last active one.
-     * Locks the user's active accounts (in id order) so concurrent deletes can't remove them all.
+     * Locks the user's active accounts so concurrent deletes can't remove them all.
      */
     async softDeleteUnlessLast(id: string, userId: string) {
       return db.transaction(async (tx) => {
-        // Lock all active accounts of the user, ordered by id to avoid deadlocks
         const activeAccounts = await tx
           .select({ id: accounts.id })
           .from(accounts)
@@ -47,7 +46,6 @@ export function buildAccountsRepository(db: Database['db']) {
         if (!activeAccounts.some((account) => account.id === id)) return 'not_found';
         if (activeAccounts.length === 1) return 'last_account';
 
-        // Soft-delete the transactions first, then the account
         const now = new Date();
         await tx
           .update(transactions)

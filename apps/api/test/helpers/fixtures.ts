@@ -53,7 +53,6 @@ export function buildRefreshToken(overrides: Partial<RefreshToken> = {}): Refres
 
 type OneTimeToken = EmailVerificationToken & PasswordResetToken;
 
-/** Shape shared by email-verification and password-reset tokens. */
 export function buildOneTimeToken(overrides: Partial<OneTimeToken> = {}): OneTimeToken {
   return {
     id: randomUUID(),

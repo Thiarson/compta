@@ -14,7 +14,6 @@ import {
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
-// Counts calls to POST /auth/verify-email and answers with `respond`.
 function mockVerifyEmail(respond: () => Response) {
   const calls = { count: 0, bodies: [] as unknown[] };
   server.use(

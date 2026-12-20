@@ -2,7 +2,6 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { isUniqueViolation } from '../../../src/utils/db-error.js';
 
-/** A failed query as drizzle throws it: the driver error (with its SQLSTATE) is the `cause`. */
 const failedQuery = (cause: unknown) =>
   new DrizzleQueryError('insert into "users" ...', [], cause as Error);
 const postgresError = (code: string) => Object.assign(new Error('db error'), { code });

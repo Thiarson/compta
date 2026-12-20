@@ -4,7 +4,6 @@ import { useResendVerification } from '@/features/auth/auth.hooks';
 import { useCooldown } from '@/hooks/use-cooldown';
 import { toastApiError } from '@/lib/api-error';
 
-// Prevents spamming the resend button.
 const RESEND_COOLDOWN_SECONDS = 30;
 
 export function useResendVerificationEmail() {

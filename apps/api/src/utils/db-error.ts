@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 
-const UNIQUE_VIOLATION = '23505'; // Postgres SQLSTATE
+const UNIQUE_VIOLATION = '23505';
 
 /** True when a query failed on a unique constraint (drizzle wraps the driver error in `cause`). */
 export function isUniqueViolation(error: unknown): boolean {

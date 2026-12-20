@@ -62,6 +62,20 @@ export const addTransactionResponseSchema = {
 
 export type AddTransactionResponse = Static<(typeof addTransactionResponseSchema)[201]>;
 
+export const updateTransactionParamsSchema = idParamsSchema;
+
+export type UpdateTransactionParams = Static<typeof updateTransactionParamsSchema>;
+
+export const updateTransactionBodySchema = addTransactionBodySchema;
+
+export type UpdateTransactionBody = Static<typeof updateTransactionBodySchema>;
+
+export const updateTransactionResponseSchema = {
+  200: transactionSchema,
+};
+
+export type UpdateTransactionResponse = Static<(typeof updateTransactionResponseSchema)[200]>;
+
 export const allTransactionResponseSchema = {
   200: Type.Array(transactionSchema),
 };

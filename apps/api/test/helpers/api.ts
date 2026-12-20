@@ -26,7 +26,6 @@ export function cookieValue(res: Awaited<ReturnType<typeof call>>, name: string)
   return res.cookies.find((c) => c.name === name)?.value;
 }
 
-/** A copy of `object` without `key` (for "missing field" validation cases). */
 export function omit<T extends object>(object: T, key: string) {
   return Object.fromEntries(Object.entries(object).filter(([k]) => k !== key));
 }

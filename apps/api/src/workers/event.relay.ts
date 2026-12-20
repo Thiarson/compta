@@ -51,7 +51,7 @@ export function startEventRelay(app: FastifyInstance) {
   // Start once every plugin is loaded: the queue is registered after this one
   app.addHook('onReady', async () => {
     timer = setInterval(() => {
-      if (running) return; // the previous tick is still going
+      if (running) return;
 
       running = tick().finally(() => {
         running = undefined;

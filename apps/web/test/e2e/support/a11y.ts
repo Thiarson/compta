@@ -3,7 +3,6 @@ import { expect } from '@playwright/test';
 
 import type { Page } from '@playwright/test';
 
-// Axe in a real browser, which also checks what jsdom cannot (colour contrast, page-level rules).
 export async function expectNoA11yViolations(page: Page, { exclude = [] as string[] } = {}) {
   const builder = exclude.reduce(
     (axe, selector) => axe.exclude(selector),

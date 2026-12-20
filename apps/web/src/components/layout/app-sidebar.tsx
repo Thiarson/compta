@@ -1,9 +1,9 @@
 import * as React from 'react';
+import { endOfYear, max } from 'date-fns';
 
 import { AccountSwitcher } from '@/features/account/components/account-switcher';
 import { NavMain } from '@/components/layout/nav-main';
 import { NavUser } from '@/components/layout/nav-user';
-import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
   Sidebar,
@@ -15,7 +15,6 @@ import {
   SidebarRail,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { isSameDay } from '@/lib/utils';
 import { LayoutDashboardIcon } from 'lucide-react';
 
 const data = {
@@ -37,7 +36,6 @@ export function AppSidebar({
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
 }) {
-  const today = new Date();
   // The month on screen: browsed freely, but follows the selected date whenever that changes.
   const [month, setMonth] = React.useState(selectedDate);
   const [followedDate, setFollowedDate] = React.useState(selectedDate);
@@ -56,18 +54,13 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter>
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          {!isSameDay(selectedDate, today) && (
-            <div className="flex items-center justify-end">
-              <Button variant="ghost" size="xs" onClick={() => onSelectDate(today)}>
-                Today
-              </Button>
-            </div>
-          )}
           <SidebarGroupContent>
             <Calendar
               mode="single"
               required
               captionLayout="dropdown"
+              // by default it stops at this year, which the period arrows can leave
+              endMonth={endOfYear(max([new Date(), selectedDate]))}
               month={month}
               onMonthChange={setMonth}
               selected={selectedDate}

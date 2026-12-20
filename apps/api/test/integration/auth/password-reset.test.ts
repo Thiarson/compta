@@ -26,7 +26,6 @@ describe('password reset', () => {
         .where(eq(passwordResetTokens.tokenHash, hashToken(token)))
     )[0];
 
-  /** A registered user who has requested a reset; returns the emailed token. */
   async function requestReset() {
     const alice = await registerUser(ctx.app);
     ctx.sendEmail.mockClear();

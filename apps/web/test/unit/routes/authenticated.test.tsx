@@ -57,7 +57,7 @@ describe('/ (index)', () => {
     const { router } = await renderApp('/');
 
     expect(router.state.location.pathname).toBe('/accounts/a1');
-    expect(await screen.findByText('Balance')).toBeInTheDocument();
+    expect(await screen.findByText('Current balance')).toBeInTheDocument();
   });
 
   it('shows the empty state when there are no accounts', async () => {
@@ -81,7 +81,7 @@ describe('/accounts/$accountId', () => {
     const { router } = await renderApp('/accounts/a2');
 
     expect(router.state.location.pathname).toBe('/accounts/a2');
-    expect(await screen.findByText('Balance')).toBeInTheDocument();
+    expect(await screen.findByText('Current balance')).toBeInTheDocument();
   });
 
   it('falls back to the first account for an id the user does not own', async () => {

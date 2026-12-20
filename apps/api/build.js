@@ -35,13 +35,7 @@ const externalizeRelativeImports = {
 };
 
 await build({
-  entryPoints: [
-    ...pluginFiles,
-    ...moduleFiles,
-    ...utilFiles,
-    ...constantFiles,
-    ...workerFiles,
-  ],
+  entryPoints: [...pluginFiles, ...moduleFiles, ...utilFiles, ...constantFiles, ...workerFiles],
   bundle: true,
   external,
   plugins: [externalizeRelativeImports],

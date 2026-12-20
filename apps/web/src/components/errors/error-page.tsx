@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 import type { ErrorComponentProps } from '@tanstack/react-router';
 
-// Fallback for uncaught route errors, registered as the root route's errorComponent.
 export function ErrorPage({ error, reset }: ErrorComponentProps) {
   return (
     <CenteredPage role="alert">

@@ -7,18 +7,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { TransactionFormFields } from '@/features/transaction/components/transaction-form-fields';
 import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
 
-import type { TransactionType } from '@/features/transaction/transaction.hooks';
 import type { AddTransactionBody } from '@compta/contracts';
 
 export function AddTransactionDialog({
@@ -34,17 +25,13 @@ export function AddTransactionDialog({
   onSubmit: (input: AddTransactionBody) => void;
   defaultDate?: string;
 }) {
-  const {
-    type,
-    setType,
-    amount,
-    setAmount,
-    description,
-    setDescription,
-    showAmountError,
-    isSubmitDisabled,
-    handleSubmit,
-  } = useAddTransactionForm({ open, onOpenChange, defaultAccountId, onSubmit, defaultDate });
+  const { fields, isSubmitDisabled, handleSubmit } = useAddTransactionForm({
+    open,
+    onOpenChange,
+    defaultAccountId,
+    onSubmit,
+    defaultDate,
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -55,45 +42,7 @@ export function AddTransactionDialog({
             <DialogDescription>Record a new income or expense.</DialogDescription>
           </DialogHeader>
 
-          <Field>
-            <FieldLabel htmlFor="transaction-type">Type</FieldLabel>
-            <Select value={type} onValueChange={(value) => setType(value as TransactionType)}>
-              <SelectTrigger id="transaction-type" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="income">Income</SelectItem>
-                <SelectItem value="expense">Expense</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="transaction-amount">Amount (Ar)</FieldLabel>
-            <Input
-              id="transaction-amount"
-              type="number"
-              inputMode="decimal"
-              min={1}
-              step={1}
-              placeholder="0"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              aria-invalid={showAmountError}
-            />
-            {showAmountError && <FieldError>Amount must be greater than 0</FieldError>}
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="transaction-description">Description</FieldLabel>
-            <Input
-              id="transaction-description"
-              placeholder={type === 'income' ? 'Salary' : 'Groceries'}
-              maxLength={200}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </Field>
+          <TransactionFormFields {...fields} />
 
           <DialogFooter showCloseButton>
             <Button type="submit" disabled={isSubmitDisabled}>

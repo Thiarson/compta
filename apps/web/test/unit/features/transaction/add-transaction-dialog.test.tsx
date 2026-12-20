@@ -104,6 +104,21 @@ describe('AddTransactionDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('rejects a single-character description, ignoring surrounding spaces', async () => {
+    const { user, onSubmit, onOpenChange } = setup();
+
+    await user.type(amountField(), '100');
+    await user.type(screen.getByLabelText('Description'), ' a ');
+    await user.click(submit());
+
+    expect(
+      await screen.findByText('Description must be at least 2 characters'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveAttribute('aria-invalid', 'true');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('starts empty each time it is reopened', async () => {
     const { user, reopen } = setup();
     await user.type(amountField(), '2500');

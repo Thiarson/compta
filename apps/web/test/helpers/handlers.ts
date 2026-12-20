@@ -61,7 +61,6 @@ export function createGate() {
   return { opened, open };
 }
 
-// Everything an authenticated dashboard visit needs, in one call.
 export function mockDashboardApi({
   accounts = [],
   transactions = [],

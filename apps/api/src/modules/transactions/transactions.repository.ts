@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { accounts, transactions } from '@compta/db';
 
 import type { Database, NewTransaction } from '@compta/db';
-import type { AddTransactionBody } from '@compta/contracts';
+import type { AddTransactionBody, UpdateTransactionBody } from '@compta/contracts';
 
 export function buildTransactionsRepository(db: Database['db']) {
   return {
@@ -12,6 +12,17 @@ export function buildTransactionsRepository(db: Database['db']) {
           eq(accounts.id, accountId),
           eq(accounts.userId, userId),
           eq(accounts.isActive, true),
+        ),
+        columns: { id: true },
+      });
+    },
+
+    async findByIdAndAccountId(transactionId: string, accountId: string) {
+      return db.query.transactions.findFirst({
+        where: and(
+          eq(transactions.id, transactionId),
+          eq(transactions.accountId, accountId),
+          isNull(transactions.deletedAt),
         ),
         columns: { id: true },
       });
@@ -37,6 +48,16 @@ export function buildTransactionsRepository(db: Database['db']) {
       const [transaction] = await db
         .insert(transactions)
         .values(data satisfies NewTransaction)
+        .returning();
+
+      return transaction;
+    },
+
+    async updateTransaction(transactionId: string, data: UpdateTransactionBody) {
+      const [transaction] = await db
+        .update(transactions)
+        .set(data)
+        .where(eq(transactions.id, transactionId))
         .returning();
 
       return transaction;

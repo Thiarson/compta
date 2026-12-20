@@ -24,7 +24,6 @@ export function VerifyEmail({ className, ...props }: React.ComponentProps<'div'>
   return <ResendVerification className={className} {...props} />;
 }
 
-// Shown as the route's pendingComponent while the loader verifies the token.
 export function VerifyingEmail(props: React.ComponentProps<'div'>) {
   return <AuthPending title="Verifying your email…" {...props} />;
 }

@@ -30,6 +30,22 @@ interface AuthServiceConfig {
   appUrl: string;
 }
 
+type OneTimeToken = { usedAt: Date | null; invalidatedAt: Date | null; expiresAt: Date };
+
+function assertTokenUsable<T extends OneTimeToken>(
+  token: T | null | undefined,
+  message: string,
+): asserts token is T {
+  if (
+    !token ||
+    token.usedAt != null ||
+    token.invalidatedAt != null ||
+    token.expiresAt < new Date()
+  ) {
+    throw new BadRequestError(message);
+  }
+}
+
 export function buildAuthService(
   db: Database['db'],
   authRepository: AuthRepository,
@@ -163,14 +179,7 @@ export function buildAuthService(
     async verifyEmailToken(verificationToken: string) {
       const tokenHash = hashToken(verificationToken);
       const existingToken = await authRepository.findVerificationTokenByHash(tokenHash);
-      if (
-        !existingToken ||
-        existingToken.usedAt != null ||
-        existingToken.invalidatedAt != null ||
-        existingToken.expiresAt < new Date()
-      ) {
-        throw new BadRequestError('Invalid or expired verification token');
-      }
+      assertTokenUsable(existingToken, 'Invalid or expired verification token');
 
       const verified = await authRepository.markEmailAsVerified(
         existingToken.userId,
@@ -195,27 +204,13 @@ export function buildAuthService(
     async verifyPasswordResetToken(passwordResetToken: string) {
       const tokenHash = hashToken(passwordResetToken);
       const existingToken = await authRepository.findPasswordResetTokenByHash(tokenHash);
-      if (
-        !existingToken ||
-        existingToken.usedAt != null ||
-        existingToken.invalidatedAt != null ||
-        existingToken.expiresAt < new Date()
-      ) {
-        throw new BadRequestError('Invalid or expired password reset token');
-      }
+      assertTokenUsable(existingToken, 'Invalid or expired password reset token');
     },
 
     async resetPassword(passwordResetToken: string, newPassword: string) {
       const tokenHash = hashToken(passwordResetToken);
       const existingToken = await authRepository.findPasswordResetTokenByHash(tokenHash);
-      if (
-        !existingToken ||
-        existingToken.usedAt != null ||
-        existingToken.invalidatedAt != null ||
-        existingToken.expiresAt < new Date()
-      ) {
-        throw new BadRequestError('Invalid or expired password reset token');
-      }
+      assertTokenUsable(existingToken, 'Invalid or expired password reset token');
 
       const newPasswordHash = await hashPassword(newPassword);
       const updated = await authRepository.updatePassword(

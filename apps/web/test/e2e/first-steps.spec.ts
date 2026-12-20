@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email, records a transaction and exports it', async ({
+test('a new user signs up, verifies their email, records and edits a transaction, and exports it', async ({
   page,
 }) => {
   const email = newEmail();
@@ -18,7 +18,6 @@ test('a new user signs up, verifies their email, records a transaction and expor
 
   await expect(page.getByText('Verify your email')).toBeVisible();
 
-  // open the emailed link, as the user would
   await page.goto(await waitForEmailLink(email, 'Verify your Compta email'));
   await expect(page.getByText('Email verified')).toBeVisible();
   await page.getByRole('button', { name: 'Continue to dashboard' }).click();
@@ -30,6 +29,16 @@ test('a new user signs up, verifies their email, records a transaction and expor
   await addTransaction(page, { amount: 1500, description: 'Lunch' });
 
   await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1500));
+
+  await page.getByRole('button', { name: 'Edit transaction' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
+  await dialog.getByLabel('Amount (Ar)').fill('1800');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1800));
+  // saved by the API, not only on screen
+  await page.reload();
+  await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1800));
 
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('combobox', { name: 'Search transactions' }).fill('lun');

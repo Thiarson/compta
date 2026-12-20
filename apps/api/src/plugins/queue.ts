@@ -23,7 +23,7 @@ export default fp(async function queuePlugin(app) {
     connection,
     defaultJobOptions: {
       removeOnComplete: { age: 3600 }, // jobs carry tokens: don't keep them around
-      removeOnFail: { age: 7 * 24 * 3600 }, // keep failures for debugging / replay
+      removeOnFail: { age: 7 * 24 * 3600 },
       attempts: EMAIL_JOB_ATTEMPTS,
       backoff: EMAIL_JOB_BACKOFF,
     },

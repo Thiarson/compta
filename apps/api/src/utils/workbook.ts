@@ -130,7 +130,6 @@ function writeRow(sheet: ExcelJS.Worksheet, rowNumber: number, values: ExcelJS.C
   return row;
 }
 
-/** Makes a cell invisible (white text) when it equals the cell above it, within first..last. */
 function hideRepeats(
   sheet: ExcelJS.Worksheet,
   column: 'A' | 'B',
@@ -192,7 +191,6 @@ function fillSummary(
       const balance = sum(own, 'income') - sum(own, 'expense');
       const subtotal = subtotalRows.get(month)?.get(account.id);
 
-      // An account with no transactions this month has no section to point at
       sheet.getCell(row, firstAccountCol + i).value = subtotal
         ? { formula: `'${month}'!D${subtotal}-'${month}'!E${subtotal}`, result: balance }
         : 0;
@@ -214,7 +212,6 @@ function fillSummary(
   }
 }
 
-/** Transactions grouped by YYYY-MM, oldest month first and oldest date first within a month. */
 function groupByMonth(transactions: ExportTransaction[]) {
   const months = new Map<string, ExportTransaction[]>();
   // Same-day income comes before expenses; otherwise the order they came in is kept

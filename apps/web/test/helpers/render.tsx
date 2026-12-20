@@ -12,7 +12,6 @@ import { routeTree } from '@/routeTree.gen';
 
 import type { ReactNode } from 'react';
 
-// A fresh QueryClient and router per test, so no cache or navigation state leaks between tests.
 function createTestContext(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -46,7 +45,6 @@ export async function renderApp(path = '/', { settle = true } = {}) {
   return { router, queryClient };
 }
 
-// For hooks that need the query client and/or router context but no rendered routes.
 export function renderHookWithProviders<T>(hook: () => T) {
   const { queryClient, router } = createTestContext('/');
 

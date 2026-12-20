@@ -19,15 +19,12 @@ test('a forgotten password can be reset once, and only the new one works', async
   await page.getByRole('button', { name: 'Reset password' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  // the old password no longer works...
   await logIn(page, user);
   await expect(page.getByText('Invalid email or password')).toBeVisible();
 
-  // ...the new one does
   await logIn(page, user, newPassword);
   await expect(page.getByRole('button', { name: 'Personal' })).toBeVisible();
 
-  // ...and the link is spent
   await page.goto(link);
   await expect(page.getByText('Link expired')).toBeVisible();
 });

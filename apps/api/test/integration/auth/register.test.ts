@@ -76,7 +76,7 @@ describe('POST /auth/register', () => {
       payload.email,
       expect.any(String),
       expect.stringContaining('/verify-email?token='),
-      notification.id, // the queued job is the notification
+      notification.id,
     );
     const token = lastEmailToken(ctx.sendEmail);
     const [row] = await ctx.app.db

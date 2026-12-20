@@ -21,7 +21,6 @@ const authPayload = { accessToken: 'access-1', user };
 const unauthorized = () =>
   HttpResponse.json({ statusCode: 401, code: 'UNAUTHORIZED', message: 'No' }, { status: 401 });
 
-// useLogin and useRegister share the same success/failure contract.
 function describeAuthMutation<TVariables>(
   name: string,
   useHook: () => UseMutationResult<AuthResponse, Error, TVariables>,
@@ -69,7 +68,6 @@ describe('useLogout', () => {
     setAccessToken('access-1');
     const { result, queryClient, router } = renderHookWithProviders(useLogout);
     queryClient.setQueryData(authKeys.session(), user);
-    // Another user must never see this account's data after signing in on the same tab.
     queryClient.setQueryData(['account'], [{ id: 'a1', category: 'Cash' }]);
 
     await act(() => result.current.mutateAsync());

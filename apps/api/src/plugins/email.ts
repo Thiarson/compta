@@ -2,7 +2,6 @@ import fp from 'fastify-plugin';
 import { Resend } from 'resend';
 import { EmailSendError } from '../utils/email-error.js';
 
-// Bounds how long a request can wait on the provider.
 export const SEND_TIMEOUT_MS = 10_000;
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

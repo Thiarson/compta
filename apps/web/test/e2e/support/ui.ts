@@ -24,7 +24,6 @@ export async function logOut(page: Page) {
 
 export const accountIdFromUrl = (page: Page) => page.url().match(/\/accounts\/([^/?#]+)/)![1];
 
-// Creates an account from the switcher and waits until it is the open one.
 export async function addAccount(page: Page, name: string, switcherLabel: string | RegExp) {
   await page.getByRole('button', { name: switcherLabel }).click();
   await page.getByRole('menuitem', { name: /Add account/ }).click();
