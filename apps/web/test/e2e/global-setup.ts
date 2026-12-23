@@ -1,10 +1,19 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer } from '@testcontainers/redis';
 
 import { API_ORIGIN, API_PORT, MAIL_PORT, MAIL_URL, WEB_URL } from './support/env';
 import { startMailServer } from './support/mail-server';
+
+// Read from compose.yaml so the tests run the version we ship, including after Dependabot bumps.
+function composeImage(name: string) {
+  const compose = readFileSync(new URL('../../../../compose.yaml', import.meta.url), 'utf8');
+  const image = compose.match(new RegExp(`^\\s*image:\\s*(${name}:\\S+)`, 'm'))?.[1];
+  if (!image) throw new Error(`No ${name} image found in compose.yaml`);
+  return image;
+}
 
 async function waitForApi(timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
@@ -24,7 +33,7 @@ async function waitForApi(timeoutMs = 30_000) {
 export default async function globalSetup() {
   const [database, redis] = await Promise.all([
     new PostgreSqlContainer('postgres:17-alpine').start(),
-    new RedisContainer('redis:7-alpine').start(),
+    new RedisContainer(composeImage('redis')).start(),
   ]);
   const databaseUrl = database.getConnectionUri();
 
