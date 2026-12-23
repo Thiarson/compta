@@ -64,7 +64,7 @@ services:
       start_period: 10s # first start runs initdb, which takes longer
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     # BullMQ needs durable, never-evicted keys (AOF + noeviction), or queued jobs can be lost
     command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
