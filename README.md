@@ -1,17 +1,18 @@
 # Compta
 
-A personal accounting app: sign up, verify your email, create accounts, and record income and expense transactions.
+A personal accounting app: sign up, verify your email, create accounts, and record income and expense transactions. Transactions can be edited, deleted, searched, filtered by period and exported to Excel.
 
 **Stack:** pnpm + Turborepo monorepo, Fastify API, React + Vite web app, PostgreSQL (Drizzle), Redis (rate limiting and the BullMQ email queue).
 
 ## Layout
 
 ```
-apps/api/            Fastify REST API
-apps/web/            React single-page app
-packages/contracts/  Request/response schemas shared by API and web
-packages/db/         Drizzle schema and migrations
-compose.yaml         api, web, postgres, redis
+apps/api/                Fastify REST API
+apps/web/                React single-page app
+packages/contracts/      Request/response schemas shared by API and web
+packages/db/             Drizzle schema and migrations
+packages/eslint-config/  Shared lint rules
+compose.yaml             api, web, postgres, redis
 ```
 
 ## Prerequisites
@@ -40,6 +41,8 @@ pnpm --filter @compta/db db:migrate
 pnpm dev
 ```
 
+Optional: install [pre-commit](https://pre-commit.com) and run `pre-commit install` once per clone to block secrets and large files before they are committed.
+
 Web runs on http://localhost:5173 and the API on http://localhost:8000. Generate secrets with `openssl rand -base64 48`.
 
 ## Commands
@@ -52,7 +55,11 @@ Web runs on http://localhost:5173 and the API on http://localhost:8000. Generate
 | `pnpm test`                       | Unit and integration tests |
 | `pnpm --filter web test:e2e`      | Playwright e2e tests       |
 
-Integration and e2e tests start Postgres with Testcontainers, so Docker must be running.
+Integration tests start Postgres with Testcontainers, and e2e tests start Postgres and Redis, so Docker must be running. Before the first e2e run, install the browser:
+
+```bash
+pnpm --filter web exec playwright install chromium
+```
 
 ## Docker Compose
 
@@ -70,4 +77,4 @@ Migrations are not run automatically. Run the migration step from the Developmen
 
 ## API
 
-Routes live under `/api/v1`: `auth` (register, login, verify email, password reset, refresh, me, logout), `accounts` and `transactions`. Schemas are in `packages/contracts`. Health checks: `/healthz` and `/readyz`.
+Routes live under `/api/v1`: `auth` (register, login, verify email, password reset, refresh, me, logout), `accounts`, `transactions` and `export` (Excel workbook). Schemas are in `packages/contracts`. Health checks: `/healthz` and `/readyz`.
