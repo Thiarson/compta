@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { TransactionFormFields } from '@/features/transaction/components/transaction-form-fields';
 import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
+import { m } from '@/paraglide/messages';
 
 import type { AddTransactionBody } from '@compta/contracts';
 
@@ -38,15 +39,15 @@ export function AddTransactionDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Add transaction</DialogTitle>
-            <DialogDescription>Record a new income or expense.</DialogDescription>
+            <DialogTitle>{m.transaction_add()}</DialogTitle>
+            <DialogDescription>{m.transaction_add_description()}</DialogDescription>
           </DialogHeader>
 
           <TransactionFormFields {...fields} />
 
           <DialogFooter showCloseButton>
             <Button type="submit" disabled={isSubmitDisabled}>
-              Add transaction
+              {m.transaction_add()}
             </Button>
           </DialogFooter>
         </form>

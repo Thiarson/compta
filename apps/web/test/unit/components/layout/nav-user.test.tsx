@@ -54,7 +54,7 @@ describe('NavUser', () => {
     expect(saved).toHaveLength(1);
   });
 
-  it('shows the API message when the export fails', async () => {
+  it('explains why the export failed', async () => {
     const { saved } = mockDownloads();
     const exportWorkbook = await chooseExport();
     server.use(
@@ -63,7 +63,9 @@ describe('NavUser', () => {
 
     await exportWorkbook();
 
-    expect(await screen.findByText('Too many exports')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Too many requests. Please try again later.'),
+    ).toBeInTheDocument();
     expect(saved).toEqual([]);
   });
 

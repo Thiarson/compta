@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { m } from '@/paraglide/messages';
 
 import type { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
 import type { TransactionType } from '@/features/transaction/transaction.hooks';
@@ -24,20 +25,20 @@ export function TransactionFormFields({
   return (
     <>
       <Field>
-        <FieldLabel htmlFor="transaction-type">Type</FieldLabel>
+        <FieldLabel htmlFor="transaction-type">{m.type()}</FieldLabel>
         <Select value={type} onValueChange={(value) => setType(value as TransactionType)}>
           <SelectTrigger id="transaction-type" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="income">Income</SelectItem>
-            <SelectItem value="expense">Expense</SelectItem>
+            <SelectItem value="income">{m.income()}</SelectItem>
+            <SelectItem value="expense">{m.expense()}</SelectItem>
           </SelectContent>
         </Select>
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="transaction-amount">Amount (Ar)</FieldLabel>
+        <FieldLabel htmlFor="transaction-amount">{m.amount_ar()}</FieldLabel>
         <Input
           id="transaction-amount"
           type="number"
@@ -50,20 +51,24 @@ export function TransactionFormFields({
           onChange={(event) => setAmount(event.target.value)}
           aria-invalid={showAmountError}
         />
-        {showAmountError && <FieldError>Amount must be greater than 0</FieldError>}
+        {showAmountError && <FieldError>{m.amount_error()}</FieldError>}
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="transaction-description">Description</FieldLabel>
+        <FieldLabel htmlFor="transaction-description">{m.description()}</FieldLabel>
         <Input
           id="transaction-description"
-          placeholder={type === 'income' ? 'Salary' : 'Groceries'}
+          placeholder={
+            type === 'income'
+              ? m.description_placeholder_income()
+              : m.description_placeholder_expense()
+          }
           maxLength={200}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           aria-invalid={showDescriptionError}
         />
-        {showDescriptionError && <FieldError>Description must be at least 2 characters</FieldError>}
+        {showDescriptionError && <FieldError>{m.invalid_description_short()}</FieldError>}
       </Field>
     </>
   );

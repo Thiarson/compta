@@ -6,8 +6,11 @@ import { RouterProvider, createRouter } from '@tanstack/react-router';
 
 import { routeTree } from './routeTree.gen.ts';
 import { queryClient } from './lib/query-client.ts';
+import { getLocale } from './paraglide/runtime';
 
 import './index.css';
+
+document.documentElement.lang = getLocale();
 
 const router = createRouter({ routeTree, context: { queryClient } });
 

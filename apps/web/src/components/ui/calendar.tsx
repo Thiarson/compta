@@ -5,6 +5,9 @@ import { DayPicker, getDefaultClassNames, type DayButton } from 'react-day-picke
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { enUS } from 'react-day-picker/locale/en-US';
+import { fr } from 'react-day-picker/locale/fr';
+import { getLocale } from '@/paraglide/runtime';
 
 function Calendar({
   className,
@@ -22,6 +25,7 @@ function Calendar({
 
   return (
     <DayPicker
+      locale={getLocale() === 'fr' ? fr : enUS}
       showOutsideDays={showOutsideDays}
       className={cn(
         'group/calendar bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent',
@@ -31,7 +35,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       formatters={{
-        formatMonthDropdown: (date) => date.toLocaleString('default', { month: 'short' }),
+        formatMonthDropdown: (date) => date.toLocaleString(getLocale(), { month: 'short' }),
         ...formatters,
       }}
       classNames={{

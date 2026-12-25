@@ -1,0 +1,304 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "language": "Language",
+  "close": "Close",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "deleting": "Deleting...",
+  "sending": "Sending...",
+  "try_again": "Try again",
+  "sign_out": "Sign out",
+  "signed_out": "Signed out",
+  "email": "Email",
+  "email_placeholder": "m@example.com",
+  "password": "Password",
+  "income": "Income",
+  "expense": "Expense",
+  "dashboard": "Dashboard",
+  "search": "Search",
+  "breadcrumb": "breadcrumb",
+  "sidebar": "Sidebar",
+  "sidebar_description": "Displays the mobile sidebar.",
+  "sidebar_toggle": "Toggle Sidebar",
+  "toast_close": "Close toast",
+  "error_page_title": "Something went wrong",
+  "error_page_description": "Please try again, or come back later.",
+  "not_found_title": "Page not found",
+  "not_found_description": "The page you're looking for doesn't exist or may have moved.",
+  "go_home": "Go to homepage",
+  "go_back": "Go back",
+  "nav_platform": "Platform",
+  "export": "Export",
+  "export_preparing": "Preparing export…",
+  "export_done": "Export downloaded",
+  "log_out": "Log out",
+  "account_add": "Add account",
+  "account_add_first": "Add an account",
+  "account_add_description": "Give your new account a name.",
+  "account_name": "Account name",
+  "account_name_placeholder": "Business",
+  "account_create": "Create account",
+  "account_creating": "Creating...",
+  "accounts": "Accounts",
+  "total": "Total",
+  "account_delete": "Delete account",
+  "account_delete_named": "Delete {name}",
+  "account_delete_title": "Delete {name}?",
+  "account_delete_description": "This will remove this account and all of its transactions. This action cannot be undone.",
+  "account_delete_confirm": "Type {#strong}{name}{/strong} to confirm",
+  "no_accounts_title": "No accounts yet",
+  "no_accounts_description": "Add your first account from the sidebar to start tracking your finances.",
+  "dashboard_error_title": "Couldn't load your data",
+  "dashboard_error_description": "Check your connection and try again.",
+  "login_title": "Login to your account",
+  "login_description": "Enter your email below to login to your account",
+  "login_forgot": "Forgot your password?",
+  "login_submit": "Login",
+  "login_pending": "Logging in...",
+  "login_no_account": "Don't have an account?",
+  "login_sign_up": "Sign up",
+  "login_success": "Welcome back!",
+  "signup_title": "Create an account",
+  "signup_description": "Enter your information below to create your account",
+  "username": "Username",
+  "username_placeholder": "John Doe",
+  "confirm_password": "Confirm Password",
+  "signup_submit": "Create Account",
+  "signup_pending": "Creating account...",
+  "signup_has_account": "Already have an account?",
+  "signup_sign_in": "Sign in",
+  "signup_success": "Account created — check your email to verify.",
+  "forgot_title": "Reset your password",
+  "forgot_description": "Enter your email below and we'll send you a link to reset your password",
+  "forgot_submit": "Send reset link",
+  "forgot_remembered": "Remembered your password?",
+  "forgot_back": "Back to login",
+  "forgot_sent_title": "Check your email",
+  "forgot_sent_description": "If an account exists for {#strong}{email}{/strong}, we've sent a link to reset your password. It expires in 30 minutes.",
+  "forgot_sent_retry": "Didn't get it? Check your spam folder, or {#link}try another email{/link}.",
+  "reset_title": "Set a new password",
+  "reset_description": "Enter a new password for your account",
+  "reset_new_password": "New password",
+  "reset_confirm_password": "Confirm new password",
+  "passwords_mismatch": "Passwords don't match",
+  "reset_submit": "Reset password",
+  "reset_pending": "Resetting...",
+  "reset_success": "Password reset. Please log in with your new password.",
+  "reset_expired_title": "Link expired",
+  "reset_expired_request": "{#link}Request a new password reset link{/link}.",
+  "reset_verifying": "Verifying link…",
+  "reset_link_invalid": "This password reset link is invalid.",
+  "link_invalid": "This link is invalid or has expired.",
+  "verify_title": "Verify your email",
+  "verify_description": "We sent a verification link to {#strong}{email}{/strong}. Click the link to activate your account.",
+  "verify_resend": "Resend email",
+  "verify_resend_wait": "Resend email ({seconds}s)",
+  "verify_resent": "Verification email sent.",
+  "verify_pending": "Verifying your email…",
+  "verify_success_title": "Email verified",
+  "verify_success_description": "Your account is now active.",
+  "verify_continue_dashboard": "Continue to dashboard",
+  "verify_continue_login": "Continue to login",
+  "verify_failed_title": "Verification failed",
+  "verify_failed_help": "{#link}Log in{/link} to request a new verification link.",
+  "transaction_add": "Add transaction",
+  "transaction_add_description": "Record a new income or expense.",
+  "transaction_edit": "Edit transaction",
+  "transaction_edit_description": "Change the details of this transaction.",
+  "transaction_save": "Save changes",
+  "transaction_saving": "Saving...",
+  "transaction_delete": "Delete transaction",
+  "transaction_delete_title": "Delete transaction?",
+  "transaction_delete_description": "This will remove this transaction. This action cannot be undone.",
+  "transaction_delete_description_named": "“{description}” This will remove this transaction. This action cannot be undone.",
+  "transaction_type": "Transaction type",
+  "type": "Type",
+  "type_all": "All",
+  "type_income": "Income",
+  "type_expense": "Expense",
+  "amount": "Amount",
+  "amount_ar": "Amount (Ar)",
+  "amount_error": "Amount must be greater than 0",
+  "description": "Description",
+  "description_placeholder_income": "Salary",
+  "description_placeholder_expense": "Groceries",
+  "actions": "Actions",
+  "balances": "Balances",
+  "all_accounts": "All accounts",
+  "current_balance": "Current balance",
+  "net": "Net",
+  "period": "Period",
+  "period_day": "Day",
+  "period_month": "Month",
+  "period_year": "Year",
+  "period_all": "All time",
+  "today": "Today",
+  "this_month": "This month",
+  "this_year": "This year",
+  "period_previous": [
+    {
+      "declarations": ["input period"],
+      "selectors": ["period"],
+      "match": {
+        "period=day": "Previous day",
+        "period=month": "Previous month",
+        "period=year": "Previous year"
+      }
+    }
+  ],
+  "period_next": [
+    {
+      "declarations": ["input period"],
+      "selectors": ["period"],
+      "match": {
+        "period=day": "Next day",
+        "period=month": "Next month",
+        "period=year": "Next year"
+      }
+    }
+  ],
+  "search_title": "Search in {account}",
+  "search_description": "Choose a result to open its day.",
+  "search_label": "Search transactions",
+  "search_placeholder": "Description or amount",
+  "search_empty": "No matching transactions.",
+  "none_ever": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded yet.",
+        "type=income": "No income recorded yet.",
+        "type=expense": "No expenses recorded yet."
+      }
+    }
+  ],
+  "none_today": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded today yet.",
+        "type=income": "No income recorded today yet.",
+        "type=expense": "No expenses recorded today yet."
+      }
+    }
+  ],
+  "none_this_month": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded this month yet.",
+        "type=income": "No income recorded this month yet.",
+        "type=expense": "No expenses recorded this month yet."
+      }
+    }
+  ],
+  "none_this_year": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded this year yet.",
+        "type=income": "No income recorded this year yet.",
+        "type=expense": "No expenses recorded this year yet."
+      }
+    }
+  ],
+  "none_on_day": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded on this day.",
+        "type=income": "No income recorded on this day.",
+        "type=expense": "No expenses recorded on this day."
+      }
+    }
+  ],
+  "none_in_month": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded in this month.",
+        "type=income": "No income recorded in this month.",
+        "type=expense": "No expenses recorded in this month."
+      }
+    }
+  ],
+  "none_in_year": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "No transactions recorded in this year.",
+        "type=income": "No income recorded in this year.",
+        "type=expense": "No expenses recorded in this year."
+      }
+    }
+  ],
+  "error_generic": "Something went wrong",
+  "error_too_many_requests": "Too many requests. Please try again later.",
+  "error_session_expired": "Your session has expired. Please log in again.",
+  "error_email_in_use": "Email already in use",
+  "error_email_already_verified": "Email already verified",
+  "error_invalid_credentials": "Invalid email or password",
+  "error_invalid_verification_token": "Invalid or expired verification link",
+  "error_invalid_reset_token": "Invalid or expired password reset link",
+  "error_last_account": "Cannot delete your only account",
+  "error_account_not_found": "Account not found",
+  "error_transaction_not_found": "Transaction not found",
+  "invalid_email": "Invalid email address",
+  "invalid_username_short": "Username must be at least 2 characters",
+  "invalid_password_short": "Password must be at least 8 characters",
+  "invalid_account_name_short": "Account name must be at least 2 characters",
+  "invalid_account_name_blank": "Account name cannot be blank",
+  "invalid_amount_integer": "Amount must be a whole number",
+  "invalid_amount_positive": "Amount must be positive",
+  "invalid_amount_large": "Amount is too large",
+  "invalid_description_short": "Description must be at least 2 characters",
+  "transaction_count": [
+    {
+      "declarations": [
+        "input type",
+        "input count",
+        "local plural = count: plural",
+        "local total = count: number"
+      ],
+      "selectors": ["type", "plural"],
+      "match": {
+        "type=all, plural=one": "{total} transaction",
+        "type=all, plural=*": "{total} transactions",
+        "type=income, plural=one": "{total} income",
+        "type=income, plural=*": "{total} incomes",
+        "type=expense, plural=one": "{total} expense",
+        "type=expense, plural=*": "{total} expenses"
+      }
+    }
+  ],
+  "search_count": [
+    {
+      "declarations": [
+        "input count",
+        "local plural = count: plural",
+        "local total = count: number"
+      ],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{total} result",
+        "plural=*": "{total} results"
+      }
+    }
+  ],
+  "search_count_limited": [
+    {
+      "declarations": ["input shown", "input count", "local total = count: number"],
+      "selectors": ["shown"],
+      "match": {
+        "shown=*": "{shown} of {total} results"
+      }
+    }
+  ]
+}

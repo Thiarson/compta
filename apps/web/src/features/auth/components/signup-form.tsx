@@ -6,6 +6,7 @@ import { useSignupForm } from '@/features/auth/hooks/use-signup-form';
 import { getFieldErrors } from '@/lib/api-error';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { m } from '@/paraglide/messages';
 
 export function SignupForm({
   redirect,
@@ -31,18 +32,18 @@ export function SignupForm({
   return (
     <Card {...props}>
       <CardHeader>
-        <CardTitle level={1}>Create an account</CardTitle>
-        <CardDescription>Enter your information below to create your account</CardDescription>
+        <CardTitle level={1}>{m.signup_title()}</CardTitle>
+        <CardDescription>{m.signup_description()}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="username">Username</FieldLabel>
+              <FieldLabel htmlFor="username">{m.username()}</FieldLabel>
               <Input
                 id="username"
                 type="text"
-                placeholder="John Doe"
+                placeholder={m.username_placeholder()}
                 autoComplete="username"
                 required
                 minLength={2}
@@ -52,11 +53,11 @@ export function SignupForm({
               <FieldError errors={getFieldErrors(error, 'username')} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <FieldLabel htmlFor="email">{m.email()}</FieldLabel>
               <Input
                 id="email"
                 type="email"
-                placeholder="m@example.com"
+                placeholder={m.email_placeholder()}
                 autoComplete="email"
                 required
                 value={email}
@@ -65,7 +66,7 @@ export function SignupForm({
               <FieldError errors={getFieldErrors(error, 'email')} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <FieldLabel htmlFor="password">{m.password()}</FieldLabel>
               <Input
                 id="password"
                 type="password"
@@ -78,7 +79,7 @@ export function SignupForm({
               <FieldError errors={getFieldErrors(error, 'password')} />
             </Field>
             <Field>
-              <FieldLabel htmlFor="confirm-password">Confirm Password</FieldLabel>
+              <FieldLabel htmlFor="confirm-password">{m.confirm_password()}</FieldLabel>
               <Input
                 id="confirm-password"
                 type="password"
@@ -92,12 +93,12 @@ export function SignupForm({
             <FieldGroup>
               <Field>
                 <Button type="submit" disabled={isPending || !passwordsMatch}>
-                  {isPending ? 'Creating account...' : 'Create Account'}
+                  {isPending ? m.signup_pending() : m.signup_submit()}
                 </Button>
                 <FieldDescription className="px-6 text-center">
-                  Already have an account?{' '}
+                  {m.signup_has_account()}{' '}
                   <Link to="/login" search={{ redirect }}>
-                    Sign in
+                    {m.signup_sign_in()}
                   </Link>
                 </FieldDescription>
               </Field>

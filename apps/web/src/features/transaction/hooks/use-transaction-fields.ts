@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { m } from '@/paraglide/messages';
 
 import type { Transaction, TransactionType } from '@/features/transaction/transaction.hooks';
 
@@ -28,7 +29,7 @@ export function useTransactionFields(transaction?: Transaction | null) {
     return {
       type,
       amount: Math.round(parsedAmount),
-      description: trimmedDescription || (type === 'income' ? 'Income' : 'Expense'),
+      description: trimmedDescription || (type === 'income' ? m.income() : m.expense()),
     };
   }
 

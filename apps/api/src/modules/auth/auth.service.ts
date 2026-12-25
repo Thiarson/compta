@@ -14,7 +14,7 @@ import { EMAIL_VERIFICATION_TTL_MS, PASSWORD_RESET_TTL_MS } from '../../constant
 import type { EmailJob } from '../../constants/queue.js';
 import type { Database, DbTransaction } from '@compta/db';
 import type { buildAuthRepository } from './auth.repository.js';
-import type { LoginBody, RegisterBody } from '@compta/contracts';
+import type { ErrorCode, LoginBody, RegisterBody } from '@compta/contracts';
 import type { buildAccountsRepository } from '../accounts/accounts.repository.js';
 import type { buildEventsRepository } from '../notifications/events.repository.js';
 import type { buildNotificationsRepository } from '../notifications/notifications.repository.js';
@@ -35,6 +35,7 @@ type OneTimeToken = { usedAt: Date | null; invalidatedAt: Date | null; expiresAt
 function assertTokenUsable<T extends OneTimeToken>(
   token: T | null | undefined,
   message: string,
+  code: ErrorCode,
 ): asserts token is T {
   if (
     !token ||
@@ -42,7 +43,7 @@ function assertTokenUsable<T extends OneTimeToken>(
     token.invalidatedAt != null ||
     token.expiresAt < new Date()
   ) {
-    throw new BadRequestError(message);
+    throw new BadRequestError(message, code);
   }
 }
 
@@ -119,7 +120,7 @@ export function buildAuthService(
       const email = normalizeEmail(rawEmail);
       const existing = await authRepository.findUserByEmail(email);
       if (existing) {
-        throw new ConflictError('Email already in use');
+        throw new ConflictError('Email already in use', 'EMAIL_IN_USE');
       }
 
       const passwordHash = await hashPassword(password);
@@ -133,7 +134,7 @@ export function buildAuthService(
         });
       } catch (err) {
         // Another request registered the same email between the check above and the insert
-        if (isUniqueViolation(err)) throw new ConflictError('Email already in use');
+        if (isUniqueViolation(err)) throw new ConflictError('Email already in use', 'EMAIL_IN_USE');
         throw err;
       }
 
@@ -143,12 +144,12 @@ export function buildAuthService(
     async validateCredentials({ email, password }: LoginBody) {
       const user = await authRepository.findUserByEmail(normalizeEmail(email));
       if (!user || !user.isActive) {
-        throw new UnauthorizedError('Invalid email or password');
+        throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
       }
 
       const isValid = await verifyPassword(password, user.passwordHash);
       if (!isValid) {
-        throw new UnauthorizedError('Invalid email or password');
+        throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
       }
 
       return user;
@@ -170,7 +171,7 @@ export function buildAuthService(
       }
 
       if (user.emailVerifiedAt != null) {
-        throw new ConflictError('Email already verified');
+        throw new ConflictError('Email already verified', 'EMAIL_ALREADY_VERIFIED');
       }
 
       await db.transaction((tx) => queueVerificationEmail(user, tx));
@@ -179,14 +180,21 @@ export function buildAuthService(
     async verifyEmailToken(verificationToken: string) {
       const tokenHash = hashToken(verificationToken);
       const existingToken = await authRepository.findVerificationTokenByHash(tokenHash);
-      assertTokenUsable(existingToken, 'Invalid or expired verification token');
+      assertTokenUsable(
+        existingToken,
+        'Invalid or expired verification token',
+        'INVALID_VERIFICATION_TOKEN',
+      );
 
       const verified = await authRepository.markEmailAsVerified(
         existingToken.userId,
         existingToken.id,
       );
       if (!verified) {
-        throw new BadRequestError('Invalid or expired verification token');
+        throw new BadRequestError(
+          'Invalid or expired verification token',
+          'INVALID_VERIFICATION_TOKEN',
+        );
       }
     },
 
@@ -204,13 +212,21 @@ export function buildAuthService(
     async verifyPasswordResetToken(passwordResetToken: string) {
       const tokenHash = hashToken(passwordResetToken);
       const existingToken = await authRepository.findPasswordResetTokenByHash(tokenHash);
-      assertTokenUsable(existingToken, 'Invalid or expired password reset token');
+      assertTokenUsable(
+        existingToken,
+        'Invalid or expired password reset token',
+        'INVALID_PASSWORD_RESET_TOKEN',
+      );
     },
 
     async resetPassword(passwordResetToken: string, newPassword: string) {
       const tokenHash = hashToken(passwordResetToken);
       const existingToken = await authRepository.findPasswordResetTokenByHash(tokenHash);
-      assertTokenUsable(existingToken, 'Invalid or expired password reset token');
+      assertTokenUsable(
+        existingToken,
+        'Invalid or expired password reset token',
+        'INVALID_PASSWORD_RESET_TOKEN',
+      );
 
       const newPasswordHash = await hashPassword(newPassword);
       const updated = await authRepository.updatePassword(
@@ -219,7 +235,10 @@ export function buildAuthService(
         newPasswordHash,
       );
       if (!updated) {
-        throw new BadRequestError('Invalid or expired password reset token');
+        throw new BadRequestError(
+          'Invalid or expired password reset token',
+          'INVALID_PASSWORD_RESET_TOKEN',
+        );
       }
     },
 

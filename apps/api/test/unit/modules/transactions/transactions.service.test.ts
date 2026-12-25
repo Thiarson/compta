@@ -53,7 +53,7 @@ describe('transactions.service', () => {
       repository.findAccountByIdAndUserId.mockResolvedValue(undefined);
 
       await expect(service.createTransaction(USER_ID, newTransaction)).rejects.toThrow(
-        new NotFoundError('Account not found'),
+        new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
       );
       expect(repository.createTransaction).not.toHaveBeenCalled();
     });
@@ -86,7 +86,9 @@ describe('transactions.service', () => {
     it('throws NotFoundError and updates nothing when the account is not found for this user', async () => {
       repository.findAccountByIdAndUserId.mockResolvedValue(undefined);
 
-      await expect(update()).rejects.toThrow(new NotFoundError('Account not found'));
+      await expect(update()).rejects.toThrow(
+        new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
+      );
       expect(repository.updateTransaction).not.toHaveBeenCalled();
     });
 
@@ -94,7 +96,9 @@ describe('transactions.service', () => {
       repository.findAccountByIdAndUserId.mockResolvedValue({ id: newTransaction.accountId });
       repository.findByIdAndAccountId.mockResolvedValue(undefined);
 
-      await expect(update()).rejects.toThrow(new NotFoundError('Transaction not found'));
+      await expect(update()).rejects.toThrow(
+        new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND'),
+      );
       expect(repository.updateTransaction).not.toHaveBeenCalled();
     });
   });
@@ -112,7 +116,7 @@ describe('transactions.service', () => {
       repository.findByIdAndUserId.mockResolvedValue(undefined);
 
       await expect(service.deleteTransaction(USER_ID, TRANSACTION_ID)).rejects.toThrow(
-        new NotFoundError('Transaction not found'),
+        new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND'),
       );
       expect(repository.softDeleteById).not.toHaveBeenCalled();
     });

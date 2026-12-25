@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { useResetPassword } from '@/features/auth/auth.hooks';
 import { toastFormError } from '@/lib/api-error';
+import { m } from '@/paraglide/messages';
 
 import type { SubmitEvent } from 'react';
 
@@ -17,7 +18,7 @@ export function useResetPasswordForm(token: string) {
   const showMismatch = confirmPassword.length > 0 && !passwordsMatch;
 
   function handleReset() {
-    toast.success('Password reset. Please log in with your new password.');
+    toast.success(m.reset_success());
     navigate({ to: '/login' });
   }
 

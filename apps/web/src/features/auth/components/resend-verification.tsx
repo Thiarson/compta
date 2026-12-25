@@ -4,6 +4,9 @@ import { Field, FieldError, FieldGroup } from '@/components/ui/field';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLogout, useSession } from '@/features/auth/auth.hooks';
 import { useResendVerificationEmail } from '@/features/auth/hooks/use-resend-verification-email';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { Strong } from '@/components/strong';
+import { m } from '@/paraglide/messages';
 
 export function ResendVerification({
   notice,
@@ -18,11 +21,13 @@ export function ResendVerification({
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle level={1}>Verify your email</CardTitle>
+          <CardTitle level={1}>{m.verify_title()}</CardTitle>
           <CardDescription>
-            We sent a verification link to{' '}
-            <span className="font-medium text-foreground">{user?.email}</span>. Click the link to
-            activate your account.
+            <ParaglideMessage
+              message={m.verify_description}
+              inputs={{ email: user?.email ?? '' }}
+              markup={{ strong: Strong }}
+            />
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -31,10 +36,10 @@ export function ResendVerification({
             <Field>
               <Button type="button" disabled={isPending || secondsLeft > 0} onClick={handleResend}>
                 {isPending
-                  ? 'Sending...'
+                  ? m.sending()
                   : secondsLeft > 0
-                    ? `Resend email (${secondsLeft}s)`
-                    : 'Resend email'}
+                    ? m.verify_resend_wait({ seconds: secondsLeft })
+                    : m.verify_resend()}
               </Button>
               <Button
                 type="button"
@@ -42,7 +47,7 @@ export function ResendVerification({
                 disabled={logout.isPending}
                 onClick={() => logout.mutate()}
               >
-                Sign out
+                {m.sign_out()}
               </Button>
             </Field>
           </FieldGroup>

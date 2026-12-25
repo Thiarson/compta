@@ -10,6 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useDeleteAccountConfirmation } from '@/features/account/hooks/use-delete-account-confirmation';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { Strong } from '@/components/strong';
+import { errorMessage } from '@/lib/api-error';
+import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
 
@@ -31,19 +35,22 @@ export function DeleteAccountDialog({
     error,
     isPending,
   } = useDeleteAccountConfirmation({ account, onOpenChange, onDeleted });
+  const name = account?.category ?? '';
 
   return (
     <AlertDialog open={account !== null} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {account?.category}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This will remove this account and all of its transactions. This action cannot be undone.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{m.account_delete_title({ name })}</AlertDialogTitle>
+          <AlertDialogDescription>{m.account_delete_description()}</AlertDialogDescription>
         </AlertDialogHeader>
         <Field>
           <FieldLabel htmlFor="delete-account-confirm">
-            Type <span className="font-medium text-foreground">{account?.category}</span> to confirm
+            <ParaglideMessage
+              message={m.account_delete_confirm}
+              inputs={{ name }}
+              markup={{ strong: Strong }}
+            />
           </FieldLabel>
           <Input
             id="delete-account-confirm"
@@ -54,17 +61,17 @@ export function DeleteAccountDialog({
             onKeyDown={handleKeyDown}
           />
         </Field>
-        {error && <FieldError>{error.message}</FieldError>}
+        {error && <FieldError>{errorMessage(error)}</FieldError>}
         <AlertDialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {m.cancel()}
           </Button>
           <Button
             variant="destructive"
             onClick={handleConfirm}
             disabled={!isConfirmed || isPending}
           >
-            {isPending ? 'Deleting...' : 'Delete account'}
+            {isPending ? m.deleting() : m.account_delete()}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

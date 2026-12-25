@@ -13,6 +13,7 @@ import {
 } from '@test/helpers/handlers';
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
+import { silenceExpectedErrors } from '@test/helpers/console';
 
 const accounts = [
   { id: 'a1', category: 'Cash' },
@@ -30,6 +31,7 @@ describe('_authenticated guard', () => {
   });
 
   it('shows the error page, not the login page, when the API is down', async () => {
+    silenceExpectedErrors();
     server.use(http.get(apiUrl('/auth/me'), () => apiError(500, 'INTERNAL', 'Database down')));
 
     const { router } = await renderApp('/accounts/a1', { settle: false });
@@ -122,6 +124,7 @@ describe('error handling', () => {
   });
 
   it('shows the error page when a route loader fails', async () => {
+    silenceExpectedErrors();
     mockSession(verifiedUser);
     server.use(http.get(apiUrl('/accounts'), () => apiError(500, 'INTERNAL', 'Database down')));
 

@@ -1,18 +1,23 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "tasks": {
+    "i18n": {
+      "inputs": ["messages/**", "project.inlang/*"],
+      "outputs": ["src/paraglide/**"]
+    },
     "build": {
+      "dependsOn": ["i18n"],
       "outputs": ["dist/**"]
     },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["^check-types", "i18n"]
     },
     "dev": {
       "persistent": true,
       "cache": false
     },
     "start": {},
-    "test": { "dependsOn": ["^test"], "outputs": ["coverage/**"] },
+    "test": { "dependsOn": ["^test", "i18n"] },
     "test:watch": { "cache": false, "persistent": true },
     "lint": {},
     "format": {},

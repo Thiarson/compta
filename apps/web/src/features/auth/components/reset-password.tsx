@@ -5,6 +5,8 @@ import { AuthPending } from '@/features/auth/components/auth-pending';
 import { ResetPasswordForm } from '@/features/auth/components/reset-password-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription } from '@/components/ui/field';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { m } from '@/paraglide/messages';
 
 const routeApi = getRouteApi('/reset-password');
 
@@ -16,12 +18,17 @@ export function ResetPassword({ className, ...props }: React.ComponentProps<'div
       <div className={cn('flex flex-col gap-6', className)} {...props}>
         <Card>
           <CardHeader>
-            <CardTitle level={1}>Link expired</CardTitle>
+            <CardTitle level={1}>{m.reset_expired_title()}</CardTitle>
             <CardDescription>{result.message}</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldDescription>
-              <Link to="/forgot-password">Request a new password reset link</Link>.
+              <ParaglideMessage
+                message={m.reset_expired_request}
+                markup={{
+                  link: ({ children }) => <Link to="/forgot-password">{children}</Link>,
+                }}
+              />
             </FieldDescription>
           </CardContent>
         </Card>
@@ -33,5 +40,5 @@ export function ResetPassword({ className, ...props }: React.ComponentProps<'div
 }
 
 export function VerifyingResetToken(props: React.ComponentProps<'div'>) {
-  return <AuthPending title="Verifying link…" {...props} />;
+  return <AuthPending title={m.reset_verifying()} {...props} />;
 }

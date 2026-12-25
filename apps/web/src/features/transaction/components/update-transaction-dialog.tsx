@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { TransactionFormFields } from '@/features/transaction/components/transaction-form-fields';
 import { useUpdateTransactionForm } from '@/features/transaction/hooks/use-update-transaction-form';
+import { errorMessage } from '@/lib/api-error';
+import { m } from '@/paraglide/messages';
 
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
@@ -30,17 +32,17 @@ export function UpdateTransactionDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Edit transaction</DialogTitle>
-            <DialogDescription>Change the details of this transaction.</DialogDescription>
+            <DialogTitle>{m.transaction_edit()}</DialogTitle>
+            <DialogDescription>{m.transaction_edit_description()}</DialogDescription>
           </DialogHeader>
 
           <TransactionFormFields {...fields} />
 
-          {error && <FieldError>{error.message}</FieldError>}
+          {error && <FieldError>{errorMessage(error)}</FieldError>}
 
           <DialogFooter showCloseButton>
             <Button type="submit" disabled={isSubmitDisabled}>
-              {isPending ? 'Saving...' : 'Save changes'}
+              {isPending ? m.transaction_saving() : m.transaction_save()}
             </Button>
           </DialogFooter>
         </form>

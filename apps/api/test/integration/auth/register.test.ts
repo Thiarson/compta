@@ -94,7 +94,7 @@ describe('POST /auth/register', () => {
     const res = await register({ ...payload, username: 'someone-else' });
 
     expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ code: 'CONFLICT', message: 'Email already in use' });
+    expect(res.json()).toMatchObject({ code: 'EMAIL_IN_USE', message: 'Email already in use' });
   });
 
   it('treats an email differing only by case as already registered', async () => {

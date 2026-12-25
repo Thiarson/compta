@@ -1,3 +1,4 @@
+import type { ErrorCode } from '@compta/contracts';
 import type { FastifySchemaValidationError } from 'fastify';
 
 export class HttpError extends Error {
@@ -23,14 +24,14 @@ export class ValidationError extends HttpError {
 }
 
 export class BadRequestError extends HttpError {
-  constructor(message: string) {
-    super(400, 'BAD_REQUEST', message);
+  constructor(message: string, code: ErrorCode | 'BAD_REQUEST' = 'BAD_REQUEST') {
+    super(400, code, message);
   }
 }
 
 export class UnauthorizedError extends HttpError {
-  constructor(message: string) {
-    super(401, 'UNAUTHORIZED', message);
+  constructor(message: string, code: ErrorCode | 'UNAUTHORIZED' = 'UNAUTHORIZED') {
+    super(401, code, message);
   }
 }
 
@@ -41,14 +42,14 @@ export class ForbiddenError extends HttpError {
 }
 
 export class NotFoundError extends HttpError {
-  constructor(message: string) {
-    super(404, 'NOT_FOUND', message);
+  constructor(message: string, code: ErrorCode | 'NOT_FOUND' = 'NOT_FOUND') {
+    super(404, code, message);
   }
 }
 
 export class ConflictError extends HttpError {
-  constructor(message: string) {
-    super(409, 'CONFLICT', message);
+  constructor(message: string, code: ErrorCode | 'CONFLICT' = 'CONFLICT') {
+    super(409, code, message);
   }
 }
 

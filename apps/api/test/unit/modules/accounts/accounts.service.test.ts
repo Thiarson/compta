@@ -33,7 +33,7 @@ describe('accounts.service', () => {
       repository.softDeleteUnlessLast.mockResolvedValue('not_found');
 
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).rejects.toThrow(
-        new NotFoundError('Account not found'),
+        new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
       );
     });
 
@@ -41,7 +41,7 @@ describe('accounts.service', () => {
       repository.softDeleteUnlessLast.mockResolvedValue('last_account');
 
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).rejects.toThrow(
-        new ConflictError('Cannot delete your only account'),
+        new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT'),
       );
     });
   });

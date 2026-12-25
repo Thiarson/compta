@@ -8,6 +8,7 @@ import {
 
 import { Card } from '@/components/ui/card';
 import { cn, formatCurrency } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
 
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -86,21 +87,23 @@ export function SummaryCards({
   return (
     <div className="@container flex flex-col gap-4">
       <section
-        aria-label="Balances"
+        aria-label={m.balances()}
         className={cn('grid gap-4', totalBalance !== undefined && '@lg:grid-cols-2')}
       >
-        {totalBalance !== undefined && <BalanceCard label="All accounts" amount={totalBalance} />}
-        <BalanceCard label="Current balance" amount={balance} />
+        {totalBalance !== undefined && (
+          <BalanceCard label={m.all_accounts()} amount={totalBalance} />
+        )}
+        <BalanceCard label={m.current_balance()} amount={balance} />
       </section>
       <dl className={cn('grid gap-4', showNet ? '@2xl:grid-cols-3' : '@2xl:grid-cols-2')}>
-        <Figure icon={ArrowUpCircleIcon} label="Income">
+        <Figure icon={ArrowUpCircleIcon} label={m.type_income()}>
           {formatCurrency(income)}
         </Figure>
-        <Figure icon={ArrowDownCircleIcon} label="Expense">
+        <Figure icon={ArrowDownCircleIcon} label={m.type_expense()}>
           {formatCurrency(expense)}
         </Figure>
         {showNet && (
-          <Figure icon={ScaleIcon} label="Net">
+          <Figure icon={ScaleIcon} label={m.net()}>
             <Net amount={income - expense} />
           </Figure>
         )}

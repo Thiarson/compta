@@ -7,6 +7,7 @@ import { authKeys } from './auth.keys';
 import { sessionQueryOptions } from './auth.queries';
 import { toastApiError } from '../../lib/api-error';
 import { setAccessToken } from '../../lib/auth-token';
+import { m } from '@/paraglide/messages';
 
 import type { AuthResponse } from '@compta/contracts';
 
@@ -55,7 +56,7 @@ export function useLogout() {
     // Clear (not invalidate) the cache so the next user never sees this user's data.
     queryClient.clear();
     router.navigate({ to: '/login' });
-    toast.success('Signed out');
+    toast.success(m.signed_out());
   }
 
   return useMutation({

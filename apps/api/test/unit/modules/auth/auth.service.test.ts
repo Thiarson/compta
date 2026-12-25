@@ -87,7 +87,7 @@ describe('auth.service', () => {
       authRepository.findUserByEmail.mockResolvedValue(buildUser());
 
       await expect(service.register(input)).rejects.toThrow(
-        new ConflictError('Email already in use'),
+        new ConflictError('Email already in use', 'EMAIL_IN_USE'),
       );
       expect(hashPassword).not.toHaveBeenCalled();
       expect(authRepository.createUser).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('auth.service', () => {
       );
 
       await expect(service.register(input)).rejects.toThrow(
-        new ConflictError('Email already in use'),
+        new ConflictError('Email already in use', 'EMAIL_IN_USE'),
       );
       expect(eventsRepository.create).not.toHaveBeenCalled();
     });
@@ -186,7 +186,10 @@ describe('auth.service', () => {
 
   describe('validateCredentials', () => {
     const credentials = { email: 'alice@test.dev', password: 'password123' };
-    const invalidCredentials = new UnauthorizedError('Invalid email or password');
+    const invalidCredentials = new UnauthorizedError(
+      'Invalid email or password',
+      'INVALID_CREDENTIALS',
+    );
 
     it('returns the user when the password is correct', async () => {
       const user = buildUser();
@@ -233,7 +236,7 @@ describe('auth.service', () => {
       authRepository.findVerificationTokenByHash.mockResolvedValue(token);
 
       await expect(service.verifyEmailToken(TOKEN)).rejects.toThrow(
-        new BadRequestError('Invalid or expired verification token'),
+        new BadRequestError('Invalid or expired verification token', 'INVALID_VERIFICATION_TOKEN'),
       );
       expect(authRepository.markEmailAsVerified).not.toHaveBeenCalled();
     });
@@ -243,7 +246,7 @@ describe('auth.service', () => {
       authRepository.markEmailAsVerified.mockResolvedValue(false);
 
       await expect(service.verifyEmailToken(TOKEN)).rejects.toThrow(
-        new BadRequestError('Invalid or expired verification token'),
+        new BadRequestError('Invalid or expired verification token', 'INVALID_VERIFICATION_TOKEN'),
       );
     });
   });
@@ -260,7 +263,10 @@ describe('auth.service', () => {
       authRepository.findPasswordResetTokenByHash.mockResolvedValue(token);
 
       await expect(service.verifyPasswordResetToken(TOKEN)).rejects.toThrow(
-        new BadRequestError('Invalid or expired password reset token'),
+        new BadRequestError(
+          'Invalid or expired password reset token',
+          'INVALID_PASSWORD_RESET_TOKEN',
+        ),
       );
     });
   });
@@ -287,7 +293,10 @@ describe('auth.service', () => {
         authRepository.findPasswordResetTokenByHash.mockResolvedValue(token);
 
         await expect(service.resetPassword(TOKEN, 'new-password')).rejects.toThrow(
-          new BadRequestError('Invalid or expired password reset token'),
+          new BadRequestError(
+            'Invalid or expired password reset token',
+            'INVALID_PASSWORD_RESET_TOKEN',
+          ),
         );
         expect(hashPassword).not.toHaveBeenCalled();
         expect(authRepository.updatePassword).not.toHaveBeenCalled();
@@ -299,7 +308,10 @@ describe('auth.service', () => {
       authRepository.updatePassword.mockResolvedValue(false);
 
       await expect(service.resetPassword(TOKEN, 'new-password')).rejects.toThrow(
-        new BadRequestError('Invalid or expired password reset token'),
+        new BadRequestError(
+          'Invalid or expired password reset token',
+          'INVALID_PASSWORD_RESET_TOKEN',
+        ),
       );
     });
   });

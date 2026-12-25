@@ -53,7 +53,10 @@ describe('email verification', () => {
       const res = await verify({ verificationToken: token });
 
       expect(res.statusCode).toBe(400);
-      expect(res.json()).toMatchObject({ message: 'Invalid or expired verification token' });
+      expect(res.json()).toMatchObject({
+        code: 'INVALID_VERIFICATION_TOKEN',
+        message: 'Invalid or expired verification token',
+      });
     });
 
     it('rejects an unknown token', async () => {
@@ -119,7 +122,10 @@ describe('email verification', () => {
       const res = await resend(alice.headers);
 
       expect(res.statusCode).toBe(409);
-      expect(res.json()).toMatchObject({ code: 'CONFLICT', message: 'Email already verified' });
+      expect(res.json()).toMatchObject({
+        code: 'EMAIL_ALREADY_VERIFIED',
+        message: 'Email already verified',
+      });
     });
 
     it('requires authentication', async () => {
