@@ -19,6 +19,7 @@ import { DeleteAccountDialog } from '@/features/account/components/delete-accoun
 import { useAccountSwitcher } from '@/features/account/hooks/use-account-switcher';
 import { cn, formatCurrency } from '@/lib/utils';
 import { ChevronsUpDownIcon, PlusIcon, Trash2Icon, WalletIcon } from 'lucide-react';
+import { m } from '@/paraglide/messages';
 
 function Balance({ amount }: { amount: number }) {
   return (
@@ -70,7 +71,7 @@ export function AccountSwitcher() {
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">
-                {activeAccount?.category ?? 'Add an account'}
+                {activeAccount?.category ?? m.account_add_first()}
               </span>
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
@@ -86,12 +87,12 @@ export function AccountSwitcher() {
                 <DropdownMenuGroup>
                   {total === undefined ? (
                     <DropdownMenuLabel className="text-xs text-muted-foreground">
-                      Accounts
+                      {m.accounts()}
                     </DropdownMenuLabel>
                   ) : (
                     <>
                       <DropdownMenuLabel className="flex justify-between gap-4 pr-10 pl-2 text-sm text-foreground">
-                        <span>Total</span>
+                        <span>{m.total()}</span>
                         <Balance amount={total} />
                       </DropdownMenuLabel>
                       <DropdownMenuSeparator />
@@ -113,7 +114,7 @@ export function AccountSwitcher() {
                           variant="ghost"
                           size="icon-xs"
                           className="text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/account-item:opacity-100 hover:text-destructive focus-visible:opacity-100"
-                          aria-label={`Delete ${account.category}`}
+                          aria-label={m.account_delete_named({ name: account.category })}
                           onClick={(event) => requestDelete(event, account)}
                         >
                           <Trash2Icon />
@@ -130,7 +131,7 @@ export function AccountSwitcher() {
                 <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
                   <PlusIcon className="size-4" />
                 </div>
-                <div className="font-medium text-muted-foreground">Add account</div>
+                <div className="font-medium text-muted-foreground">{m.account_add()}</div>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

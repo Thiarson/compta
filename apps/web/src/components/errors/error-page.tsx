@@ -5,6 +5,7 @@ import { CenteredPage } from '@/components/layout/centered-page';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { m } from '@/paraglide/messages';
 
 import type { ErrorComponentProps } from '@tanstack/react-router';
 
@@ -14,17 +15,17 @@ export function ErrorPage({ error, reset }: ErrorComponentProps) {
       <Card>
         <CardHeader>
           <AlertTriangle className="size-8 text-destructive" aria-hidden="true" />
-          <CardTitle level={1}>Something went wrong</CardTitle>
+          <CardTitle level={1}>{m.error_page_title()}</CardTitle>
           <CardDescription>
-            {import.meta.env.DEV ? error.message : 'Please try again, or come back later.'}
+            {import.meta.env.DEV ? error.message : m.error_page_description()}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex gap-2">
           <Button type="button" onClick={reset}>
-            Try again
+            {m.try_again()}
           </Button>
           <Link to="/" className={buttonVariants({ variant: 'ghost' })}>
-            Go to homepage
+            {m.go_home()}
           </Link>
         </CardContent>
       </Card>

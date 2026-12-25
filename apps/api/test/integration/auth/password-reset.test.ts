@@ -171,7 +171,10 @@ describe('password reset', () => {
       const second = await reset(token, 'another-password');
 
       expect(second.statusCode).toBe(400);
-      expect(second.json().message).toBe('Invalid or expired password reset token');
+      expect(second.json()).toMatchObject({
+        code: 'INVALID_PASSWORD_RESET_TOKEN',
+        message: 'Invalid or expired password reset token',
+      });
     });
 
     it('rejects an expired token and leaves the password unchanged', async () => {

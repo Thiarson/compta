@@ -18,11 +18,11 @@ export function buildAccountsService(accountsRepository: AccountsRepository) {
       const result = await accountsRepository.softDeleteUnlessLast(accountId, userId);
 
       if (result === 'not_found') {
-        throw new NotFoundError('Account not found');
+        throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
       }
 
       if (result === 'last_account') {
-        throw new ConflictError('Cannot delete your only account');
+        throw new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT');
       }
     },
   };

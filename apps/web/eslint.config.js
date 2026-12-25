@@ -1,7 +1,8 @@
 import react from '@compta/eslint-config/react';
-import { defineConfig } from 'eslint/config';
+import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
+  globalIgnores(['src/paraglide']),
   ...react,
   {
     files: ['src/components/ui/sidebar.tsx'],

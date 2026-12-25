@@ -1,24 +1,26 @@
 import { addDays, addMonths, addYears } from 'date-fns';
 
 import { fromIsoDate, isSameDay, toIsoDate } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
 
 import type { Transaction, TransactionType } from '@/features/transaction/transaction.hooks';
 
 export type Period = 'day' | 'month' | 'year' | 'all';
 export type TypeFilter = TransactionType | 'all';
 
-const dayFormatter = new Intl.DateTimeFormat('en-US', {
+const dayFormatter = new Intl.DateTimeFormat(getLocale(), {
   weekday: 'long',
   month: 'long',
   day: 'numeric',
 });
-const dayWithYearFormatter = new Intl.DateTimeFormat('en-US', {
+const dayWithYearFormatter = new Intl.DateTimeFormat(getLocale(), {
   weekday: 'long',
   year: 'numeric',
   month: 'long',
   day: 'numeric',
 });
-const monthFormatter = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'long' });
+const monthFormatter = new Intl.DateTimeFormat(getLocale(), { year: 'numeric', month: 'long' });
 
 const isoPrefixLength: Record<Period, number> = { day: 10, month: 7, year: 4, all: 0 };
 
@@ -68,34 +70,31 @@ export function searchTransactions(transactions: Transaction[], query: string) {
   );
 }
 
+// French dates start in lower case (« lundi 15 juin »), but these are used as headings.
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function periodLabel(period: Period, date: Date) {
-  if (period === 'all') return 'All time';
+  if (period === 'all') return m.period_all();
   if (period === 'year') return String(date.getFullYear());
-  if (period === 'month') return monthFormatter.format(date);
-  if (isSameDay(date, new Date())) return 'Today';
+  if (period === 'month') return capitalize(monthFormatter.format(date));
+  if (isSameDay(date, new Date())) return m.today();
 
   const isThisYear = date.getFullYear() === new Date().getFullYear();
-  return (isThisYear ? dayFormatter : dayWithYearFormatter).format(date);
+  return capitalize((isThisYear ? dayFormatter : dayWithYearFormatter).format(date));
 }
 
-const typeNouns: Record<TypeFilter, [one: string, many: string]> = {
-  all: ['transaction', 'transactions'],
-  income: ['income', 'incomes'],
-  expense: ['expense', 'expenses'],
-};
-
 export function describeCount(count: number, type: TypeFilter) {
-  return `${count.toLocaleString('en-US')} ${typeNouns[type][count === 1 ? 0 : 1]}`;
+  return m.transaction_count({ count, type });
 }
 
 export function emptyMessage(period: Period, date: Date, type: TypeFilter) {
-  const none = `No ${type === 'income' ? 'income' : typeNouns[type][1]} recorded`;
-  if (period === 'all') return `${none} yet.`;
+  if (period === 'all') return m.none_ever({ type });
 
-  if (isInPeriod(toIsoDate(new Date()), period, date)) {
-    return `${none} ${period === 'day' ? 'today' : `this ${period}`} yet.`;
-  }
-  return `${none} ${period === 'day' ? 'on' : 'in'} this ${period}.`;
+  const isCurrent = isInPeriod(toIsoDate(new Date()), period, date);
+  const messages = isCurrent
+    ? { day: m.none_today, month: m.none_this_month, year: m.none_this_year }
+    : { day: m.none_on_day, month: m.none_in_month, year: m.none_in_year };
+  return messages[period]({ type });
 }
 
 export type TransactionGroup = { key: string; label?: string; transactions: Transaction[] };
@@ -110,7 +109,11 @@ export function groupTransactions(transactions: Transaction[], period: Period) {
     let group = groups.at(-1);
     if (group?.key !== key) {
       const formatter = period === 'month' ? dayFormatter : monthFormatter;
-      group = { key, label: formatter.format(fromIsoDate(transaction.date)), transactions: [] };
+      group = {
+        key,
+        label: capitalize(formatter.format(fromIsoDate(transaction.date))),
+        transactions: [],
+      };
       groups.push(group);
     }
     group.transactions.push(transaction);

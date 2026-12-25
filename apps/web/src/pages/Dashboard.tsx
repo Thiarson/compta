@@ -18,6 +18,7 @@ import { useSearchShortcut } from '@/features/transaction/hooks/use-search-short
 import { emptyMessage, periodLabel } from '@/features/transaction/transaction.utils';
 
 import { fromIsoDate } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
 
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
@@ -54,7 +55,7 @@ export function DashboardPage() {
     <SidebarProvider>
       <AppSidebar selectedDate={selectedDate} onSelectDate={selectDay} />
       <SidebarInset>
-        <h1 className="sr-only">Dashboard</h1>
+        <h1 className="sr-only">{m.dashboard()}</h1>
         <DashboardHeader
           showActions={activeAccount !== undefined}
           onSearch={() => setSearchOpen(true)}

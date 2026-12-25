@@ -54,12 +54,19 @@ Web runs on http://localhost:5173 and the API on http://localhost:8000. Generate
 | `pnpm lint` / `pnpm format:check` | Lint / check formatting    |
 | `pnpm test`                       | Unit and integration tests |
 | `pnpm --filter web test:e2e`      | Playwright e2e tests       |
+| `pnpm --filter web i18n`          | Compile translations       |
 
 Integration tests start Postgres with Testcontainers, and e2e tests start Postgres and Redis, so Docker must be running. Before the first e2e run, install the browser:
 
 ```bash
 pnpm --filter web exec playwright install chromium
 ```
+
+## Translations
+
+The web app is in English and French, using [Paraglide](https://paraglidejs.com). It follows the browser's language until the user picks one. Texts live in `apps/web/messages/en.json` and `fr.json`; add each new text to both and use it as `m.my_key()`. `pnpm dev` compiles them as you edit.
+
+The API answers in English. The web app translates its errors from their `code`, so a new error users can see needs a code in `packages/contracts/src/error.ts` and a text in `apps/web/src/lib/api-error.ts`. Emails and the Excel export are in English only.
 
 ## Docker Compose
 

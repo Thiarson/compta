@@ -1,0 +1,304 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "language": "Langue",
+  "close": "Fermer",
+  "cancel": "Annuler",
+  "delete": "Supprimer",
+  "deleting": "Suppression...",
+  "sending": "Envoi...",
+  "try_again": "Réessayer",
+  "sign_out": "Se déconnecter",
+  "signed_out": "Vous êtes déconnecté",
+  "email": "E-mail",
+  "email_placeholder": "nom@exemple.com",
+  "password": "Mot de passe",
+  "income": "Revenu",
+  "expense": "Dépense",
+  "dashboard": "Tableau de bord",
+  "search": "Rechercher",
+  "breadcrumb": "fil d'Ariane",
+  "sidebar": "Barre latérale",
+  "sidebar_description": "Affiche la barre latérale sur mobile.",
+  "sidebar_toggle": "Afficher ou masquer la barre latérale",
+  "toast_close": "Fermer la notification",
+  "error_page_title": "Une erreur est survenue",
+  "error_page_description": "Veuillez réessayer ou revenir plus tard.",
+  "not_found_title": "Page introuvable",
+  "not_found_description": "La page que vous cherchez n'existe pas ou a été déplacée.",
+  "go_home": "Aller à l'accueil",
+  "go_back": "Retour",
+  "nav_platform": "Plateforme",
+  "export": "Exporter",
+  "export_preparing": "Préparation de l'export…",
+  "export_done": "Export téléchargé",
+  "log_out": "Se déconnecter",
+  "account_add": "Ajouter un compte",
+  "account_add_first": "Ajouter un compte",
+  "account_add_description": "Donnez un nom à votre nouveau compte.",
+  "account_name": "Nom du compte",
+  "account_name_placeholder": "Professionnel",
+  "account_create": "Créer le compte",
+  "account_creating": "Création...",
+  "accounts": "Comptes",
+  "total": "Total",
+  "account_delete": "Supprimer le compte",
+  "account_delete_named": "Supprimer {name}",
+  "account_delete_title": "Supprimer {name} ?",
+  "account_delete_description": "Ce compte et toutes ses transactions seront supprimés. Cette action est irréversible.",
+  "account_delete_confirm": "Saisissez {#strong}{name}{/strong} pour confirmer",
+  "no_accounts_title": "Aucun compte pour le moment",
+  "no_accounts_description": "Ajoutez votre premier compte depuis la barre latérale pour commencer à suivre vos finances.",
+  "dashboard_error_title": "Impossible de charger vos données",
+  "dashboard_error_description": "Vérifiez votre connexion et réessayez.",
+  "login_title": "Connectez-vous à votre compte",
+  "login_description": "Saisissez votre e-mail pour vous connecter à votre compte",
+  "login_forgot": "Mot de passe oublié ?",
+  "login_submit": "Se connecter",
+  "login_pending": "Connexion...",
+  "login_no_account": "Vous n'avez pas de compte ?",
+  "login_sign_up": "S'inscrire",
+  "login_success": "Bon retour !",
+  "signup_title": "Créer un compte",
+  "signup_description": "Saisissez vos informations pour créer votre compte",
+  "username": "Nom d'utilisateur",
+  "username_placeholder": "Jean Dupont",
+  "confirm_password": "Confirmer le mot de passe",
+  "signup_submit": "Créer mon compte",
+  "signup_pending": "Création du compte...",
+  "signup_has_account": "Vous avez déjà un compte ?",
+  "signup_sign_in": "Se connecter",
+  "signup_success": "Compte créé — consultez vos e-mails pour le vérifier.",
+  "forgot_title": "Réinitialiser votre mot de passe",
+  "forgot_description": "Saisissez votre e-mail et nous vous enverrons un lien pour réinitialiser votre mot de passe",
+  "forgot_submit": "Envoyer le lien",
+  "forgot_remembered": "Vous vous en souvenez ?",
+  "forgot_back": "Retour à la connexion",
+  "forgot_sent_title": "Consultez vos e-mails",
+  "forgot_sent_description": "Si un compte existe pour {#strong}{email}{/strong}, nous avons envoyé un lien pour réinitialiser votre mot de passe. Il expire dans 30 minutes.",
+  "forgot_sent_retry": "Vous n'avez rien reçu ? Vérifiez vos courriers indésirables ou {#link}essayez une autre adresse{/link}.",
+  "reset_title": "Définir un nouveau mot de passe",
+  "reset_description": "Saisissez un nouveau mot de passe pour votre compte",
+  "reset_new_password": "Nouveau mot de passe",
+  "reset_confirm_password": "Confirmer le nouveau mot de passe",
+  "passwords_mismatch": "Les mots de passe ne correspondent pas",
+  "reset_submit": "Réinitialiser le mot de passe",
+  "reset_pending": "Réinitialisation...",
+  "reset_success": "Mot de passe réinitialisé. Connectez-vous avec votre nouveau mot de passe.",
+  "reset_expired_title": "Lien expiré",
+  "reset_expired_request": "{#link}Demander un nouveau lien de réinitialisation{/link}.",
+  "reset_verifying": "Vérification du lien…",
+  "reset_link_invalid": "Ce lien de réinitialisation n'est pas valide.",
+  "link_invalid": "Ce lien n'est pas valide ou a expiré.",
+  "verify_title": "Vérifiez votre e-mail",
+  "verify_description": "Nous avons envoyé un lien de vérification à {#strong}{email}{/strong}. Cliquez dessus pour activer votre compte.",
+  "verify_resend": "Renvoyer l'e-mail",
+  "verify_resend_wait": "Renvoyer l'e-mail ({seconds} s)",
+  "verify_resent": "E-mail de vérification envoyé.",
+  "verify_pending": "Vérification de votre e-mail…",
+  "verify_success_title": "E-mail vérifié",
+  "verify_success_description": "Votre compte est maintenant actif.",
+  "verify_continue_dashboard": "Aller au tableau de bord",
+  "verify_continue_login": "Aller à la connexion",
+  "verify_failed_title": "Échec de la vérification",
+  "verify_failed_help": "{#link}Connectez-vous{/link} pour demander un nouveau lien de vérification.",
+  "transaction_add": "Ajouter une transaction",
+  "transaction_add_description": "Enregistrez un nouveau revenu ou une nouvelle dépense.",
+  "transaction_edit": "Modifier la transaction",
+  "transaction_edit_description": "Modifiez les détails de cette transaction.",
+  "transaction_save": "Enregistrer",
+  "transaction_saving": "Enregistrement...",
+  "transaction_delete": "Supprimer la transaction",
+  "transaction_delete_title": "Supprimer la transaction ?",
+  "transaction_delete_description": "Cette transaction sera supprimée. Cette action est irréversible.",
+  "transaction_delete_description_named": "« {description} » Cette transaction sera supprimée. Cette action est irréversible.",
+  "transaction_type": "Type de transaction",
+  "type": "Type",
+  "type_all": "Toutes",
+  "type_income": "Revenus",
+  "type_expense": "Dépenses",
+  "amount": "Montant",
+  "amount_ar": "Montant (Ar)",
+  "amount_error": "Le montant doit être supérieur à 0",
+  "description": "Description",
+  "description_placeholder_income": "Salaire",
+  "description_placeholder_expense": "Courses",
+  "actions": "Actions",
+  "balances": "Soldes",
+  "all_accounts": "Tous les comptes",
+  "current_balance": "Solde actuel",
+  "net": "Net",
+  "period": "Période",
+  "period_day": "Jour",
+  "period_month": "Mois",
+  "period_year": "Année",
+  "period_all": "Tout",
+  "today": "Aujourd'hui",
+  "this_month": "Ce mois-ci",
+  "this_year": "Cette année",
+  "period_previous": [
+    {
+      "declarations": ["input period"],
+      "selectors": ["period"],
+      "match": {
+        "period=day": "Jour précédent",
+        "period=month": "Mois précédent",
+        "period=year": "Année précédente"
+      }
+    }
+  ],
+  "period_next": [
+    {
+      "declarations": ["input period"],
+      "selectors": ["period"],
+      "match": {
+        "period=day": "Jour suivant",
+        "period=month": "Mois suivant",
+        "period=year": "Année suivante"
+      }
+    }
+  ],
+  "search_title": "Rechercher dans {account}",
+  "search_description": "Choisissez un résultat pour ouvrir sa journée.",
+  "search_label": "Rechercher des transactions",
+  "search_placeholder": "Description ou montant",
+  "search_empty": "Aucune transaction correspondante.",
+  "none_ever": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée pour le moment.",
+        "type=income": "Aucun revenu enregistré pour le moment.",
+        "type=expense": "Aucune dépense enregistrée pour le moment."
+      }
+    }
+  ],
+  "none_today": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée aujourd'hui pour le moment.",
+        "type=income": "Aucun revenu enregistré aujourd'hui pour le moment.",
+        "type=expense": "Aucune dépense enregistrée aujourd'hui pour le moment."
+      }
+    }
+  ],
+  "none_this_month": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée ce mois-ci pour le moment.",
+        "type=income": "Aucun revenu enregistré ce mois-ci pour le moment.",
+        "type=expense": "Aucune dépense enregistrée ce mois-ci pour le moment."
+      }
+    }
+  ],
+  "none_this_year": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée cette année pour le moment.",
+        "type=income": "Aucun revenu enregistré cette année pour le moment.",
+        "type=expense": "Aucune dépense enregistrée cette année pour le moment."
+      }
+    }
+  ],
+  "none_on_day": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée ce jour-là.",
+        "type=income": "Aucun revenu enregistré ce jour-là.",
+        "type=expense": "Aucune dépense enregistrée ce jour-là."
+      }
+    }
+  ],
+  "none_in_month": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée ce mois-là.",
+        "type=income": "Aucun revenu enregistré ce mois-là.",
+        "type=expense": "Aucune dépense enregistrée ce mois-là."
+      }
+    }
+  ],
+  "none_in_year": [
+    {
+      "declarations": ["input type"],
+      "selectors": ["type"],
+      "match": {
+        "type=all": "Aucune transaction enregistrée cette année-là.",
+        "type=income": "Aucun revenu enregistré cette année-là.",
+        "type=expense": "Aucune dépense enregistrée cette année-là."
+      }
+    }
+  ],
+  "error_generic": "Une erreur est survenue",
+  "error_too_many_requests": "Trop de tentatives. Veuillez réessayer plus tard.",
+  "error_session_expired": "Votre session a expiré. Veuillez vous reconnecter.",
+  "error_email_in_use": "Cet e-mail est déjà utilisé",
+  "error_email_already_verified": "Cet e-mail est déjà vérifié",
+  "error_invalid_credentials": "E-mail ou mot de passe incorrect",
+  "error_invalid_verification_token": "Ce lien de vérification n'est pas valide ou a expiré",
+  "error_invalid_reset_token": "Ce lien de réinitialisation n'est pas valide ou a expiré",
+  "error_last_account": "Vous ne pouvez pas supprimer votre seul compte",
+  "error_account_not_found": "Compte introuvable",
+  "error_transaction_not_found": "Transaction introuvable",
+  "invalid_email": "Adresse e-mail non valide",
+  "invalid_username_short": "Le nom d'utilisateur doit contenir au moins 2 caractères",
+  "invalid_password_short": "Le mot de passe doit contenir au moins 8 caractères",
+  "invalid_account_name_short": "Le nom du compte doit contenir au moins 2 caractères",
+  "invalid_account_name_blank": "Le nom du compte ne peut pas être vide",
+  "invalid_amount_integer": "Le montant doit être un nombre entier",
+  "invalid_amount_positive": "Le montant doit être positif",
+  "invalid_amount_large": "Le montant est trop élevé",
+  "invalid_description_short": "La description doit contenir au moins 2 caractères",
+  "transaction_count": [
+    {
+      "declarations": [
+        "input type",
+        "input count",
+        "local plural = count: plural",
+        "local total = count: number"
+      ],
+      "selectors": ["type", "plural"],
+      "match": {
+        "type=all, plural=one": "{total} transaction",
+        "type=all, plural=*": "{total} transactions",
+        "type=income, plural=one": "{total} revenu",
+        "type=income, plural=*": "{total} revenus",
+        "type=expense, plural=one": "{total} dépense",
+        "type=expense, plural=*": "{total} dépenses"
+      }
+    }
+  ],
+  "search_count": [
+    {
+      "declarations": [
+        "input count",
+        "local plural = count: plural",
+        "local total = count: number"
+      ],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "{total} résultat",
+        "plural=*": "{total} résultats"
+      }
+    }
+  ],
+  "search_count_limited": [
+    {
+      "declarations": ["input shown", "input count", "local total = count: number"],
+      "selectors": ["shown"],
+      "match": {
+        "shown=*": "{shown} sur {total} résultats"
+      }
+    }
+  ]
+}

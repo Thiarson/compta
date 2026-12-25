@@ -6,6 +6,8 @@ import { AuthPending } from '@/features/auth/components/auth-pending';
 import { ResendVerification } from '@/features/auth/components/resend-verification';
 import { FieldDescription } from '@/components/ui/field';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
+import { m } from '@/paraglide/messages';
 
 import type { VerifyEmailResult } from '@/routes/verify-email';
 
@@ -25,7 +27,7 @@ export function VerifyEmail({ className, ...props }: React.ComponentProps<'div'>
 }
 
 export function VerifyingEmail(props: React.ComponentProps<'div'>) {
-  return <AuthPending title="Verifying your email…" {...props} />;
+  return <AuthPending title={m.verify_pending()} {...props} />;
 }
 
 function VerifyEmailOutcome({
@@ -41,17 +43,17 @@ function VerifyEmailOutcome({
       <div className={cn('flex flex-col gap-6', className)} {...props}>
         <Card>
           <CardHeader>
-            <CardTitle level={1}>Email verified</CardTitle>
-            <CardDescription>Your account is now active.</CardDescription>
+            <CardTitle level={1}>{m.verify_success_title()}</CardTitle>
+            <CardDescription>{m.verify_success_description()}</CardDescription>
           </CardHeader>
           <CardContent>
             {result.sessionUser ? (
               <Button onClick={() => navigate({ to: redirect ?? '/' })}>
-                Continue to dashboard
+                {m.verify_continue_dashboard()}
               </Button>
             ) : (
               <Button onClick={() => navigate({ to: '/login', search: { redirect } })}>
-                Continue to login
+                {m.verify_continue_login()}
               </Button>
             )}
           </CardContent>
@@ -68,12 +70,15 @@ function VerifyEmailOutcome({
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle level={1}>Verification failed</CardTitle>
+          <CardTitle level={1}>{m.verify_failed_title()}</CardTitle>
           <CardDescription>{result.message}</CardDescription>
         </CardHeader>
         <CardContent>
           <FieldDescription>
-            <Link to="/login">Log in</Link> to request a new verification link.
+            <ParaglideMessage
+              message={m.verify_failed_help}
+              markup={{ link: ({ children }) => <Link to="/login">{children}</Link> }}
+            />
           </FieldDescription>
         </CardContent>
       </Card>

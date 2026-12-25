@@ -1,5 +1,9 @@
 import { toast } from 'sonner';
 
+import { m } from '@/paraglide/messages';
+
+import type { ErrorCode } from '@compta/contracts';
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -17,9 +21,39 @@ export class ApiError extends Error {
 
 interface ValidationDetail {
   instancePath: string;
-  params: Record<string, unknown>;
+  // `errors` holds the failed rules behind a custom message (ajv-errors)
+  params: { missingProperty?: unknown; errors?: { keyword: string }[] };
   message?: string;
 }
+
+const codeMessages: Record<ErrorCode, () => string> & Record<string, (() => string) | undefined> = {
+  EMAIL_IN_USE: m.error_email_in_use,
+  EMAIL_ALREADY_VERIFIED: m.error_email_already_verified,
+  INVALID_CREDENTIALS: m.error_invalid_credentials,
+  INVALID_VERIFICATION_TOKEN: m.error_invalid_verification_token,
+  INVALID_PASSWORD_RESET_TOKEN: m.error_invalid_reset_token,
+  LAST_ACCOUNT: m.error_last_account,
+  ACCOUNT_NOT_FOUND: m.error_account_not_found,
+  TRANSACTION_NOT_FOUND: m.error_transaction_not_found,
+  UNAUTHORIZED: m.error_session_expired,
+  TOO_MANY_REQUESTS: m.error_too_many_requests,
+  INTERNAL_SERVER_ERROR: m.error_generic,
+  UNKNOWN_ERROR: m.error_generic,
+};
+
+// Rules a form can break, by field and JSON Schema keyword (see packages/contracts).
+const fieldMessages: Record<string, (() => string) | undefined> = {
+  'email.format': m.invalid_email,
+  'username.minLength': m.invalid_username_short,
+  'password.minLength': m.invalid_password_short,
+  'newPassword.minLength': m.invalid_password_short,
+  'category.minLength': m.invalid_account_name_short,
+  'category.pattern': m.invalid_account_name_blank,
+  'amount.type': m.invalid_amount_integer,
+  'amount.exclusiveMinimum': m.invalid_amount_positive,
+  'amount.maximum': m.invalid_amount_large,
+  'description.minLength': m.invalid_description_short,
+};
 
 function fieldFromDetail(detail: ValidationDetail): string | null {
   if (detail.instancePath) {
@@ -27,6 +61,23 @@ function fieldFromDetail(detail: ValidationDetail): string | null {
   }
   const missingProperty = detail.params.missingProperty;
   return typeof missingProperty === 'string' ? missingProperty : null;
+}
+
+function detailMessage(detail: ValidationDetail) {
+  const rule = `${fieldFromDetail(detail)}.${detail.params.errors?.[0]?.keyword}`;
+  return fieldMessages[rule]?.() ?? detail.message;
+}
+
+// The error in the user's language. An API error without a translation keeps its English message,
+// which says more than a generic one; `fallback` is for anything else, such as a network failure.
+export function errorMessage(error: unknown, fallback = m.error_generic()) {
+  if (!(error instanceof ApiError)) return fallback;
+
+  if (error.code === 'VALIDATION_ERROR' && Array.isArray(error.details)) {
+    const messages = (error.details as ValidationDetail[]).map(detailMessage).filter(Boolean);
+    if (messages.length > 0) return messages.join(' · ');
+  }
+  return codeMessages[error.code]?.() ?? error.message;
 }
 
 // Per-field messages live in ApiError.details, not .message (always "Validation failed").
@@ -39,11 +90,11 @@ export function getFieldErrors(error: unknown, field: string): { message?: strin
 
   return (details ?? [])
     .filter((detail) => fieldFromDetail(detail) === field)
-    .map((detail) => ({ message: detail.message }));
+    .map((detail) => ({ message: detailMessage(detail) }));
 }
 
 export function toastApiError(error: unknown) {
-  toast.error(error instanceof ApiError ? error.message : 'Something went wrong');
+  toast.error(errorMessage(error));
 }
 
 // For forms that render validation errors inline: toast everything else.

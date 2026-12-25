@@ -11,13 +11,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { searchTransactions } from '@/features/transaction/transaction.utils';
 import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
 
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
 // Drawing thousands of rows would make typing lag.
 const MAX_RESULTS = 50;
 
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
+const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
   year: 'numeric',
   month: 'short',
   day: 'numeric',
@@ -41,8 +43,10 @@ export function SearchTransactionsDialog({
       {/* anchored near the top, so a phone keyboard doesn't cover it */}
       <DialogContent className="top-[10%] translate-y-0 sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="truncate pr-8">Search in {accountName}</DialogTitle>
-          <DialogDescription>Choose a result to open its day.</DialogDescription>
+          <DialogTitle className="truncate pr-8">
+            {m.search_title({ account: accountName })}
+          </DialogTitle>
+          <DialogDescription>{m.search_description()}</DialogDescription>
         </DialogHeader>
         {/* mounted with the dialog, so the query starts empty every time */}
         <SearchResults
@@ -68,11 +72,10 @@ function SearchResults({
   const matches = searchTransactions(transactions, query);
   // the list arrives newest first, so these are the latest ones
   const results = matches.slice(0, MAX_RESULTS);
-  const total = matches.length.toLocaleString('en-US');
   const count =
     matches.length > results.length
-      ? `${results.length} of ${total} results`
-      : `${total} ${matches.length === 1 ? 'result' : 'results'}`;
+      ? m.search_count_limited({ shown: results.length, count: matches.length })
+      : m.search_count({ count: matches.length });
 
   return (
     <Autocomplete.Root
@@ -87,12 +90,12 @@ function SearchResults({
     >
       <Autocomplete.Input
         render={<Input />}
-        aria-label="Search transactions"
+        aria-label={m.search_label()}
         aria-expanded={results.length > 0}
-        placeholder="Description or amount"
+        placeholder={m.search_placeholder()}
       />
       <Autocomplete.Status className="text-xs text-muted-foreground empty:hidden">
-        {query.trim() && (results.length > 0 ? count : 'No matching transactions.')}
+        {query.trim() && (results.length > 0 ? count : m.search_empty())}
       </Autocomplete.Status>
       <Autocomplete.List className="max-h-[50vh] overflow-y-auto empty:hidden">
         {(transaction: Transaction) => (

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getAccessToken, setAccessToken } from '@/lib/auth-token';
 import { renderHookWithProviders } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
+import { silenceExpectedErrors } from '@test/helpers/console';
 
 import { useLogin, useLogout, useRegister, useSession } from '@/features/auth/auth.hooks';
 import { authKeys } from '@/features/auth/auth.keys';
@@ -39,6 +40,7 @@ function describeAuthMutation<TVariables>(
     });
 
     it('leaves the token and session untouched on failure', async () => {
+      silenceExpectedErrors();
       server.use(http.post(url(path), unauthorized));
       const { result, queryClient } = renderHookWithProviders(useHook);
 

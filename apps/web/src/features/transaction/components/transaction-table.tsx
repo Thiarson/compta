@@ -11,11 +11,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
+import { getLocale } from '@/paraglide/runtime';
 
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 import type { TransactionGroup } from '@/features/transaction/transaction.utils';
 
-const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const dateFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric' });
 
 // hidden until the row is hovered or the button focused; always shown on touch screens
 const rowActionClassName =
@@ -36,11 +38,11 @@ export function TransactionTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Type</TableHead>
-          <TableHead>Description</TableHead>
-          <TableHead className="text-right">Amount</TableHead>
+          <TableHead>{m.type()}</TableHead>
+          <TableHead>{m.description()}</TableHead>
+          <TableHead className="text-right">{m.amount()}</TableHead>
           <TableHead className="w-16">
-            <span className="sr-only">Actions</span>
+            <span className="sr-only">{m.actions()}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -57,7 +59,7 @@ export function TransactionTable({
             <TableRow key={transaction.id} className="group/transaction-row">
               <TableCell>
                 <Badge variant={transaction.type === 'income' ? 'secondary' : 'destructive'}>
-                  {transaction.type === 'income' ? 'Income' : 'Expense'}
+                  {transaction.type === 'income' ? m.income() : m.expense()}
                 </Badge>
               </TableCell>
               <TableCell>
@@ -85,7 +87,7 @@ export function TransactionTable({
                     variant="ghost"
                     size="icon-xs"
                     className={cn(rowActionClassName, 'hover:text-foreground')}
-                    aria-label="Edit transaction"
+                    aria-label={m.transaction_edit()}
                     onClick={() => onUpdate(transaction)}
                   >
                     <PencilIcon />
@@ -94,7 +96,7 @@ export function TransactionTable({
                     variant="ghost"
                     size="icon-xs"
                     className={cn(rowActionClassName, 'hover:text-destructive')}
-                    aria-label="Delete transaction"
+                    aria-label={m.transaction_delete()}
                     onClick={() => onDelete(transaction)}
                   >
                     <Trash2Icon />

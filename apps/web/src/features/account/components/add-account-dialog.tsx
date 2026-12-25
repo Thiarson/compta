@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useAddAccountForm } from '@/features/account/hooks/use-add-account-form';
+import { errorMessage } from '@/lib/api-error';
+import { m } from '@/paraglide/messages';
 
 export function AddAccountDialog({
   open,
@@ -28,27 +30,27 @@ export function AddAccountDialog({
       <DialogContent>
         <form onSubmit={handleSubmit} noValidate>
           <DialogHeader>
-            <DialogTitle>Add account</DialogTitle>
-            <DialogDescription>Give your new account a name.</DialogDescription>
+            <DialogTitle>{m.account_add()}</DialogTitle>
+            <DialogDescription>{m.account_add_description()}</DialogDescription>
           </DialogHeader>
           <Field className="mt-4">
-            <FieldLabel htmlFor="account-category">Account name</FieldLabel>
+            <FieldLabel htmlFor="account-category">{m.account_name()}</FieldLabel>
             <Input
               id="account-category"
               autoFocus
-              placeholder="Business"
+              placeholder={m.account_name_placeholder()}
               required
               maxLength={50}
               value={category}
               onChange={(event) => setCategory(event.target.value)}
               aria-invalid={showNameError}
             />
-            {showNameError && <FieldError>Account name must be at least 2 characters</FieldError>}
-            {error && <FieldError>{error.message}</FieldError>}
+            {showNameError && <FieldError>{m.invalid_account_name_short()}</FieldError>}
+            {error && <FieldError>{errorMessage(error)}</FieldError>}
           </Field>
           <DialogFooter showCloseButton>
             <Button type="submit" disabled={isPending}>
-              {isPending ? 'Creating...' : 'Create account'}
+              {isPending ? m.account_creating() : m.account_create()}
             </Button>
           </DialogFooter>
         </form>

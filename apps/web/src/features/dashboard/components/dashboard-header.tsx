@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { m } from '@/paraglide/messages';
 
 const shortcutLabel = navigator.userAgent.includes('Mac') ? '⌘K' : 'Ctrl K';
 
@@ -29,7 +30,7 @@ export function DashboardHeader({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbPage>Dashboard</BreadcrumbPage>
+              <BreadcrumbPage>{m.dashboard()}</BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
@@ -37,7 +38,7 @@ export function DashboardHeader({
           <div className="ml-auto flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={onSearch}>
               <SearchIcon />
-              <span className="sr-only sm:not-sr-only">Search</span>
+              <span className="sr-only sm:not-sr-only">{m.search()}</span>
               <kbd
                 aria-hidden="true"
                 className="hidden font-sans text-xs text-muted-foreground md:inline"
@@ -47,7 +48,7 @@ export function DashboardHeader({
             </Button>
             <Button size="sm" onClick={onAddTransaction}>
               <PlusIcon />
-              Add transaction
+              {m.transaction_add()}
             </Button>
           </div>
         )}

@@ -10,7 +10,7 @@ export function buildTransactionsService(transactionsRepository: TransactionsRep
     const account = await transactionsRepository.findAccountByIdAndUserId(accountId, userId);
 
     if (!account) {
-      throw new NotFoundError('Account not found');
+      throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
     }
   }
 
@@ -34,7 +34,7 @@ export function buildTransactionsService(transactionsRepository: TransactionsRep
       );
 
       if (!transaction) {
-        throw new NotFoundError('Transaction not found');
+        throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
       }
 
       return await transactionsRepository.updateTransaction(transactionId, data);
@@ -44,7 +44,7 @@ export function buildTransactionsService(transactionsRepository: TransactionsRep
       const transaction = await transactionsRepository.findByIdAndUserId(transactionId, userId);
 
       if (!transaction) {
-        throw new NotFoundError('Transaction not found');
+        throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
       }
 
       await transactionsRepository.softDeleteById(transactionId);

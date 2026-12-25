@@ -7,6 +7,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -18,6 +20,9 @@ import {
 } from '@/components/ui/sidebar';
 import { useExportTransactions } from '@/features/transaction/hooks/use-export-transactions';
 import { ChevronsUpDownIcon, DownloadIcon, LogOutIcon } from 'lucide-react';
+import { languages } from '@/lib/languages';
+import { m } from '@/paraglide/messages';
+import { getLocale, setLocale } from '@/paraglide/runtime';
 
 export function NavUser() {
   const logout = useLogout();
@@ -62,13 +67,27 @@ export function NavUser() {
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{m.language()}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={getLocale()}
+                onValueChange={(locale) => setLocale(locale)}
+              >
+                {languages.map(({ value, label }) => (
+                  <DropdownMenuRadioItem key={value} value={value}>
+                    {label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuItem disabled={isExporting} onClick={handleExport}>
               <DownloadIcon />
-              Export
+              {m.export()}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => logout.mutate()}>
               <LogOutIcon />
-              Log out
+              {m.log_out()}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

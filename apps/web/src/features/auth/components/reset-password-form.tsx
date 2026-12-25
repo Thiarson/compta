@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { useResetPasswordForm } from '@/features/auth/hooks/use-reset-password-form';
+import { m } from '@/paraglide/messages';
 
 export function ResetPasswordForm({
   token,
@@ -27,14 +28,14 @@ export function ResetPasswordForm({
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle level={1}>Set a new password</CardTitle>
-          <CardDescription>Enter a new password for your account</CardDescription>
+          <CardTitle level={1}>{m.reset_title()}</CardTitle>
+          <CardDescription>{m.reset_description()}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="new-password">New password</FieldLabel>
+                <FieldLabel htmlFor="new-password">{m.reset_new_password()}</FieldLabel>
                 <Input
                   id="new-password"
                   type="password"
@@ -47,7 +48,7 @@ export function ResetPasswordForm({
                 <FieldError errors={getFieldErrors(error, 'newPassword')} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="confirm-password">Confirm new password</FieldLabel>
+                <FieldLabel htmlFor="confirm-password">{m.reset_confirm_password()}</FieldLabel>
                 <Input
                   id="confirm-password"
                   type="password"
@@ -57,11 +58,11 @@ export function ResetPasswordForm({
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   aria-invalid={showMismatch}
                 />
-                {showMismatch && <FieldError>Passwords don&apos;t match</FieldError>}
+                {showMismatch && <FieldError>{m.passwords_mismatch()}</FieldError>}
               </Field>
               <Field>
                 <Button type="submit" disabled={isPending || !passwordsMatch}>
-                  {isPending ? 'Resetting...' : 'Reset password'}
+                  {isPending ? m.reset_pending() : m.reset_submit()}
                 </Button>
               </Field>
             </FieldGroup>

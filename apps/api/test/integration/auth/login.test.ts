@@ -48,7 +48,7 @@ describe('POST /auth/login', () => {
       expect(res.statusCode).toBe(401);
       expect(res.json()).toEqual({
         statusCode: 401,
-        code: 'UNAUTHORIZED',
+        code: 'INVALID_CREDENTIALS',
         message: 'Invalid email or password',
       });
       expect(cookieValue(res, 'refreshToken')).toBeUndefined();

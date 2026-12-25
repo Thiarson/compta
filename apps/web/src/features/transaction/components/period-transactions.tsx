@@ -4,14 +4,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { TransactionTable } from '@/features/transaction/components/transaction-table';
 import { describeCount, groupTransactions } from '@/features/transaction/transaction.utils';
+import { m } from '@/paraglide/messages';
 
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 import type { Period, TypeFilter } from '@/features/transaction/transaction.utils';
 
-const types: { value: TypeFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'income', label: 'Income' },
-  { value: 'expense', label: 'Expense' },
+const types: { value: TypeFilter; label: () => string }[] = [
+  { value: 'all', label: m.type_all },
+  { value: 'income', label: m.type_income },
+  { value: 'expense', label: m.type_expense },
 ];
 
 export function PeriodTransactions({
@@ -41,8 +42,8 @@ export function PeriodTransactions({
           <CardDescription>{describeCount(transactions.length, type)}</CardDescription>
         </div>
         <SegmentedControl
-          label="Transaction type"
-          options={types}
+          label={m.transaction_type()}
+          options={types.map(({ value, label }) => ({ value, label: label() }))}
           value={type}
           onValueChange={onTypeChange}
         />

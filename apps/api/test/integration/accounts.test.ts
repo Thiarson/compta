@@ -168,7 +168,7 @@ describe('accounts', () => {
 
       expect(res.statusCode).toBe(409);
       expect(res.json()).toMatchObject({
-        code: 'CONFLICT',
+        code: 'LAST_ACCOUNT',
         message: 'Cannot delete your only account',
       });
       expect(await listAccounts(ctx.app, alice.headers)).toHaveLength(1);

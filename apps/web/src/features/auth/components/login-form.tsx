@@ -7,6 +7,7 @@ import { getFieldErrors } from '@/lib/api-error';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { useLoginForm } from '@/features/auth/hooks/use-login-form';
+import { m } from '@/paraglide/messages';
 
 export function LoginForm({
   className,
@@ -21,18 +22,18 @@ export function LoginForm({
     <div className={cn('flex flex-col gap-6', className)} {...props}>
       <Card>
         <CardHeader>
-          <CardTitle level={1}>Login to your account</CardTitle>
-          <CardDescription>Enter your email below to login to your account</CardDescription>
+          <CardTitle level={1}>{m.login_title()}</CardTitle>
+          <CardDescription>{m.login_description()}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <FieldLabel htmlFor="email">{m.email()}</FieldLabel>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="m@example.com"
+                  placeholder={m.email_placeholder()}
                   autoComplete="email"
                   required
                   value={email}
@@ -42,12 +43,12 @@ export function LoginForm({
               </Field>
               <Field>
                 <div className="flex items-center">
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <FieldLabel htmlFor="password">{m.password()}</FieldLabel>
                   <Link
                     to="/forgot-password"
                     className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
                   >
-                    Forgot your password?
+                    {m.login_forgot()}
                   </Link>
                 </div>
                 <Input
@@ -62,12 +63,12 @@ export function LoginForm({
               </Field>
               <Field>
                 <Button type="submit" disabled={isPending}>
-                  {isPending ? 'Logging in...' : 'Login'}
+                  {isPending ? m.login_pending() : m.login_submit()}
                 </Button>
                 <FieldDescription className="text-center">
-                  Don&apos;t have an account?{' '}
+                  {m.login_no_account()}{' '}
                   <Link to="/signup" search={{ redirect }}>
-                    Sign up
+                    {m.login_sign_up()}
                   </Link>
                 </FieldDescription>
               </Field>

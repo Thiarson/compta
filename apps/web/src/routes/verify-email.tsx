@@ -1,10 +1,11 @@
-import { ApiError } from '@/lib/api-error';
+import { errorMessage } from '@/lib/api-error';
 import { authApi } from '@/features/auth/auth.api';
 import { VerifyEmailPage } from '@/pages/VerifyEmail';
 import { VerifyingEmail } from '@/features/auth/components/verify-email';
 import { sessionQueryOptions } from '@/features/auth/auth.queries';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { validateVerifyEmailSearch } from '@/features/auth/auth.search';
+import { m } from '@/paraglide/messages';
 
 import type { MeResponse } from '@compta/contracts';
 
@@ -48,10 +49,7 @@ export const Route = createFileRoute('/verify-email')({
     if (verifyError) {
       return {
         status: 'error',
-        message:
-          verifyError instanceof ApiError
-            ? verifyError.message
-            : 'This link is invalid or has expired.',
+        message: errorMessage(verifyError, m.link_invalid()),
         sessionUser,
       };
     }

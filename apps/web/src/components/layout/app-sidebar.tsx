@@ -16,17 +16,7 @@ import {
   SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { LayoutDashboardIcon } from 'lucide-react';
-
-const data = {
-  navMain: [
-    {
-      title: 'Dashboard',
-      url: '/',
-      icon: <LayoutDashboardIcon />,
-      isActive: true,
-    },
-  ],
-};
+import { m } from '@/paraglide/messages';
 
 export function AppSidebar({
   selectedDate,
@@ -50,7 +40,11 @@ export function AppSidebar({
         <AccountSwitcher />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain
+          items={[
+            { title: m.dashboard(), url: '/', icon: <LayoutDashboardIcon />, isActive: true },
+          ]}
+        />
       </SidebarContent>
       <SidebarFooter>
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
