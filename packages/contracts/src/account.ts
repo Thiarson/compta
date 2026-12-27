@@ -1,9 +1,9 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { idParamsSchema, noContentResponseSchema } from './common.js';
+import { idParamsSchema, nameSchema, noContentResponseSchema } from './common.js';
 
 const accountSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
-  category: Type.String(),
+  name: Type.String(),
 });
 
 export const allAccountsResponseSchema = {
@@ -14,19 +14,11 @@ export type AllAccountsResponse = Static<(typeof allAccountsResponseSchema)[200]
 
 export const createAccountBodySchema = Type.Object(
   {
-    category: Type.String({
-      minLength: 2,
-      maxLength: 50,
-      pattern: '\\S', // at least one non-whitespace character
-      errorMessage: {
-        minLength: 'Account name must be at least 2 characters',
-        pattern: 'Account name cannot be blank',
-      },
-    }),
+    name: nameSchema,
   },
   {
     errorMessage: {
-      required: { category: 'Account name is required' },
+      required: { name: 'Name is required' },
     },
   },
 );
@@ -38,6 +30,20 @@ export const createAccountResponseSchema = {
 };
 
 export type CreateAccountResponse = Static<(typeof createAccountResponseSchema)[201]>;
+
+export const updateAccountParamsSchema = idParamsSchema;
+
+export type UpdateAccountParams = Static<typeof updateAccountParamsSchema>;
+
+export const updateAccountBodySchema = createAccountBodySchema;
+
+export type UpdateAccountBody = Static<typeof updateAccountBodySchema>;
+
+export const updateAccountResponseSchema = {
+  200: accountSchema,
+};
+
+export type UpdateAccountResponse = Static<(typeof updateAccountResponseSchema)[200]>;
 
 export const deleteAccountParamsSchema = idParamsSchema;
 

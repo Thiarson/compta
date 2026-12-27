@@ -1,20 +1,17 @@
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { CategorySelect } from '@/features/category/components/category-select';
+import { TypeSelect } from '@/features/transaction/components/type-select';
 import { m } from '@/paraglide/messages';
 
 import type { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
-import type { TransactionType } from '@/features/transaction/transaction.hooks';
 
 export function TransactionFormFields({
   type,
   setType,
+  categories,
+  categoryId,
+  setCategoryId,
   amount,
   setAmount,
   description,
@@ -26,15 +23,18 @@ export function TransactionFormFields({
     <>
       <Field>
         <FieldLabel htmlFor="transaction-type">{m.type()}</FieldLabel>
-        <Select value={type} onValueChange={(value) => setType(value as TransactionType)}>
-          <SelectTrigger id="transaction-type" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="income">{m.income()}</SelectItem>
-            <SelectItem value="expense">{m.expense()}</SelectItem>
-          </SelectContent>
-        </Select>
+        <TypeSelect id="transaction-type" value={type} onValueChange={setType} />
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor="transaction-category">{m.category()}</FieldLabel>
+        <CategorySelect
+          id="transaction-category"
+          className="w-full"
+          categories={categories}
+          value={categoryId}
+          onValueChange={setCategoryId}
+        />
       </Field>
 
       <Field>

@@ -16,7 +16,7 @@ export function useDeleteAccountConfirmation({
   const { mutateAsync, error, isPending } = useDeleteAccount();
   const [confirmText, setConfirmText] = useState('');
 
-  const isConfirmed = account !== null && confirmText.trim() === account.category;
+  const isConfirmed = account !== null && confirmText.trim() === account.name;
 
   async function handleConfirm() {
     if (!account || !isConfirmed) return;

@@ -20,6 +20,7 @@ function row(workbook: ExcelJS.Workbook, sheet: string, rowNumber: number) {
 
 const tx = (overrides: Partial<ExportTransaction>): ExportTransaction => ({
   accountId: 'a1',
+  categoryName: null,
   type: 'expense',
   amount: 100,
   description: 'Groceries',
@@ -29,8 +30,8 @@ const tx = (overrides: Partial<ExportTransaction>): ExportTransaction => ({
 
 describe('buildWorkbook', () => {
   const accounts = [
-    { id: 'a1', category: 'Personal' },
-    { id: 'a2', category: 'Savings' },
+    { id: 'a1', name: 'Personal' },
+    { id: 'a2', name: 'Savings' },
   ];
 
   it('has only a Summary sheet when there are no transactions', async () => {
@@ -56,7 +57,7 @@ describe('buildWorkbook', () => {
       ]),
     );
 
-    const descriptions = [2, 3, 4, 5].map((n) => row(workbook, '2026-01', n)[2]);
+    const descriptions = [2, 3, 4, 5].map((n) => row(workbook, '2026-01', n)[3]);
     expect(descriptions).toEqual(['Earlier', 'Salary', 'Rent', 'Coffee']);
   });
 
@@ -88,7 +89,7 @@ describe('buildWorkbook', () => {
           date: '2026-01-02',
         }),
         tx({ type: 'income', amount: 1000, description: 'Salary', date: '2026-01-05' }),
-        tx({ amount: 300, description: 'Rent', date: '2026-01-03' }),
+        tx({ amount: 300, categoryName: 'Food', description: 'Rent', date: '2026-01-03' }),
       ]),
     );
     const d = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -96,27 +97,44 @@ describe('buildWorkbook', () => {
     expect(row(workbook, '2026-01', 1)).toEqual([
       'Date',
       'Account',
+      'Category',
       'Description',
       'Income',
       'Expense',
     ]);
-    expect(row(workbook, '2026-01', 2)).toEqual([d('2026-01-03'), 'Personal', 'Rent', null, 300]);
+    expect(row(workbook, '2026-01', 2)).toEqual([
+      d('2026-01-03'),
+      'Personal',
+      'Food',
+      'Rent',
+      null,
+      300,
+    ]);
     expect(row(workbook, '2026-01', 3)).toEqual([
       d('2026-01-05'),
       'Personal',
+      'Uncategorized',
       'Salary',
       1000,
       null,
     ]);
-    expect(row(workbook, '2026-01', 4)).toEqual([null, 'Personal', 'Total', 1000, 300]);
-    expect(row(workbook, '2026-01', 5)).toEqual([d('2026-01-02'), 'Savings', 'Deposit', 500, null]);
+    expect(row(workbook, '2026-01', 4)).toEqual([null, 'Personal', null, 'Total', 1000, 300]);
+    expect(row(workbook, '2026-01', 5)).toEqual([
+      d('2026-01-02'),
+      'Savings',
+      'Uncategorized',
+      'Deposit',
+      500,
+      null,
+    ]);
     // exceljs doesn't store a cached result of 0, so Savings' expense subtotal is a bare formula
     expect(row(workbook, '2026-01', 6)).toEqual([
       null,
       'Savings',
+      null,
       'Total',
       500,
-      expect.objectContaining({ formula: 'SUBTOTAL(109,E5:E5)' }),
+      expect.objectContaining({ formula: 'SUBTOTAL(109,F5:F5)' }),
     ]);
   });
 
@@ -130,12 +148,12 @@ describe('buildWorkbook', () => {
     );
     const sheet = workbook.getWorksheet('2026-01')!;
 
-    expect(sheet.getCell('D4').value).toEqual({ formula: 'SUBTOTAL(109,D2:D3)', result: 1000 });
-    expect(sheet.getCell('E4').value).toEqual({ formula: 'SUBTOTAL(109,E2:E3)', result: 300 });
+    expect(sheet.getCell('E4').value).toEqual({ formula: 'SUBTOTAL(109,E2:E3)', result: 1000 });
+    expect(sheet.getCell('F4').value).toEqual({ formula: 'SUBTOTAL(109,F2:F3)', result: 300 });
     // rows 2-3 and 5 are transactions, 4 and 6 are subtotals, 7 is blank
-    expect(row(workbook, '2026-01', 8)).toEqual([null, null, 'Grand total', 1500, 300]);
-    expect(sheet.getCell('D8').value).toEqual({ formula: 'SUBTOTAL(109,D2:D6)', result: 1500 });
-    expect(sheet.autoFilter).toBe('A1:E6');
+    expect(row(workbook, '2026-01', 8)).toEqual([null, null, null, 'Grand total', 1500, 300]);
+    expect(sheet.getCell('E8').value).toEqual({ formula: 'SUBTOTAL(109,E2:E6)', result: 1500 });
+    expect(sheet.autoFilter).toBe('A1:F6');
   });
 
   it('leaves out accounts with no transactions that month', async () => {
@@ -164,7 +182,7 @@ describe('buildWorkbook', () => {
 
     // Personal in January points at its subtotal row (rows 2-3 are data, 4 is the subtotal)
     expect(workbook.getWorksheet('Summary')!.getCell('B2').value).toEqual({
-      formula: "'2026-01'!D4-'2026-01'!E4",
+      formula: "'2026-01'!E4-'2026-01'!F4",
       result: 700,
     });
   });
@@ -199,7 +217,7 @@ describe('buildWorkbook', () => {
   it('stores text starting with "=" as text, never as a formula', async () => {
     const workbook = await read(await buildWorkbook(accounts, [tx({ description: '=1+1' })]));
 
-    const cell = workbook.getWorksheet('2026-01')!.getCell('C2');
+    const cell = workbook.getWorksheet('2026-01')!.getCell('D2');
     expect(cell.type).toBe(ExcelJS.ValueType.String);
     expect(cell.value).toBe('=1+1');
   });

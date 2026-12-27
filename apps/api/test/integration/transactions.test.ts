@@ -7,6 +7,7 @@ import { registerUser } from '../helpers/auth.js';
 import {
   buildTransactionPayload,
   createAccount,
+  createCategory,
   createTransaction,
   listAccounts,
 } from '../helpers/data.js';
@@ -58,6 +59,7 @@ describe('transactions', () => {
       expect(res.json()).toEqual({
         id: expect.any(String),
         accountId: alice.account.id,
+        categoryId: null,
         type,
         amount: payload.amount,
         description: payload.description,
@@ -102,7 +104,7 @@ describe('transactions', () => {
     });
 
     describe('validation', () => {
-      it.each(['accountId', 'type', 'amount', 'description', 'date'])(
+      it.each(['accountId', 'categoryId', 'type', 'amount', 'description', 'date'])(
         'rejects a missing %s',
         async (field) => {
           const alice = await aUser();
@@ -124,6 +126,7 @@ describe('transactions', () => {
         { name: 'a 1-character description', overrides: { description: 'a' } },
         { name: 'a 201-character description', overrides: { description: 'a'.repeat(201) } },
         { name: 'a non-uuid accountId', overrides: { accountId: 'abc' } },
+        { name: 'a non-uuid categoryId', overrides: { categoryId: 'abc' } },
         { name: 'a malformed date', overrides: { date: '15/01/2026' } },
         { name: 'a datetime instead of a date', overrides: { date: '2026-01-15T10:00:00Z' } },
         { name: 'an impossible date', overrides: { date: '2026-02-30' } },
@@ -249,7 +252,16 @@ describe('transactions', () => {
       const [transaction] = await list(alice.headers);
 
       expect(Object.keys(transaction).sort()).toEqual(
-        ['accountId', 'amount', 'createdAt', 'date', 'description', 'id', 'type'].sort(),
+        [
+          'accountId',
+          'amount',
+          'categoryId',
+          'createdAt',
+          'date',
+          'description',
+          'id',
+          'type',
+        ].sort(),
       );
     });
 
@@ -486,6 +498,109 @@ describe('transactions', () => {
         expect(await list(bob.headers)).toEqual([bobTransaction]);
       },
     );
+  });
+
+  describe('categories', () => {
+    const archive = (headers: Headers, id: string) =>
+      call(ctx.app, { method: 'DELETE', url: `${API}/categories/${id}`, headers });
+
+    async function aCategorizedTransaction() {
+      const alice = await aUser();
+      const category = await createCategory(ctx.app, alice.headers);
+      const transaction = await createTransaction(ctx.app, alice.headers, alice.account.id, {
+        categoryId: category.id,
+      });
+      const payload = (overrides: object = {}) =>
+        buildTransactionPayload(alice.account.id, { categoryId: category.id, ...overrides });
+      return { alice, category, transaction, payload };
+    }
+
+    it.each([
+      { type: 'income', walletAmount: 1500 },
+      { type: 'expense', walletAmount: -1500 },
+    ] as const)('balances an $type with its category', async ({ type, walletAmount }) => {
+      const alice = await aUser();
+      const { id: categoryId } = await createCategory(ctx.app, alice.headers, { type });
+
+      const res = await create(
+        alice.headers,
+        buildTransactionPayload(alice.account.id, { type, categoryId }),
+      );
+
+      expect(res.statusCode).toBe(201);
+      expect(res.json().categoryId).toBe(categoryId);
+      expect(await list(alice.headers)).toEqual([res.json()]);
+      expect(await findLines(ctx.app, res.json().id)).toEqual(
+        expect.arrayContaining([
+          { key: null, accountId: alice.account.id, amount: walletAmount },
+          { key: null, accountId: categoryId, amount: -walletAmount },
+        ]),
+      );
+    });
+
+    it('can change the category, then remove it', async () => {
+      const { alice, transaction, payload } = await aCategorizedTransaction();
+      const { id: categoryId } = await createCategory(ctx.app, alice.headers, { name: 'Fuel' });
+
+      await update(alice.headers, transaction.id, payload({ categoryId }));
+      expect(await list(alice.headers)).toMatchObject([{ categoryId }]);
+
+      await update(alice.headers, transaction.id, payload({ categoryId: null }));
+      expect(await list(alice.headers)).toMatchObject([{ categoryId: null }]);
+    });
+
+    async function unusableCategories(headers: Headers, userId: string) {
+      const bob = await aUser('bob');
+      const archived = await createCategory(ctx.app, headers);
+      await archive(headers, archived.id);
+      const [wallet] = await listAccounts(ctx.app, headers);
+      const [uncategorized] = await ctx.app.db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(and(eq(accounts.userId, userId), eq(accounts.key, 'uncategorized_expense')));
+      return {
+        "another user's category": (await createCategory(ctx.app, bob.headers)).id,
+        'an income category': (await createCategory(ctx.app, headers, { type: 'income' })).id,
+        'an archived category': archived.id,
+        'a wallet': wallet.id,
+        'a built-in account': uncategorized.id,
+        'an unknown id': NON_EXISTENT_ID,
+      };
+    }
+
+    it.each([
+      "another user's category",
+      'an income category',
+      'an archived category',
+      'a wallet',
+      'a built-in account',
+      'an unknown id',
+    ] as const)('refuses %s on an expense', async (name) => {
+      const { alice, transaction, payload } = await aCategorizedTransaction();
+      const categoryId = (await unusableCategories(alice.headers, alice.user.id))[name];
+
+      const responses = [
+        await create(alice.headers, payload({ categoryId })),
+        await update(alice.headers, transaction.id, payload({ categoryId })),
+      ];
+
+      for (const res of responses) {
+        expect(res.statusCode).toBe(404);
+        expect(res.json().code).toBe('CATEGORY_NOT_FOUND');
+      }
+      expect(await list(alice.headers)).toEqual([transaction]);
+    });
+
+    it('keeps an archived category on the transactions that already have it', async () => {
+      const { alice, category, transaction, payload } = await aCategorizedTransaction();
+      await archive(alice.headers, category.id);
+      expect(await list(alice.headers)).toEqual([transaction]);
+
+      const res = await update(alice.headers, transaction.id, payload({ amount: 2000 }));
+
+      expect(res.statusCode).toBe(200);
+      expect(await list(alice.headers)).toEqual([{ ...transaction, amount: 2000 }]);
+    });
   });
 
   describe('DELETE /transactions/:id', () => {

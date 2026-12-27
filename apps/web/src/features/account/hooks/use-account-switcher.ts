@@ -5,6 +5,7 @@ import { createAccountDeletedHandler, type Account } from '@/features/account/ac
 import { useActiveAccount } from '@/features/account/hooks/use-active-account';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import { balanceOf } from '@/features/transaction/transaction.utils';
+import { useFormDialog } from '@/hooks/use-form-dialog';
 
 import type { MouseEvent } from 'react';
 
@@ -12,9 +13,7 @@ export function useAccountSwitcher() {
   const { accounts, activeAccount } = useActiveAccount();
   const { data: transactions } = useTransactions();
   const navigate = useNavigate();
-  const [addAccountOpen, setAddAccountOpen] = useState(false);
-  // a new key per opening gives the dialog a blank form
-  const [addAccountKey, setAddAccountKey] = useState(0);
+  const formDialog = useFormDialog<Account>();
   const [deleteTarget, setDeleteTarget] = useState<Account | null>(null);
 
   // Unknown until the transactions load: better no amount than a wrong zero.
@@ -29,16 +28,20 @@ export function useAccountSwitcher() {
       : undefined;
 
   function selectAccount(id: string) {
-    navigate({ to: '/accounts/$accountId', params: { accountId: id } });
+    navigate({
+      to: '/accounts/$accountId',
+      params: { accountId: id },
+      search: ({ date, period }) => ({ date, period }),
+    });
   }
 
-  function openAddAccount() {
-    setAddAccountKey((key) => key + 1);
-    setAddAccountOpen(true);
+  // Both buttons sit inside a menu item that would otherwise select the account.
+  function requestEdit(event: MouseEvent, account: Account) {
+    event.stopPropagation();
+    formDialog.show(account);
   }
 
   function requestDelete(event: MouseEvent, account: Account) {
-    // the button sits inside a menu item that would otherwise select the account
     event.stopPropagation();
     setDeleteTarget(account);
   }
@@ -51,10 +54,8 @@ export function useAccountSwitcher() {
     accounts,
     activeAccount,
     balances,
-    addAccountKey,
-    addAccountOpen,
-    setAddAccountOpen,
-    openAddAccount,
+    formDialog,
+    requestEdit,
     deleteTarget,
     requestDelete,
     handleDeleteOpenChange,

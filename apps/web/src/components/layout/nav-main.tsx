@@ -5,7 +5,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { m } from '@/paraglide/messages';
 
 export function NavMain({
@@ -15,9 +15,12 @@ export function NavMain({
     title: string;
     url: string;
     icon?: React.ReactNode;
-    isActive?: boolean;
   }[];
 }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const isActive = (url: string) =>
+    url === '/' ? pathname === '/' || pathname.startsWith('/accounts/') : pathname === url;
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{m.nav_platform()}</SidebarGroupLabel>
@@ -26,7 +29,7 @@ export function NavMain({
           <SidebarMenuItem key={item.title}>
             <SidebarMenuButton
               tooltip={item.title}
-              isActive={item.isActive}
+              isActive={isActive(item.url)}
               render={<Link to={item.url} />}
             >
               {item.icon}

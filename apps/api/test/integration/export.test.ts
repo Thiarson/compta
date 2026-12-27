@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
-import { createAccount, createTransaction, listAccounts } from '../helpers/data.js';
+import { createAccount, createCategory, createTransaction, listAccounts } from '../helpers/data.js';
 
 describe('export', () => {
   const ctx = setupTestApp();
@@ -59,6 +59,27 @@ describe('export', () => {
     const workbook = await load(await download(alice.headers));
 
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Summary', '2026-01']);
+  });
+
+  it('names the category of each transaction, archived or not', async () => {
+    const alice = await registerUser(ctx.app, { username: 'alice' });
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const { id: categoryId } = await createCategory(ctx.app, alice.headers, { name: 'Food' });
+    await createTransaction(ctx.app, alice.headers, personal.id, { categoryId });
+    await createTransaction(ctx.app, alice.headers, personal.id);
+    await call(ctx.app, {
+      method: 'DELETE',
+      url: `${API}/categories/${categoryId}`,
+      headers: alice.headers,
+    });
+
+    const sheet = (await load(await download(alice.headers))).getWorksheet('2026-01')!;
+
+    expect(['C1', 'C2', 'C3'].map((cell) => sheet.getCell(cell).value)).toEqual([
+      'Category',
+      'Food',
+      'Uncategorized',
+    ]);
   });
 
   it('leaves out a deleted account and its transactions', async () => {

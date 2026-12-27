@@ -2,7 +2,12 @@ import { http, HttpResponse } from 'msw';
 
 import { server } from './server';
 
-import type { AllAccountsResponse, AllTransactionResponse, MeResponse } from '@compta/contracts';
+import type {
+  AllAccountsResponse,
+  AllCategoriesResponse,
+  AllTransactionResponse,
+  MeResponse,
+} from '@compta/contracts';
 
 export const apiUrl = (path: string) => `http://api.test/api/v1${path}`;
 
@@ -38,6 +43,10 @@ export function mockTransactions(transactions: AllTransactionResponse = []) {
   server.use(http.get(apiUrl('/transactions'), () => HttpResponse.json(transactions)));
 }
 
+export function mockCategories(categories: AllCategoriesResponse = []) {
+  server.use(http.get(apiUrl('/categories'), () => HttpResponse.json(categories)));
+}
+
 // 400 VALIDATION_ERROR in the shape apps/api sends, from a { field: message } map.
 export function validationError(fields: Record<string, string>) {
   const details = Object.entries(fields).map(([field, message]) => ({
@@ -64,8 +73,14 @@ export function createGate() {
 export function mockDashboardApi({
   accounts = [],
   transactions = [],
-}: { accounts?: AllAccountsResponse; transactions?: AllTransactionResponse } = {}) {
+  categories = [],
+}: {
+  accounts?: AllAccountsResponse;
+  transactions?: AllTransactionResponse;
+  categories?: AllCategoriesResponse;
+} = {}) {
   mockSession(verifiedUser);
   mockAccounts(accounts);
   mockTransactions(transactions);
+  mockCategories(categories);
 }

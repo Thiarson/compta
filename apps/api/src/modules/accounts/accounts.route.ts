@@ -5,6 +5,9 @@ import {
   createAccountResponseSchema,
   deleteAccountParamsSchema,
   deleteAccountResponseSchema,
+  updateAccountBodySchema,
+  updateAccountParamsSchema,
+  updateAccountResponseSchema,
 } from '@compta/contracts';
 import { buildAccountsController } from './accounts.controller.js';
 import { buildAccountsRepository } from './accounts.repository.js';
@@ -15,6 +18,7 @@ import type {
   AllAccountsRoute,
   CreateAccountRoute,
   DeleteAccountRoute,
+  UpdateAccountRoute,
 } from './accounts.controller.js';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 
@@ -40,6 +44,19 @@ const accountsRoute: FastifyPluginAsyncTypebox = async (app) => {
       preHandler: [app.authenticate],
     },
     accountsController.createAccount,
+  );
+
+  app.put<UpdateAccountRoute>(
+    '/:id',
+    {
+      schema: {
+        params: updateAccountParamsSchema,
+        body: updateAccountBodySchema,
+        response: updateAccountResponseSchema,
+      },
+      preHandler: [app.authenticate],
+    },
+    accountsController.updateAccount,
   );
 
   app.delete<DeleteAccountRoute>(

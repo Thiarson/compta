@@ -52,8 +52,8 @@ export async function createVerifiedUser(accountNames: string[] = []): Promise<T
   await post('/auth/verify-email', { verificationToken: new URL(link).searchParams.get('token') });
 
   const accountIds: string[] = [];
-  for (const category of accountNames) {
-    const account = await post<{ id: string }>('/accounts', { category }, accessToken);
+  for (const name of accountNames) {
+    const account = await post<{ id: string }>('/accounts', { name }, accessToken);
     accountIds.push(account.id);
   }
 

@@ -29,6 +29,7 @@ describe('French', () => {
     const transaction = {
       id: 't1',
       accountId: 'a1',
+      categoryId: null,
       type: 'income' as const,
       amount: 5000,
       description: 'Salaire',
@@ -107,7 +108,7 @@ describe('French', () => {
   });
 
   it('shows the dashboard and calendar in French, with the language in the user menu', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', category: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
     await renderApp('/accounts/a1');
 
     expect(await screen.findByText('Solde actuel')).toBeInTheDocument();

@@ -16,7 +16,7 @@ import { server } from '@test/helpers/server';
 
 describe('NavUser', () => {
   it('shows who is signed in', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', category: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
     await renderApp('/accounts/a1');
 
     expect(await screen.findByText(verifiedUser.username)).toBeInTheDocument();
@@ -25,7 +25,7 @@ describe('NavUser', () => {
   });
 
   async function chooseExport() {
-    mockDashboardApi({ accounts: [{ id: 'a1', category: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
     await renderApp('/accounts/a1');
     const user = userEvent.setup();
     const trigger = await screen.findByRole('button', { name: new RegExp(verifiedUser.email) });
@@ -70,7 +70,7 @@ describe('NavUser', () => {
   });
 
   it('logs out from the menu and goes to /login', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', category: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
     server.use(http.post(apiUrl('/auth/logout'), () => new HttpResponse(null, { status: 204 })));
     const { router } = await renderApp('/accounts/a1');
     const user = userEvent.setup();

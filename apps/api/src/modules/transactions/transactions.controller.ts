@@ -14,7 +14,10 @@ import type {
 } from '@compta/contracts';
 
 type TransactionService = ReturnType<typeof buildTransactionsService>;
-type TransactionRow = Awaited<ReturnType<TransactionService['getAllUserTransactions']>>[number];
+type TransactionRow = Omit<
+  Awaited<ReturnType<TransactionService['getAllUserTransactions']>>[number],
+  'categoryName'
+>;
 
 export interface AllTransactionsRoute {
   Reply: AllTransactionResponse;
@@ -40,6 +43,7 @@ function toTransactionResponse(transaction: TransactionRow) {
   return {
     id: transaction.id,
     accountId: transaction.accountId,
+    categoryId: transaction.categoryId,
     type: transaction.type,
     amount: transaction.amount,
     description: transaction.description,
@@ -65,10 +69,11 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<AddTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, type, amount, description, date } = request.body;
+      const { accountId, categoryId, type, amount, description, date } = request.body;
 
       const transaction = await transactionsService.createTransaction(userId, {
         accountId,
+        categoryId,
         type,
         amount,
         description,
@@ -83,10 +88,11 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<UpdateTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, type, amount, description, date } = request.body;
+      const { accountId, categoryId, type, amount, description, date } = request.body;
 
       const transaction = await transactionsService.updateTransaction(userId, request.params.id, {
         accountId,
+        categoryId,
         type,
         amount,
         description,

@@ -8,6 +8,7 @@ export type TransactionType = (typeof transactionTypes)[number];
 export const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
+  categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
   type: Type.Union(transactionTypes.map((type) => Type.Literal(type))),
   amount: Type.Number(),
   description: Type.Union([Type.String(), Type.Null()]),
@@ -18,6 +19,9 @@ export const transactionSchema = Type.Object({
 export const addTransactionBodySchema = Type.Object(
   {
     accountId: Type.String({ format: 'uuid', errorMessage: { format: 'Invalid account id' } }),
+    categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()], {
+      errorMessage: 'Invalid category id',
+    }),
     type: Type.Union(
       transactionTypes.map((type) => Type.Literal(type)),
       { errorMessage: 'Type must be either income or expense' },
@@ -45,6 +49,7 @@ export const addTransactionBodySchema = Type.Object(
     errorMessage: {
       required: {
         accountId: 'Account id is required',
+        categoryId: 'Category id is required',
         type: 'Type is required',
         amount: 'Amount is required',
         description: 'Description is required',

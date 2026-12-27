@@ -19,6 +19,7 @@ const url = (path: string) => `http://api.test/api/v1${path}`;
 const transaction = {
   id: 't1',
   accountId: 'a1',
+  categoryId: null,
   type: 'income',
   amount: 5000,
   description: 'Salary',
@@ -28,6 +29,7 @@ const transaction = {
 
 const newTransaction = {
   accountId: 'a1',
+  categoryId: null,
   type: 'income',
   amount: 5000,
   description: 'Salary',

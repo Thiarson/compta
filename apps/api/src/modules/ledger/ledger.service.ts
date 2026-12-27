@@ -15,19 +15,38 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     }
   }
 
+  async function findCategoryAccount(
+    userId: string,
+    entryId: string,
+    { categoryId, type }: AddTransactionBody,
+    tx: DbTransaction,
+  ) {
+    if (categoryId === null) {
+      return await ledgerRepository.getBuiltInAccount(`uncategorized_${type}`, userId, tx);
+    }
+
+    const category = await ledgerRepository.findCategory(categoryId, type, userId, entryId, tx);
+
+    if (!category) {
+      throw new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND');
+    }
+
+    return category;
+  }
+
   async function createLines(
     userId: string,
     entryId: string,
+    categoryAccountId: string,
     { accountId, type, amount }: AddTransactionBody,
     tx: DbTransaction,
   ) {
-    const category = await ledgerRepository.getBuiltInAccount(`uncategorized_${type}`, userId, tx);
     const walletAmount = type === 'income' ? amount : -amount;
 
     await ledgerRepository.createLines(
       [
         { userId, entryId, accountId, amount: walletAmount },
-        { userId, entryId, accountId: category.id, amount: -walletAmount },
+        { userId, entryId, accountId: categoryAccountId, amount: -walletAmount },
       ],
       tx,
     );
@@ -41,7 +60,8 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
         await lockWallet(userId, data.accountId, tx);
 
         const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
-        await createLines(userId, entry.id, data, tx);
+        const category = await findCategoryAccount(userId, entry.id, data, tx);
+        await createLines(userId, entry.id, category.id, data, tx);
 
         return entry;
       });
@@ -65,8 +85,10 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
           throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
         }
 
+        // Before its lines go: the entry may keep an archived category it already has
+        const category = await findCategoryAccount(userId, entry.id, data, tx);
         await ledgerRepository.deleteLines(entry.id, tx);
-        await createLines(userId, entry.id, data, tx);
+        await createLines(userId, entry.id, category.id, data, tx);
 
         return entry;
       });

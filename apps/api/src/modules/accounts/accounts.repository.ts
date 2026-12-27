@@ -6,7 +6,7 @@ import type { Database, DbTransaction } from '@compta/db';
 
 const walletColumns = {
   id: accounts.id,
-  category: sql<string>`${accounts.name}`,
+  name: sql<string>`${accounts.name}`,
 };
 
 const isActiveWalletOf = (userId: string) =>
@@ -38,6 +38,16 @@ export function buildAccountsRepository(db: Database['db']) {
         .returning(walletColumns);
 
       return account;
+    },
+
+    async rename(id: string, userId: string, name: string) {
+      const [account] = await db
+        .update(accounts)
+        .set({ name })
+        .where(and(eq(accounts.id, id), isActiveWalletOf(userId)))
+        .returning(walletColumns);
+
+      return account as typeof account | undefined;
     },
 
     /** Locks the user's active wallets so that concurrent deletes can't remove them all. */

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   apiError,
   apiUrl,
+  mockCategories,
   mockSession,
   mockTransactions,
   verifiedUser,
@@ -16,8 +17,8 @@ import { server } from '@test/helpers/server';
 import type { AllAccountsResponse, AllTransactionResponse } from '@compta/contracts';
 
 const twoAccounts = [
-  { id: 'a1', category: 'Cash' },
-  { id: 'a2', category: 'Bank' },
+  { id: 'a1', name: 'Cash' },
+  { id: 'a2', name: 'Bank' },
 ];
 
 const transaction = (
@@ -27,6 +28,7 @@ const transaction = (
 ): AllTransactionResponse[number] => ({
   id: `${accountId}-${type}`,
   accountId,
+  categoryId: null,
   type,
   amount,
   description: null,
@@ -35,15 +37,28 @@ const transaction = (
 });
 
 function mockAccountStore(initial: AllAccountsResponse) {
-  const store = { list: initial, posted: [] as unknown[], deleted: [] as string[] };
+  mockCategories();
+  const store = {
+    list: initial,
+    posted: [] as unknown[],
+    put: [] as unknown[],
+    deleted: [] as string[],
+  };
   server.use(
     http.get(apiUrl('/accounts'), () => HttpResponse.json(store.list)),
     http.post(apiUrl('/accounts'), async ({ request }) => {
-      const body = (await request.json()) as { category: string };
+      const body = (await request.json()) as { name: string };
       store.posted.push(body);
-      const created = { id: 'a3', category: body.category };
+      const created = { id: 'a3', name: body.name };
       store.list = [...store.list, created];
       return HttpResponse.json(created, { status: 201 });
+    }),
+    http.put(apiUrl('/accounts/:id'), async ({ params, request }) => {
+      const body = (await request.json()) as { name: string };
+      store.put.push({ id: params.id, body });
+      const updated = { id: params.id as string, name: body.name };
+      store.list = store.list.map((account) => (account.id === params.id ? updated : account));
+      return HttpResponse.json(updated);
     }),
     http.delete(apiUrl('/accounts/:id'), ({ params }) => {
       store.deleted.push(params.id as string);
@@ -114,7 +129,7 @@ describe('AccountSwitcher', () => {
   });
 
   it('does not offer deleting the only account', async () => {
-    const { user } = await renderSwitcher([{ id: 'a1', category: 'Cash' }]);
+    const { user } = await renderSwitcher([{ id: 'a1', name: 'Cash' }]);
 
     const menu = await openMenu(user, 'Cash');
 
@@ -137,7 +152,7 @@ describe('Adding an account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/accounts/a3'));
-    expect(store.posted).toEqual([{ category: 'Business' }]);
+    expect(store.posted).toEqual([{ name: 'Business' }]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByRole('button', { name: 'Business' })).toBeInTheDocument();
   });
@@ -166,7 +181,7 @@ describe('Adding an account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create account' }));
 
     expect(
-      await within(dialog).findByText('Account name must be at least 2 characters'),
+      await within(dialog).findByText('Name must be at least 2 characters'),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Create account' })).toBeEnabled();
     expect(store.posted).toEqual([]);
@@ -191,7 +206,7 @@ describe('Adding an account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create account' }));
 
     expect(
-      await within(dialog).findByText('Account name must be at least 2 characters'),
+      await within(dialog).findByText('Name must be at least 2 characters'),
     ).toBeInTheDocument();
     expect(store.posted).toEqual([]);
   });
@@ -212,6 +227,27 @@ describe('Adding an account', () => {
       await within(dialog).findByText('An account with this name already exists'),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/accounts/a1');
+  });
+});
+
+describe('Editing an account', () => {
+  it('renames it without opening it, starting from its current name', async () => {
+    const { user, store, router } = await renderSwitcher();
+
+    const menu = await openMenu(user, 'Cash');
+    await user.click(within(menu).getByRole('button', { name: 'Edit Bank' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit account' });
+    const field = within(dialog).getByLabelText('Account name');
+    expect(field).toHaveValue('Bank');
+    await user.clear(field);
+    await user.type(field, ' Savings ');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.put).toEqual([{ id: 'a2', body: { name: 'Savings' } }]);
+    expect(router.state.location.pathname).toBe('/accounts/a1');
+    const reopened = await openMenu(user, 'Cash');
+    expect(within(reopened).getByRole('menuitem', { name: /Savings/ })).toBeInTheDocument();
   });
 });
 
@@ -250,7 +286,7 @@ describe('Deleting an account', () => {
   });
 
   it('takes the deleted account out of the total', async () => {
-    const accounts = [...twoAccounts, { id: 'a3', category: 'Savings' }];
+    const accounts = [...twoAccounts, { id: 'a3', name: 'Savings' }];
     const { user } = await renderSwitcher(accounts, [
       transaction('a1', 'income', 1000),
       transaction('a2', 'income', 5000),

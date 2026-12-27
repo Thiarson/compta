@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
+import { KNOWN_ISSUES, expectNoA11yViolations } from './support/a11y';
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email, records and edits a transaction, and exports it', async ({
+test('a new user signs up, verifies their email, picks categories, records and edits a transaction, and exports it', async ({
   page,
 }) => {
   const email = newEmail();
@@ -26,7 +27,14 @@ test('a new user signs up, verifies their email, records and edits a transaction
   await expect(page.getByRole('button', { name: 'Personal' })).toBeVisible();
   expect(accountIdFromUrl(page)).toBeTruthy();
 
-  await addTransaction(page, { amount: 1500, description: 'Lunch' });
+  await page.getByRole('link', { name: 'Categories' }).click();
+  await page.getByRole('button', { name: 'Add the Personal set' }).click();
+  await expect(page.getByRole('list', { name: 'Expense categories' })).toContainText('Food');
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+
+  await addTransaction(page, { amount: 1500, description: 'Lunch', category: 'Food' });
+  await expect(page.getByRole('row', { name: /Lunch/ })).toContainText('Food');
 
   await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1500));
 

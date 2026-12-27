@@ -1,8 +1,9 @@
 import { useState } from 'react';
 
+import { LoadError } from '@/components/errors/load-error';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import { DashboardError } from '@/features/dashboard/components/dashboard-error';
+import { ALL_CATEGORIES } from '@/features/category/category.utils';
 import { DashboardHeader } from '@/features/dashboard/components/dashboard-header';
 import { DashboardSkeleton } from '@/features/dashboard/components/dashboard-skeleton';
 import { NoAccounts } from '@/features/dashboard/components/no-accounts';
@@ -40,6 +41,9 @@ export function DashboardPage() {
     goToCurrentPeriod,
     type,
     setType,
+    categories,
+    categoryId,
+    setCategoryId,
     listedTransactions,
     entryIsoDate,
     addTransaction,
@@ -53,7 +57,7 @@ export function DashboardPage() {
 
   return (
     <SidebarProvider>
-      <AppSidebar selectedDate={selectedDate} onSelectDate={selectDay} />
+      <AppSidebar />
       <SidebarInset>
         <h1 className="sr-only">{m.dashboard()}</h1>
         <DashboardHeader
@@ -65,7 +69,7 @@ export function DashboardPage() {
           {isPending ? (
             <DashboardSkeleton />
           ) : isError ? (
-            <DashboardError onRetry={retry} />
+            <LoadError onRetry={retry} />
           ) : activeAccount ? (
             <>
               <PeriodFilter
@@ -82,8 +86,15 @@ export function DashboardPage() {
                 period={period}
                 type={type}
                 onTypeChange={setType}
+                categories={categories}
+                categoryId={categoryId}
+                onCategoryChange={setCategoryId}
                 transactions={listedTransactions}
-                emptyMessage={emptyMessage(period, selectedDate, type)}
+                emptyMessage={
+                  categoryId === ALL_CATEGORIES
+                    ? emptyMessage(period, selectedDate, type)
+                    : m.search_empty()
+                }
                 onUpdate={setUpdateTarget}
                 onDelete={setDeleteTarget}
               />
@@ -98,7 +109,7 @@ export function DashboardPage() {
         <SearchTransactionsDialog
           open={searchOpen}
           onOpenChange={setSearchOpen}
-          accountName={activeAccount.category}
+          accountName={activeAccount.name}
           transactions={transactions}
           onSelect={(transaction) => {
             selectDay(fromIsoDate(transaction.date));
@@ -114,6 +125,7 @@ export function DashboardPage() {
           defaultAccountId={activeAccount.id}
           onSubmit={addTransaction}
           defaultDate={entryIsoDate}
+          categories={categories}
         />
       )}
 
@@ -121,6 +133,7 @@ export function DashboardPage() {
         key={updateTarget?.id}
         transaction={updateTarget}
         onOpenChange={(open) => !open && setUpdateTarget(null)}
+        categories={categories}
       />
 
       <DeleteTransactionDialog

@@ -6,6 +6,7 @@ import {
   apiError,
   apiUrl,
   mockAccounts,
+  mockCategories,
   mockSession,
   mockTransactions,
   unverifiedUser,
@@ -16,8 +17,8 @@ import { server } from '@test/helpers/server';
 import { silenceExpectedErrors } from '@test/helpers/console';
 
 const accounts = [
-  { id: 'a1', category: 'Cash' },
-  { id: 'a2', category: 'Bank' },
+  { id: 'a1', name: 'Cash' },
+  { id: 'a2', name: 'Bank' },
 ];
 
 describe('_authenticated guard', () => {
@@ -55,6 +56,7 @@ describe('/ (index)', () => {
     mockSession(verifiedUser);
     mockAccounts(accounts);
     mockTransactions();
+    mockCategories();
 
     const { router } = await renderApp('/');
 
@@ -66,6 +68,7 @@ describe('/ (index)', () => {
     mockSession(verifiedUser);
     mockAccounts([]);
     mockTransactions();
+    mockCategories();
 
     const { router } = await renderApp('/');
 
@@ -79,6 +82,7 @@ describe('/accounts/$accountId', () => {
     mockSession(verifiedUser);
     mockAccounts(accounts);
     mockTransactions();
+    mockCategories();
 
     const { router } = await renderApp('/accounts/a2');
 
@@ -90,6 +94,7 @@ describe('/accounts/$accountId', () => {
     mockSession(verifiedUser);
     mockAccounts(accounts);
     mockTransactions();
+    mockCategories();
 
     const { router } = await renderApp('/accounts/someone-elses-account');
 
@@ -105,12 +110,27 @@ describe('/login when already signed in', () => {
     mockSession(verifiedUser);
     mockAccounts(accounts);
     mockTransactions();
+    mockCategories();
     // the session cache is filled by visiting a protected page first
     const { router } = await renderApp('/accounts/a1');
 
     await router.navigate({ href: from });
 
     expect(router.state.location.pathname).toBe(expected);
+  });
+
+  it('keeps the day that was open on the dashboard', async () => {
+    mockSession(verifiedUser);
+    mockAccounts(accounts);
+    mockTransactions();
+    mockCategories();
+    const { router } = await renderApp('/accounts/a1');
+
+    const redirect = encodeURIComponent('/accounts/a2?date=2025-06-10&period=day');
+    await router.navigate({ href: `/login?redirect=${redirect}` });
+
+    expect(router.state.location.pathname).toBe('/accounts/a2');
+    expect(router.state.location.search).toEqual({ date: '2025-06-10', period: 'day' });
   });
 });
 

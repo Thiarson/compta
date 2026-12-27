@@ -14,6 +14,7 @@ import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
+import type { Category } from '@/features/category/category.hooks';
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 import type { TransactionGroup } from '@/features/transaction/transaction.utils';
 
@@ -23,22 +24,29 @@ const dateFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'short', day
 const rowActionClassName =
   'text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/transaction-row:opacity-100 focus-visible:opacity-100';
 
+const typeColumnClassName = 'max-sm:hidden';
+
 export function TransactionTable({
   groups,
+  categories,
   showDates,
   onUpdate,
   onDelete,
 }: {
   groups: TransactionGroup[];
+  categories: Category[];
   showDates: boolean;
   onUpdate: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
 }) {
+  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
+
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>{m.type()}</TableHead>
+          <TableHead className={typeColumnClassName}>{m.type()}</TableHead>
+          <TableHead>{m.category()}</TableHead>
           <TableHead>{m.description()}</TableHead>
           <TableHead className="text-right">{m.amount()}</TableHead>
           <TableHead className="w-16">
@@ -50,17 +58,22 @@ export function TransactionTable({
         <TableBody key={group.key} className="not-last:border-b">
           {group.label && (
             <TableRow className="bg-muted/50">
-              <TableHead colSpan={4} scope="rowgroup" className="h-8 text-xs text-muted-foreground">
+              <TableHead colSpan={5} scope="rowgroup" className="h-8 text-xs text-muted-foreground">
                 {group.label}
               </TableHead>
             </TableRow>
           )}
           {group.transactions.map((transaction) => (
             <TableRow key={transaction.id} className="group/transaction-row">
-              <TableCell>
+              <TableCell className={typeColumnClassName}>
                 <Badge variant={transaction.type === 'income' ? 'secondary' : 'destructive'}>
                   {transaction.type === 'income' ? m.income() : m.expense()}
                 </Badge>
+              </TableCell>
+              <TableCell className="text-muted-foreground">
+                {transaction.categoryId === null
+                  ? m.category_uncategorized()
+                  : categoryNames.get(transaction.categoryId)}
               </TableCell>
               <TableCell>
                 {transaction.description}

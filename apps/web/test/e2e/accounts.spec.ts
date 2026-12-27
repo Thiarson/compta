@@ -27,10 +27,18 @@ test('accounts keep their own transactions, and users never see each other’s d
 
   await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
 
-  // --- deleting the open account moves on to the other one, data intact
+  // --- renaming an account keeps its transactions
   await page.getByRole('button', { name: 'Personal' }).click();
-  await page.getByRole('button', { name: 'Delete Personal' }).click();
-  await page.getByLabel(/to confirm/).fill('Personal');
+  await page.getByRole('button', { name: 'Edit Personal' }).click();
+  await page.getByLabel('Account name').fill('Cash');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('button', { name: 'Cash', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Lunch' })).toBeVisible();
+
+  // --- deleting the open account moves on to the other one, data intact
+  await page.getByRole('button', { name: 'Cash', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete Cash' }).click();
+  await page.getByLabel(/to confirm/).fill('Cash');
   await page.getByRole('button', { name: 'Delete account' }).click();
 
   await expect(page).toHaveURL(new RegExp(`/accounts/${bankId}$`));

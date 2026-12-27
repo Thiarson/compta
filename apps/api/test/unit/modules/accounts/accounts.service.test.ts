@@ -18,6 +18,7 @@ describe('accounts.service', () => {
   const repository = {
     getAllAccountByUserId: vi.fn(),
     createNewAccountByUserId: vi.fn(),
+    rename: vi.fn(),
     lockActiveWallets: vi.fn(),
     softDelete: vi.fn(),
   };
@@ -78,7 +79,7 @@ describe('accounts.service', () => {
 
   describe('getAllUserAccounts', () => {
     it("returns the repository's accounts for the user", async () => {
-      const accounts = [{ id: ACCOUNT_ID, category: 'Personal' }];
+      const accounts = [{ id: ACCOUNT_ID, name: 'Personal' }];
       repository.getAllAccountByUserId.mockResolvedValue(accounts);
 
       await expect(service.getAllUserAccounts(USER_ID)).resolves.toBe(accounts);
@@ -86,9 +87,27 @@ describe('accounts.service', () => {
     });
   });
 
+  describe('renameAccount', () => {
+    it('returns the renamed account', async () => {
+      const account = { id: ACCOUNT_ID, name: 'Bank' };
+      repository.rename.mockResolvedValue(account);
+
+      await expect(service.renameAccount(USER_ID, ACCOUNT_ID, 'Bank')).resolves.toBe(account);
+      expect(repository.rename).toHaveBeenCalledWith(ACCOUNT_ID, USER_ID, 'Bank');
+    });
+
+    it('throws NotFoundError when the account is not found for this user', async () => {
+      repository.rename.mockResolvedValue(undefined);
+
+      await expect(service.renameAccount(USER_ID, ACCOUNT_ID, 'Bank')).rejects.toThrow(
+        new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
+      );
+    });
+  });
+
   describe('createNewAccount', () => {
-    it('creates the account for the user with the given category', async () => {
-      const account = { id: ACCOUNT_ID, category: 'Savings' };
+    it('creates the account for the user with the given name', async () => {
+      const account = { id: ACCOUNT_ID, name: 'Savings' };
       repository.createNewAccountByUserId.mockResolvedValue(account);
 
       await expect(service.createNewAccount(USER_ID, 'Savings')).resolves.toBe(account);

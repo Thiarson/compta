@@ -17,8 +17,18 @@ export function buildAccountsService(
       return await accountsRepository.getAllAccountByUserId(userId);
     },
 
-    async createNewAccount(userId: string, category: string) {
-      return await accountsRepository.createNewAccountByUserId(userId, category);
+    async createNewAccount(userId: string, name: string) {
+      return await accountsRepository.createNewAccountByUserId(userId, name);
+    },
+
+    async renameAccount(userId: string, accountId: string, name: string) {
+      const account = await accountsRepository.rename(accountId, userId, name);
+
+      if (!account) {
+        throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
+      }
+
+      return account;
     },
 
     async deleteAccount(userId: string, accountId: string) {

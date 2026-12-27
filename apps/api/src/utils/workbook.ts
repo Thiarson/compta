@@ -4,11 +4,12 @@ export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsh
 
 export interface ExportAccount {
   id: string;
-  category: string;
+  name: string;
 }
 
 export interface ExportTransaction {
   accountId: string;
+  categoryName: string | null;
   type: 'income' | 'expense';
   amount: number;
   description: string | null;
@@ -54,8 +55,15 @@ function addMonthSheet(
   accounts: ExportAccount[],
 ) {
   const sheet = workbook.addWorksheet(month);
-  sheet.columns = [{ width: 12 }, { width: 24 }, { width: 40 }, { width: 14 }, { width: 14 }];
-  writeRow(sheet, 1, ['Date', 'Account', 'Description', 'Income', 'Expense']).font = {
+  sheet.columns = [
+    { width: 12 },
+    { width: 24 },
+    { width: 20 },
+    { width: 40 },
+    { width: 14 },
+    { width: 14 },
+  ];
+  writeRow(sheet, 1, ['Date', 'Account', 'Category', 'Description', 'Income', 'Expense']).font = {
     bold: true,
   };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
@@ -73,7 +81,8 @@ function addMonthSheet(
       row += 1;
       writeRow(sheet, row, [
         new Date(`${t.date}T00:00:00Z`),
-        account.category,
+        account.name,
+        t.categoryName ?? 'Uncategorized',
         t.description ?? '',
         t.type === 'income' ? t.amount : null,
         t.type === 'expense' ? t.amount : null,
@@ -82,7 +91,7 @@ function addMonthSheet(
 
     // The account name stays in the row so a filter on Account keeps the subtotal
     row += 1;
-    writeTotalRow(sheet, row, account.category, 'Total', first, row - 1, own);
+    writeTotalRow(sheet, row, account.name, 'Total', first, row - 1, own);
     subtotalRows.set(account.id, row);
 
     // Show each date and the account name once; the values stay in the cells for filters
@@ -91,7 +100,7 @@ function addMonthSheet(
   }
 
   const lastRow = row;
-  sheet.autoFilter = `A1:E${lastRow}`;
+  sheet.autoFilter = `A1:F${lastRow}`;
 
   // SUBTOTAL skips other SUBTOTALs, so the sections aren't counted twice
   writeTotalRow(sheet, lastRow + 2, null, 'Grand total', 2, lastRow, rows);
@@ -112,9 +121,10 @@ function writeTotalRow(
   const total = writeRow(sheet, row, [
     null,
     account,
+    null,
     label,
-    { formula: `SUBTOTAL(109,D${first}:D${last})`, result: sum(rows, 'income') },
-    { formula: `SUBTOTAL(109,E${first}:E${last})`, result: sum(rows, 'expense') },
+    { formula: `SUBTOTAL(109,E${first}:E${last})`, result: sum(rows, 'income') },
+    { formula: `SUBTOTAL(109,F${first}:F${last})`, result: sum(rows, 'expense') },
   ]);
 
   total.font = { bold: true };
@@ -125,8 +135,8 @@ function writeRow(sheet: ExcelJS.Worksheet, rowNumber: number, values: ExcelJS.C
   const row = sheet.getRow(rowNumber);
   row.values = values;
   row.getCell(1).numFmt = DATE_FORMAT;
-  row.getCell(4).numFmt = MONEY_FORMAT;
   row.getCell(5).numFmt = MONEY_FORMAT;
+  row.getCell(6).numFmt = MONEY_FORMAT;
   return row;
 }
 
@@ -162,12 +172,7 @@ function fillSummary(
   const totalCol = firstAccountCol + accounts.length;
   const closingCol = totalCol + 1;
 
-  sheet.getRow(1).values = [
-    'Month',
-    ...accounts.map((a) => a.category),
-    'Total',
-    'Closing balance',
-  ];
+  sheet.getRow(1).values = ['Month', ...accounts.map((a) => a.name), 'Total', 'Closing balance'];
   sheet.getRow(1).font = { bold: true };
   sheet.getColumn(1).width = 12;
   for (let col = 2; col <= closingCol; col++) {
@@ -192,7 +197,7 @@ function fillSummary(
       const subtotal = subtotalRows.get(month)?.get(account.id);
 
       sheet.getCell(row, firstAccountCol + i).value = subtotal
-        ? { formula: `'${month}'!D${subtotal}-'${month}'!E${subtotal}`, result: balance }
+        ? { formula: `'${month}'!E${subtotal}-'${month}'!F${subtotal}`, result: balance }
         : 0;
       monthTotal += balance;
     });

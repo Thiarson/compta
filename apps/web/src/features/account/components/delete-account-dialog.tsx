@@ -35,7 +35,7 @@ export function DeleteAccountDialog({
     error,
     isPending,
   } = useDeleteAccountConfirmation({ account, onOpenChange, onDeleted });
-  const name = account?.category ?? '';
+  const name = account?.name ?? '';
 
   return (
     <AlertDialog open={account !== null} onOpenChange={onOpenChange}>

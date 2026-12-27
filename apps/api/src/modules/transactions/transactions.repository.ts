@@ -17,6 +17,9 @@ export function buildTransactionsRepository(db: Database['db']) {
         .select({
           id: journalEntries.id,
           accountId: walletLine.accountId,
+          // the built-in "uncategorized" accounts are never exposed
+          categoryId: sql<string | null>`CASE WHEN ${category.key} IS NULL THEN ${category.id} END`,
+          categoryName: category.name,
           type: sql<TransactionType>`${category.type}`,
           amount: sql`abs(${walletLine.amount})`.mapWith(walletLine.amount),
           description: journalEntries.description,
