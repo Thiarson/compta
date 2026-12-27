@@ -4,6 +4,7 @@ import { accounts } from './accounts.js';
 
 export const transactionTypeEnum = pgEnum('transaction_type', transactionTypes);
 
+// Unused since `journal_entries`: kept to check the conversion, then dropped
 export const transactions = pgTable(
   'transactions',
   {
@@ -24,6 +25,3 @@ export const transactions = pgTable(
   },
   (table) => [index('transactions_account_id_idx').on(table.accountId)],
 );
-
-export type Transaction = typeof transactions.$inferSelect;
-export type NewTransaction = typeof transactions.$inferInsert;

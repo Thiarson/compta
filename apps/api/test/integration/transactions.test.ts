@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { transactions } from '@compta/db';
+import { accounts, journalEntries } from '@compta/db';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call, omit } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
@@ -10,6 +10,7 @@ import {
   createTransaction,
   listAccounts,
 } from '../helpers/data.js';
+import { failWritesTo, findEntry, findLines } from '../helpers/db.js';
 
 const NON_EXISTENT_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -39,10 +40,6 @@ describe('transactions', () => {
       headers,
       payload: payload as object,
     });
-  const findRow = async (id: string) => {
-    const [row] = await ctx.app.db.select().from(transactions).where(eq(transactions.id, id));
-    return row;
-  };
 
   async function aUser(username = 'alice') {
     const user = await registerUser(ctx.app, { username });
@@ -74,11 +71,34 @@ describe('transactions', () => {
 
       const res = await create(alice.headers, buildTransactionPayload(alice.account.id));
 
-      const [row] = await ctx.app.db
-        .select()
-        .from(transactions)
-        .where(eq(transactions.id, res.json().id));
-      expect(row).toMatchObject({ accountId: alice.account.id, deletedAt: null });
+      expect(await findEntry(ctx.app, res.json().id)).toMatchObject({
+        userId: alice.user.id,
+        deletedAt: null,
+      });
+    });
+
+    it.each([
+      { type: 'income', key: 'uncategorized_income', walletAmount: 1500 },
+      { type: 'expense', key: 'uncategorized_expense', walletAmount: -1500 },
+    ])('balances an $type with the $key account', async ({ type, key, walletAmount }) => {
+      const alice = await aUser();
+
+      const res = await create(alice.headers, buildTransactionPayload(alice.account.id, { type }));
+
+      expect(await findLines(ctx.app, res.json().id)).toEqual([
+        { key: null, accountId: alice.account.id, amount: walletAmount },
+        { key, accountId: expect.any(String), amount: -walletAmount },
+      ]);
+    });
+
+    it('saves no entry when its lines cannot be saved', async () => {
+      const alice = await aUser();
+      await failWritesTo(ctx.app, 'entry_lines', 'INSERT');
+
+      const res = await create(alice.headers, buildTransactionPayload(alice.account.id));
+
+      expect(res.statusCode).toBe(500);
+      expect(await ctx.app.db.select().from(journalEntries)).toHaveLength(0);
     });
 
     describe('validation', () => {
@@ -179,7 +199,7 @@ describe('transactions', () => {
         const res = await create(alice.headers, buildTransactionPayload(bob.account.id));
 
         expect(res.statusCode).toBe(404);
-        expect(await ctx.app.db.select().from(transactions)).toHaveLength(0);
+        expect(await ctx.app.db.select().from(journalEntries)).toHaveLength(0);
       });
 
       it('answers 404 for an unknown account', async () => {
@@ -189,6 +209,21 @@ describe('transactions', () => {
 
         expect(res.statusCode).toBe(404);
       });
+
+      it.each(['opening_balance', 'uncategorized_income', 'uncategorized_expense'] as const)(
+        'answers 404 for the built-in %s account',
+        async (key) => {
+          const alice = await aUser();
+          const [builtIn] = await ctx.app.db
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(and(eq(accounts.userId, alice.user.id), eq(accounts.key, key)));
+
+          const res = await create(alice.headers, buildTransactionPayload(builtIn.id));
+
+          expect(res.statusCode).toBe(404);
+        },
+      );
 
       it('answers 404 for a deleted account', async () => {
         const alice = await aUser();
@@ -302,19 +337,40 @@ describe('transactions', () => {
       expect(await list(alice.headers)).toEqual([res.json()]);
     });
 
-    it('records when it was updated', async () => {
+    it('replaces its lines', async () => {
       const { alice, transaction, payload } = await aTransaction();
-      const before = await findRow(transaction.id);
 
       await update(alice.headers, transaction.id, payload);
 
-      const after = await findRow(transaction.id);
+      expect(await findLines(ctx.app, transaction.id)).toEqual([
+        { key: null, accountId: alice.account.id, amount: 2000 },
+        { key: 'uncategorized_income', accountId: expect.any(String), amount: -2000 },
+      ]);
+    });
+
+    it('changes nothing when its new lines cannot be saved', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+      await failWritesTo(ctx.app, 'entry_lines', 'INSERT');
+
+      const res = await update(alice.headers, transaction.id, payload);
+
+      expect(res.statusCode).toBe(500);
+      expect(await list(alice.headers)).toEqual([transaction]);
+    });
+
+    it('records when it was updated', async () => {
+      const { alice, transaction, payload } = await aTransaction();
+      const before = await findEntry(ctx.app, transaction.id);
+
+      await update(alice.headers, transaction.id, payload);
+
+      const after = await findEntry(ctx.app, transaction.id);
       expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
     });
 
     it('ignores fields the client may not set', async () => {
       const { alice, transaction, payload } = await aTransaction();
-      const before = await findRow(transaction.id);
+      const before = await findEntry(ctx.app, transaction.id);
 
       const res = await update(alice.headers, transaction.id, {
         ...payload,
@@ -324,7 +380,7 @@ describe('transactions', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(await findRow(transaction.id)).toMatchObject({
+      expect(await findEntry(ctx.app, transaction.id)).toMatchObject({
         createdAt: before.createdAt,
         deletedAt: null,
       });
@@ -377,7 +433,11 @@ describe('transactions', () => {
       const res = await update(alice.headers, transaction.id, payload);
 
       expect(res.statusCode).toBe(404);
-      expect(await findRow(transaction.id)).toMatchObject({ amount: transaction.amount });
+      expect(await findEntry(ctx.app, transaction.id)).toMatchObject({ date: transaction.date });
+      expect(await findLines(ctx.app, transaction.id)).toMatchObject([
+        { amount: -transaction.amount },
+        { amount: transaction.amount },
+      ]);
     });
 
     it('does not move a transaction to another account', async () => {
@@ -436,11 +496,8 @@ describe('transactions', () => {
       const res = await remove(alice.headers, transaction.id);
 
       expect(res.statusCode).toBe(204);
-      const [row] = await ctx.app.db
-        .select()
-        .from(transactions)
-        .where(eq(transactions.id, transaction.id));
-      expect(row.deletedAt).toBeInstanceOf(Date);
+      const entry = await findEntry(ctx.app, transaction.id);
+      expect(entry.deletedAt).toBeInstanceOf(Date);
       expect(await list(alice.headers)).toEqual([]);
     });
 

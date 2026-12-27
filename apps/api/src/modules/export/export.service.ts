@@ -1,18 +1,23 @@
 import { buildWorkbook } from '../../utils/workbook.js';
 
-import type { buildExportRepository } from './export.repository.js';
+import type { buildAccountsRepository } from '../accounts/accounts.repository.js';
+import type { buildTransactionsRepository } from '../transactions/transactions.repository.js';
 
-type ExportRepository = ReturnType<typeof buildExportRepository>;
+type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
+type TransactionsRepository = ReturnType<typeof buildTransactionsRepository>;
 
-export function buildExportService(exportRepository: ExportRepository) {
+export function buildExportService(
+  accountsRepository: AccountsRepository,
+  transactionsRepository: TransactionsRepository,
+) {
   return {
     async exportWorkbook(userId: string) {
       const [accounts, transactions] = await Promise.all([
-        exportRepository.findAccountsByUserId(userId),
-        exportRepository.findTransactionsByUserId(userId),
+        accountsRepository.getAllAccountByUserId(userId),
+        transactionsRepository.getAllTransactionsByUserId(userId),
       ]);
 
-      return buildWorkbook(accounts, transactions);
+      return buildWorkbook(accounts, transactions.reverse());
     },
   };
 }

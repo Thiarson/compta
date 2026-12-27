@@ -1,63 +1,57 @@
-import { and, eq, isNull } from 'drizzle-orm';
-import { accounts, transactions } from '@compta/db';
+import { accounts } from '@compta/db';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { BUILT_IN_ACCOUNTS } from '../../constants/account.js';
 
-import type { Database, DbTransaction, NewAccount } from '@compta/db';
+import type { Database, DbTransaction } from '@compta/db';
+
+const walletColumns = {
+  id: accounts.id,
+  category: sql<string>`${accounts.name}`,
+};
+
+const isActiveWalletOf = (userId: string) =>
+  and(eq(accounts.userId, userId), eq(accounts.purpose, 'wallet'), eq(accounts.isActive, true));
 
 export function buildAccountsRepository(db: Database['db']) {
   return {
-    async createDefault(userId: string, executor: Database['db'] | DbTransaction = db) {
-      const [account] = await executor
+    async createDefaults(userId: string, executor: Database['db'] | DbTransaction = db) {
+      await executor
         .insert(accounts)
-        .values({ userId, category: 'Personal' } satisfies NewAccount)
-        .returning();
-
-      return account;
+        .values([
+          { userId, name: 'Personal', type: 'asset', purpose: 'wallet' },
+          ...BUILT_IN_ACCOUNTS.map((account) => ({ userId, ...account })),
+        ]);
     },
 
     async getAllAccountByUserId(userId: string) {
-      return db.query.accounts.findMany({
-        where: and(eq(accounts.userId, userId), eq(accounts.isActive, true)),
-        columns: {
-          id: true,
-          category: true,
-        },
-      });
+      return db
+        .select(walletColumns)
+        .from(accounts)
+        .where(isActiveWalletOf(userId))
+        .orderBy(asc(accounts.createdAt), asc(accounts.id));
     },
 
-    async createNewAccountByUserId(userId: string, category: string) {
-      const [account] = await db.insert(accounts).values({ userId, category }).returning();
+    async createNewAccountByUserId(userId: string, name: string) {
+      const [account] = await db
+        .insert(accounts)
+        .values({ userId, name, type: 'asset', purpose: 'wallet' })
+        .returning(walletColumns);
 
       return account;
     },
 
-    /**
-     * Soft-deletes an account and its transactions, unless it is the user's last active one.
-     * Locks the user's active accounts so concurrent deletes can't remove them all.
-     */
-    async softDeleteUnlessLast(id: string, userId: string) {
-      return db.transaction(async (tx) => {
-        const activeAccounts = await tx
-          .select({ id: accounts.id })
-          .from(accounts)
-          .where(and(eq(accounts.userId, userId), eq(accounts.isActive, true)))
-          .orderBy(accounts.id)
-          .for('update');
+    /** Locks the user's active wallets so that concurrent deletes can't remove them all. */
+    async lockActiveWallets(userId: string, tx: DbTransaction) {
+      return tx
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(isActiveWalletOf(userId))
+        .orderBy(accounts.id)
+        .for('update');
+    },
 
-        if (!activeAccounts.some((account) => account.id === id)) return 'not_found';
-        if (activeAccounts.length === 1) return 'last_account';
-
-        const now = new Date();
-        await tx
-          .update(transactions)
-          .set({ deletedAt: now })
-          .where(and(eq(transactions.accountId, id), isNull(transactions.deletedAt)));
-        await tx
-          .update(accounts)
-          .set({ isActive: false, deletedAt: now })
-          .where(eq(accounts.id, id));
-
-        return 'deleted';
-      });
+    async softDelete(id: string, deletedAt: Date, tx: DbTransaction) {
+      await tx.update(accounts).set({ isActive: false, deletedAt }).where(eq(accounts.id, id));
     },
   };
 }

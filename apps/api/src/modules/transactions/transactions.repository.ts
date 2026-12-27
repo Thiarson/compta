@@ -1,90 +1,44 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
-import { accounts, transactions } from '@compta/db';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { accounts, entryLines, journalEntries } from '@compta/db';
 
-import type { Database, NewTransaction } from '@compta/db';
-import type { AddTransactionBody, UpdateTransactionBody } from '@compta/contracts';
+import type { Database } from '@compta/db';
+import type { TransactionType } from '@compta/contracts';
 
 export function buildTransactionsRepository(db: Database['db']) {
+  const walletLine = alias(entryLines, 'wallet_line');
+  const wallet = alias(accounts, 'wallet');
+  const categoryLine = alias(entryLines, 'category_line');
+  const category = alias(accounts, 'category');
+
   return {
-    async findAccountByIdAndUserId(accountId: string, userId: string) {
-      return db.query.accounts.findFirst({
-        where: and(
-          eq(accounts.id, accountId),
-          eq(accounts.userId, userId),
-          eq(accounts.isActive, true),
-        ),
-        columns: { id: true },
-      });
-    },
-
-    async findByIdAndAccountId(transactionId: string, accountId: string) {
-      return db.query.transactions.findFirst({
-        where: and(
-          eq(transactions.id, transactionId),
-          eq(transactions.accountId, accountId),
-          isNull(transactions.deletedAt),
-        ),
-        columns: { id: true },
-      });
-    },
-
     async getAllTransactionsByUserId(userId: string) {
-      return db.query.transactions.findMany({
-        where: and(
-          isNull(transactions.deletedAt),
-          inArray(
-            transactions.accountId,
-            db
-              .select({ id: accounts.id })
-              .from(accounts)
-              .where(and(eq(accounts.userId, userId), eq(accounts.isActive, true))),
+      return db
+        .select({
+          id: journalEntries.id,
+          accountId: walletLine.accountId,
+          type: sql<TransactionType>`${category.type}`,
+          amount: sql`abs(${walletLine.amount})`.mapWith(walletLine.amount),
+          description: journalEntries.description,
+          date: journalEntries.date,
+          createdAt: journalEntries.createdAt,
+        })
+        .from(journalEntries)
+        .innerJoin(walletLine, eq(walletLine.entryId, journalEntries.id))
+        .innerJoin(wallet, and(eq(wallet.id, walletLine.accountId), eq(wallet.purpose, 'wallet')))
+        .innerJoin(categoryLine, eq(categoryLine.entryId, journalEntries.id))
+        .innerJoin(
+          category,
+          and(eq(category.id, categoryLine.accountId), eq(category.purpose, 'category')),
+        )
+        .where(
+          and(
+            eq(journalEntries.userId, userId),
+            isNull(journalEntries.deletedAt),
+            eq(wallet.isActive, true),
           ),
-        ),
-        orderBy: (t, { desc }) => [desc(t.date), desc(t.createdAt)],
-      });
-    },
-
-    async createTransaction(data: AddTransactionBody) {
-      const [transaction] = await db
-        .insert(transactions)
-        .values(data satisfies NewTransaction)
-        .returning();
-
-      return transaction;
-    },
-
-    async updateTransaction(transactionId: string, data: UpdateTransactionBody) {
-      const [transaction] = await db
-        .update(transactions)
-        .set(data)
-        .where(eq(transactions.id, transactionId))
-        .returning();
-
-      return transaction;
-    },
-
-    async findByIdAndUserId(transactionId: string, userId: string) {
-      return db.query.transactions.findFirst({
-        where: and(
-          eq(transactions.id, transactionId),
-          isNull(transactions.deletedAt),
-          inArray(
-            transactions.accountId,
-            db
-              .select({ id: accounts.id })
-              .from(accounts)
-              .where(and(eq(accounts.userId, userId), eq(accounts.isActive, true))),
-          ),
-        ),
-        columns: { id: true },
-      });
-    },
-
-    async softDeleteById(transactionId: string) {
-      await db
-        .update(transactions)
-        .set({ deletedAt: new Date() })
-        .where(eq(transactions.id, transactionId));
+        )
+        .orderBy((t) => [desc(t.date), desc(t.createdAt)]);
     },
   };
 }

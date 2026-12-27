@@ -20,6 +20,7 @@
 
 **/.tanstack
 **/*.log
+**/*.dump
 **/*.local
 
 **/Dockerfile*

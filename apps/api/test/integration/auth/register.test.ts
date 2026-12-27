@@ -43,14 +43,24 @@ describe('POST /auth/register', () => {
     expect(cookieValue(res, 'refreshToken')).toBeTruthy();
   });
 
-  it('creates a default Personal account for the user', async () => {
+  it('creates a Personal wallet and the built-in accounts for the user', async () => {
     const res = await register(buildRegisterPayload());
 
     const rows = await ctx.app.db.query.accounts.findMany({
       where: eq(accounts.userId, res.json().user.id),
+      columns: { name: true, key: true, type: true, purpose: true, isActive: true },
     });
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ category: 'Personal', isActive: true });
+    expect(rows).toHaveLength(4);
+    expect(rows).toEqual(
+      expect.arrayContaining(
+        [
+          { name: 'Personal', key: null, type: 'asset', purpose: 'wallet' },
+          { name: null, key: 'opening_balance', type: 'equity', purpose: 'opening' },
+          { name: null, key: 'uncategorized_income', type: 'income', purpose: 'category' },
+          { name: null, key: 'uncategorized_expense', type: 'expense', purpose: 'category' },
+        ].map((account) => ({ ...account, isActive: true })),
+      ),
+    );
   });
 
   it('never exposes the password hash and stores an argon2 hash, not the password', async () => {
@@ -115,7 +125,7 @@ describe('POST /auth/register', () => {
     expect(row.email).toBe('alice@test.dev');
   });
 
-  it('creates no user when the default account cannot be created', async () => {
+  it('creates no user when the default accounts cannot be created', async () => {
     await failWritesTo(ctx.app, 'accounts', 'INSERT');
 
     const res = await register(buildRegisterPayload());

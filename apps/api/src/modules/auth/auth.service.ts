@@ -128,7 +128,7 @@ export function buildAuthService(
       try {
         newUser = await db.transaction(async (tx) => {
           const user = await authRepository.createUser({ username, email, passwordHash }, tx);
-          await accountsRepository.createDefault(user.id, tx);
+          await accountsRepository.createDefaults(user.id, tx);
           await queueVerificationEmail(user, tx);
           return user;
         });
