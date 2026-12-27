@@ -71,6 +71,27 @@
       "when": 1793725896844,
       "tag": "0009_brainy_blink",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798390634341,
+      "tag": "0010_double_entry",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798390634994,
+      "tag": "0011_balanced_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798390635662,
+      "tag": "0012_convert_transactions",
+      "breakpoints": true
     }
   ]
 }

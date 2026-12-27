@@ -1,10 +1,17 @@
 import { NotFoundError, ConflictError } from '../../utils/http-error.js';
 
+import type { Database } from '@compta/db';
+import type { buildLedgerService } from '../ledger/ledger.service.js';
 import type { buildAccountsRepository } from './accounts.repository.js';
 
+type LedgerService = ReturnType<typeof buildLedgerService>;
 type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
 
-export function buildAccountsService(accountsRepository: AccountsRepository) {
+export function buildAccountsService(
+  db: Database['db'],
+  accountsRepository: AccountsRepository,
+  ledgerService: LedgerService,
+) {
   return {
     async getAllUserAccounts(userId: string) {
       return await accountsRepository.getAllAccountByUserId(userId);
@@ -15,15 +22,21 @@ export function buildAccountsService(accountsRepository: AccountsRepository) {
     },
 
     async deleteAccount(userId: string, accountId: string) {
-      const result = await accountsRepository.softDeleteUnlessLast(accountId, userId);
+      await db.transaction(async (tx) => {
+        const wallets = await accountsRepository.lockActiveWallets(userId, tx);
 
-      if (result === 'not_found') {
-        throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
-      }
+        if (!wallets.some((wallet) => wallet.id === accountId)) {
+          throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
+        }
 
-      if (result === 'last_account') {
-        throw new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT');
-      }
+        if (wallets.length === 1) {
+          throw new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT');
+        }
+
+        const now = new Date();
+        await ledgerService.deleteWalletEntries(accountId, now, tx);
+        await accountsRepository.softDelete(accountId, now, tx);
+      });
     },
   };
 }

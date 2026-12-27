@@ -3,7 +3,13 @@ import { users } from '@compta/db';
 import { lastEmailToken, setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { buildRegisterPayload, registerUser } from '../helpers/auth.js';
-import { createAccount, listAccounts } from '../helpers/data.js';
+import {
+  buildTransactionPayload,
+  createAccount,
+  createTransaction,
+  listAccounts,
+} from '../helpers/data.js';
+import { findLines } from '../helpers/db.js';
 
 async function statusesOf(requests: Promise<{ statusCode: number }>[]) {
   return (await Promise.all(requests)).map((r) => r.statusCode).sort((a, b) => a - b);
@@ -72,5 +78,25 @@ describe('concurrent requests', () => {
 
     expect(statuses).toEqual([204, 409]);
     expect(await listAccounts(ctx.app, alice.headers)).toHaveLength(1);
+  });
+
+  it('keeps an entry balanced when it is edited several times at once', async () => {
+    const alice = await registerUser(ctx.app);
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const transaction = await createTransaction(ctx.app, alice.headers, personal.id);
+    const edit = (amount: number) =>
+      call(ctx.app, {
+        method: 'PUT',
+        url: `${API}/transactions/${transaction.id}`,
+        headers: alice.headers,
+        payload: buildTransactionPayload(personal.id, { amount }),
+      });
+
+    const statuses = await statusesOf([edit(100), edit(200), edit(300)]);
+
+    expect(statuses).toEqual([200, 200, 200]);
+    const lines = await findLines(ctx.app, transaction.id);
+    expect(lines).toHaveLength(2);
+    expect(lines[0].amount).toBe(-lines[1].amount);
   });
 });

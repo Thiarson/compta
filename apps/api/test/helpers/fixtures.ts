@@ -1,12 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import type {
-  EmailVerificationToken,
-  PasswordResetToken,
-  RefreshToken,
-  Transaction,
-  User,
-} from '@compta/db';
+import type { EmailVerificationToken, PasswordResetToken, RefreshToken, User } from '@compta/db';
+import type { buildTransactionsRepository } from '../../src/modules/transactions/transactions.repository.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -24,6 +19,10 @@ export function buildUser(overrides: Partial<User> = {}): User {
   };
 }
 
+type Transaction = Awaited<
+  ReturnType<ReturnType<typeof buildTransactionsRepository>['getAllTransactionsByUserId']>
+>[number];
+
 export function buildTransaction(overrides: Partial<Transaction> = {}): Transaction {
   return {
     id: randomUUID(),
@@ -33,8 +32,6 @@ export function buildTransaction(overrides: Partial<Transaction> = {}): Transact
     description: 'Groceries',
     date: '2026-01-15',
     createdAt: new Date(),
-    updatedAt: new Date(),
-    deletedAt: null,
     ...overrides,
   };
 }

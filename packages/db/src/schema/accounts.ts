@@ -1,5 +1,24 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { users } from './users.js';
+
+export const accountTypeEnum = pgEnum('account_type', [
+  'asset',
+  'liability',
+  'equity',
+  'income',
+  'expense',
+]);
 
 export const accounts = pgTable(
   'accounts',
@@ -8,7 +27,12 @@ export const accounts = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    category: text('category').notNull(),
+    name: text('name'),
+    key: text('key', {
+      enum: ['opening_balance', 'uncategorized_income', 'uncategorized_expense'],
+    }),
+    type: accountTypeEnum('type').notNull(),
+    purpose: text('purpose', { enum: ['wallet', 'category', 'opening'] }).notNull(),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -17,7 +41,18 @@ export const accounts = pgTable(
       .$onUpdate(() => new Date()),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
-  (table) => [index('accounts_user_id_idx').on(table.userId)],
+  (table) => [
+    index('accounts_user_id_idx').on(table.userId),
+    unique('accounts_user_key_unique').on(table.userId, table.key),
+    unique('accounts_id_user_unique').on(table.id, table.userId),
+    check('accounts_name_or_key', sql`num_nonnulls(${table.name}, ${table.key}) = 1`),
+    check(
+      'accounts_type_fits_purpose',
+      sql`(${table.purpose} = 'wallet' AND ${table.type} = 'asset')
+        OR (${table.purpose} = 'category' AND ${table.type} IN ('income', 'expense'))
+        OR (${table.purpose} = 'opening' AND ${table.type} = 'equity')`,
+    ),
+  ],
 );
 
 export type Account = typeof accounts.$inferSelect;

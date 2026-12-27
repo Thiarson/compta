@@ -11,6 +11,8 @@ import {
 import { buildTransactionsRepository } from './transactions.repository.js';
 import { buildTransactionsController } from './transactions.controller.js';
 import { buildTransactionsService } from './transactions.service.js';
+import { buildLedgerRepository } from '../ledger/ledger.repository.js';
+import { buildLedgerService } from '../ledger/ledger.service.js';
 
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import type {
@@ -22,7 +24,8 @@ import type {
 
 const transactionsRoute: FastifyPluginAsyncTypebox = async (app) => {
   const transactionsRepository = buildTransactionsRepository(app.db);
-  const transactionsService = buildTransactionsService(transactionsRepository);
+  const ledgerService = buildLedgerService(app.db, buildLedgerRepository(app.db));
+  const transactionsService = buildTransactionsService(transactionsRepository, ledgerService);
   const transactionsController = buildTransactionsController(transactionsService);
 
   app.get<AllTransactionsRoute>(

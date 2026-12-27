@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { accounts, transactions } from '@compta/db';
+import { accounts } from '@compta/db';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
 import { createAccount, createTransaction, listAccounts } from '../helpers/data.js';
-import { failWritesTo } from '../helpers/db.js';
+import { failWritesTo, findEntry } from '../helpers/db.js';
 
 const NON_EXISTENT_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -16,6 +16,13 @@ describe('accounts', () => {
     call(ctx.app, { method: 'POST', url: `${API}/accounts`, headers, payload: payload as object });
   const remove = (headers: Record<string, string>, id: string) =>
     call(ctx.app, { method: 'DELETE', url: `${API}/accounts/${id}`, headers });
+
+  const findBuiltInAccounts = (userId: string) =>
+    ctx.app.db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.userId, userId), isNotNull(accounts.key)))
+      .orderBy(accounts.key);
 
   describe('GET /accounts', () => {
     it('lists the default account of a new user as { id, category }', async () => {
@@ -62,7 +69,14 @@ describe('accounts', () => {
       expect(res.statusCode).toBe(201);
       expect(res.json()).toEqual({ id: expect.any(String), category: 'Savings' });
       const [row] = await ctx.app.db.select().from(accounts).where(eq(accounts.id, res.json().id));
-      expect(row).toMatchObject({ userId: alice.user.id, isActive: true, deletedAt: null });
+      expect(row).toMatchObject({
+        userId: alice.user.id,
+        name: 'Savings',
+        type: 'asset',
+        purpose: 'wallet',
+        isActive: true,
+        deletedAt: null,
+      });
     });
 
     it.each([2, 50])('accepts a category of %i characters', async (length) => {
@@ -119,18 +133,15 @@ describe('accounts', () => {
       expect(res.statusCode).toBe(204);
       const [account] = await ctx.app.db.select().from(accounts).where(eq(accounts.id, savings.id));
       expect(account).toMatchObject({ isActive: false, deletedAt: expect.any(Date) });
-      const [row] = await ctx.app.db
-        .select()
-        .from(transactions)
-        .where(eq(transactions.id, transaction.id));
-      expect(row.deletedAt).toBeInstanceOf(Date);
+      const entry = await findEntry(ctx.app, transaction.id);
+      expect(entry.deletedAt).toBeInstanceOf(Date);
     });
 
     it('rolls back completely when the deletion fails halfway', async () => {
       const alice = await registerUser(ctx.app);
       const savings = await createAccount(ctx.app, alice.headers);
       const transaction = await createTransaction(ctx.app, alice.headers, savings.id);
-      // transactions are soft-deleted first, then the account update fails
+      // entries are soft-deleted first, then the account update fails
       await failWritesTo(ctx.app, 'accounts', 'UPDATE');
 
       const res = await remove(alice.headers, savings.id);
@@ -138,11 +149,8 @@ describe('accounts', () => {
       expect(res.statusCode).toBe(500);
       const [account] = await ctx.app.db.select().from(accounts).where(eq(accounts.id, savings.id));
       expect(account.isActive).toBe(true);
-      const [row] = await ctx.app.db
-        .select()
-        .from(transactions)
-        .where(eq(transactions.id, transaction.id));
-      expect(row.deletedAt).toBeNull();
+      const entry = await findEntry(ctx.app, transaction.id);
+      expect(entry.deletedAt).toBeNull();
     });
 
     it('does not touch the transactions of the other accounts', async () => {
@@ -153,11 +161,8 @@ describe('accounts', () => {
 
       await remove(alice.headers, savings.id);
 
-      const [row] = await ctx.app.db
-        .select()
-        .from(transactions)
-        .where(eq(transactions.id, kept.id));
-      expect(row.deletedAt).toBeNull();
+      const entry = await findEntry(ctx.app, kept.id);
+      expect(entry.deletedAt).toBeNull();
     });
 
     it('refuses to delete the only account with 409', async () => {
@@ -191,6 +196,19 @@ describe('accounts', () => {
 
       expect(res.statusCode).toBe(404);
       expect((await listAccounts(ctx.app, bob.headers)).map((a) => a.id)).toContain(bobSavings.id);
+    });
+
+    it('answers 404 for a built-in account and leaves it intact', async () => {
+      const alice = await registerUser(ctx.app);
+      await createAccount(ctx.app, alice.headers);
+      const builtIn = await findBuiltInAccounts(alice.user.id);
+      expect(builtIn).toHaveLength(3);
+
+      for (const { id } of builtIn) {
+        expect((await remove(alice.headers, id)).statusCode).toBe(404);
+      }
+
+      expect(await findBuiltInAccounts(alice.user.id)).toEqual(builtIn);
     });
 
     it('answers 404 for an already deleted account', async () => {

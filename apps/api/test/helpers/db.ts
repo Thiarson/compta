@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { onTestFinished } from 'vitest';
+import { accounts, entryLines, journalEntries } from '@compta/db';
 
 import type { TestApp } from './app.js';
 
@@ -9,7 +10,7 @@ import type { TestApp } from './app.js';
  */
 export async function failWritesTo(
   app: TestApp,
-  table: 'accounts' | 'transactions',
+  table: 'accounts' | 'entry_lines',
   operation: 'INSERT' | 'UPDATE',
 ) {
   await app.db.execute(sql`
@@ -26,4 +27,18 @@ export async function failWritesTo(
   onTestFinished(async () => {
     await app.db.execute(sql`DROP FUNCTION test_simulated_failure() CASCADE`);
   });
+}
+
+export async function findEntry(app: TestApp, id: string) {
+  const [entry] = await app.db.select().from(journalEntries).where(eq(journalEntries.id, id));
+  return entry;
+}
+
+export async function findLines(app: TestApp, entryId: string) {
+  return app.db
+    .select({ key: accounts.key, accountId: entryLines.accountId, amount: entryLines.amount })
+    .from(entryLines)
+    .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
+    .where(eq(entryLines.entryId, entryId))
+    .orderBy(sql`${accounts.key} NULLS FIRST`);
 }

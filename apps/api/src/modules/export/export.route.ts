@@ -1,12 +1,14 @@
 import { buildExportService } from './export.service.js';
-import { buildExportRepository } from './export.repository.js';
 import { buildExportController } from './export.controller.js';
+import { buildAccountsRepository } from '../accounts/accounts.repository.js';
+import { buildTransactionsRepository } from '../transactions/transactions.repository.js';
 
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 
 const exportRoute: FastifyPluginAsyncTypebox = async (app) => {
-  const exportRepository = buildExportRepository(app.db);
-  const exportService = buildExportService(exportRepository);
+  const accountsRepository = buildAccountsRepository(app.db);
+  const transactionsRepository = buildTransactionsRepository(app.db);
+  const exportService = buildExportService(accountsRepository, transactionsRepository);
   const exportController = buildExportController(exportService);
 
   app.get(

@@ -14,7 +14,7 @@ import type {
 } from '@compta/contracts';
 
 type TransactionService = ReturnType<typeof buildTransactionsService>;
-type TransactionRow = Awaited<ReturnType<TransactionService['createTransaction']>>;
+type TransactionRow = Awaited<ReturnType<TransactionService['getAllUserTransactions']>>[number];
 
 export interface AllTransactionsRoute {
   Reply: AllTransactionResponse;

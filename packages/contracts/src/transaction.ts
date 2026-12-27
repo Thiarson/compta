@@ -24,7 +24,7 @@ export const addTransactionBodySchema = Type.Object(
     ),
     amount: Type.Integer({
       exclusiveMinimum: 0,
-      maximum: 2_147_483_647, // largest value of the Postgres `integer` column
+      maximum: 2_147_483_647,
       errorMessage: {
         type: 'Amount must be a whole number',
         exclusiveMinimum: 'Amount must be positive',

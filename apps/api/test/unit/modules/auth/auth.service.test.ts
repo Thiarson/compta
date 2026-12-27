@@ -58,7 +58,7 @@ describe('auth.service', () => {
     markEmailAsVerified: vi.fn(),
     updatePassword: vi.fn(),
   };
-  const accountsRepository = { createDefault: vi.fn() };
+  const accountsRepository = { createDefaults: vi.fn() };
   const NOTIFICATION_ID = 'notification-id';
   const notificationsRepository = { create: vi.fn() };
   const eventsRepository = { create: vi.fn() };
@@ -128,7 +128,7 @@ describe('auth.service', () => {
       );
     });
 
-    it('creates the user, default account and verification email in one transaction', async () => {
+    it('creates the user, default accounts and verification email in one transaction', async () => {
       const user = buildUser();
       authRepository.findUserByEmail.mockResolvedValue(undefined);
       vi.mocked(hashPassword).mockResolvedValue('hashed-password');
@@ -140,7 +140,7 @@ describe('auth.service', () => {
         { username: 'alice', email: 'alice@test.dev', passwordHash: 'hashed-password' },
         tx,
       );
-      expect(accountsRepository.createDefault).toHaveBeenCalledWith(user.id, tx);
+      expect(accountsRepository.createDefaults).toHaveBeenCalledWith(user.id, tx);
       expect(notificationsRepository.create).toHaveBeenCalledExactlyOnceWith(
         { userId: user.id, type: 'verify-email' },
         tx,

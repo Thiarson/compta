@@ -3,46 +3,76 @@ import { buildAccountsService } from '../../../../src/modules/accounts/accounts.
 import { ConflictError, NotFoundError } from '../../../../src/utils/http-error.js';
 
 import type { buildAccountsRepository } from '../../../../src/modules/accounts/accounts.repository.js';
+import type { buildLedgerService } from '../../../../src/modules/ledger/ledger.service.js';
 
+type Db = Parameters<typeof buildAccountsService>[0];
 type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
+type LedgerService = ReturnType<typeof buildLedgerService>;
 
 const USER_ID = 'user-1';
 const ACCOUNT_ID = 'account-1';
 
 describe('accounts.service', () => {
+  const tx = Symbol('transaction');
+  const db = { transaction: vi.fn() };
   const repository = {
     getAllAccountByUserId: vi.fn(),
     createNewAccountByUserId: vi.fn(),
-    softDeleteUnlessLast: vi.fn(),
+    lockActiveWallets: vi.fn(),
+    softDelete: vi.fn(),
   };
-  const service = buildAccountsService(repository as unknown as AccountsRepository);
+  const ledgerService = { deleteWalletEntries: vi.fn() };
+  const service = buildAccountsService(
+    db as unknown as Db,
+    repository as unknown as AccountsRepository,
+    ledgerService as unknown as LedgerService,
+  );
 
   beforeEach(() => {
     vi.resetAllMocks();
+    db.transaction.mockImplementation((callback: (tx: unknown) => unknown) => callback(tx));
   });
 
   describe('deleteAccount', () => {
-    it('deletes the account of this user', async () => {
-      repository.softDeleteUnlessLast.mockResolvedValue('deleted');
+    function expectNothingDeleted() {
+      expect(ledgerService.deleteWalletEntries).not.toHaveBeenCalled();
+      expect(repository.softDelete).not.toHaveBeenCalled();
+    }
+
+    it('deletes the account of this user and its entries in one transaction', async () => {
+      repository.lockActiveWallets.mockResolvedValue([{ id: ACCOUNT_ID }, { id: 'account-2' }]);
 
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).resolves.toBeUndefined();
-      expect(repository.softDeleteUnlessLast).toHaveBeenCalledWith(ACCOUNT_ID, USER_ID);
+
+      expect(repository.lockActiveWallets).toHaveBeenCalledWith(USER_ID, tx);
+      expect(ledgerService.deleteWalletEntries).toHaveBeenCalledExactlyOnceWith(
+        ACCOUNT_ID,
+        expect.any(Date),
+        tx,
+      );
+      expect(repository.softDelete).toHaveBeenCalledExactlyOnceWith(
+        ACCOUNT_ID,
+        expect.any(Date),
+        tx,
+      );
     });
 
     it('throws NotFoundError when the account is not found for this user', async () => {
-      repository.softDeleteUnlessLast.mockResolvedValue('not_found');
+      repository.lockActiveWallets.mockResolvedValue([{ id: 'account-2' }]);
 
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).rejects.toThrow(
         new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
       );
+      expectNothingDeleted();
     });
 
     it('throws ConflictError when it is the only active account', async () => {
-      repository.softDeleteUnlessLast.mockResolvedValue('last_account');
+      repository.lockActiveWallets.mockResolvedValue([{ id: ACCOUNT_ID }]);
 
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).rejects.toThrow(
         new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT'),
       );
+      expectNothingDeleted();
     });
   });
 
