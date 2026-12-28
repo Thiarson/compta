@@ -137,4 +137,24 @@ describe('export', () => {
 
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Summary', '2026-01']);
   });
+
+  it('has opening balances, which only change the closing balance', async () => {
+    const alice = await registerUser(ctx.app, { username: 'alice' });
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    await createAccount(ctx.app, alice.headers, 'Savings', {
+      amount: 5000,
+      date: '2026-01-01',
+    });
+    await createTransaction(ctx.app, alice.headers, personal.id, { amount: 300 });
+
+    const workbook = await load(await download(alice.headers));
+
+    const sheet = workbook.getWorksheet('2026-01')!;
+    const cells = (row: number) =>
+      ['B', 'C', 'D', 'E'].map((column) => sheet.getCell(`${column}${row}`).value);
+    expect(sheet.getCell('E5').value).toMatchObject({ result: 300 });
+    expect(cells(7)).toEqual(['Opening balance', 'Savings', 5000, null]);
+    // -300 spent, 5 000 to start with
+    expect(workbook.getWorksheet('Summary')!.getCell('D2').value).toMatchObject({ result: 4700 });
+  });
 });

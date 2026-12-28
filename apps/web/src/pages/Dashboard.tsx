@@ -20,7 +20,7 @@ import { emptyMessage, periodLabel } from '@/features/transaction/transaction.ut
 import { fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
-import type { Transaction } from '@/features/transaction/transaction.hooks';
+import type { EditableTransaction } from '@/features/transaction/transaction.hooks';
 
 export function DashboardPage() {
   const {
@@ -53,8 +53,8 @@ export function DashboardPage() {
     addTransaction,
   } = useDashboard();
   const [addTransactionOpen, setAddTransactionOpen] = useState(false);
-  const [updateTarget, setUpdateTarget] = useState<Transaction | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
+  const [updateTarget, setUpdateTarget] = useState<EditableTransaction | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EditableTransaction | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   useSearchShortcut(() => setSearchOpen(true), activeAccount !== undefined);
   const label = periodLabel(period, selectedDate);

@@ -53,8 +53,9 @@ export function buildAccountsController(accountsService: AccountsService) {
       reply: FastifyReply<CreateAccountRoute>,
     ) {
       const userId = getUserId(request);
+      const { name, openingBalance } = request.body;
 
-      const newAccount = await accountsService.createNewAccount(userId, request.body.name);
+      const newAccount = await accountsService.createNewAccount(userId, { name, openingBalance });
 
       return reply.code(201).send(newAccount);
     },
@@ -64,12 +65,12 @@ export function buildAccountsController(accountsService: AccountsService) {
       reply: FastifyReply<UpdateAccountRoute>,
     ) {
       const userId = getUserId(request);
+      const { name, openingBalance } = request.body;
 
-      const account = await accountsService.renameAccount(
-        userId,
-        request.params.id,
-        request.body.name,
-      );
+      const account = await accountsService.updateAccount(userId, request.params.id, {
+        name,
+        openingBalance,
+      });
 
       return reply.code(200).send(account);
     },

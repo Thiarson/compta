@@ -36,7 +36,7 @@ const reports: Record<string, ActivityReportResponse> = {
 async function renderActivities(initial = activities) {
   const store = { list: initial, posted: [] as CreateActivityBody[] };
   mockDashboardApi({
-    accounts: [{ id: 'a1', name: 'Cash' }],
+    accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }],
     categories: [
       { id: 'c1', name: 'Tools', type: 'expense', isArchived: true },
       { id: 'c2', name: 'Sales', type: 'income', isArchived: false },
@@ -176,7 +176,7 @@ describe('Activities page', () => {
   });
 
   it('offers a retry when the activities fail to load', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
     server.use(http.get(apiUrl('/activities'), () => apiError(500, 'INTERNAL', 'Database down')));
     await renderApp('/activities');
 

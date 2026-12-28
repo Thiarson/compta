@@ -4,7 +4,10 @@ import { m } from '@/paraglide/messages';
 
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
-import type { Transaction, TransactionType } from '@/features/transaction/transaction.hooks';
+import type {
+  EditableTransaction,
+  TransactionType,
+} from '@/features/transaction/transaction.hooks';
 
 export function useTransactionFields({
   categories,
@@ -13,7 +16,7 @@ export function useTransactionFields({
 }: {
   categories: Category[];
   activities: Activity[];
-  transaction?: Transaction | null;
+  transaction?: EditableTransaction | null;
 }) {
   const [type, setType] = useState<TransactionType>(transaction?.type ?? 'expense');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? null);

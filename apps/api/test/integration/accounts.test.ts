@@ -4,8 +4,16 @@ import { accounts } from '@compta/db';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
-import { createAccount, createCategory, createTransaction, listAccounts } from '../helpers/data.js';
-import { findEntry } from '../helpers/db.js';
+import {
+  buildTransactionPayload,
+  createAccount,
+  createCategory,
+  createTransaction,
+  listAccounts,
+} from '../helpers/data.js';
+import { failWritesTo, findEntry, findLines } from '../helpers/db.js';
+
+import type { AllTransactionResponse } from '@compta/contracts';
 
 const NON_EXISTENT_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -15,7 +23,12 @@ describe('accounts', () => {
   const create = (headers: Record<string, string>, payload: unknown) =>
     call(ctx.app, { method: 'POST', url: `${API}/accounts`, headers, payload: payload as object });
   const rename = (headers: Record<string, string>, id: string, name: string) =>
-    call(ctx.app, { method: 'PUT', url: `${API}/accounts/${id}`, headers, payload: { name } });
+    call(ctx.app, {
+      method: 'PUT',
+      url: `${API}/accounts/${id}`,
+      headers,
+      payload: { name, openingBalance: null },
+    });
   const remove = (headers: Record<string, string>, id: string) =>
     call(ctx.app, { method: 'DELETE', url: `${API}/accounts/${id}`, headers });
 
@@ -27,7 +40,7 @@ describe('accounts', () => {
       .orderBy(accounts.key);
 
   describe('GET /accounts', () => {
-    it('lists the default account of a new user as { id, name }', async () => {
+    it('lists the default account of a new user as { id, name, openingBalance }', async () => {
       const alice = await registerUser(ctx.app);
 
       const res = await call(ctx.app, {
@@ -37,7 +50,9 @@ describe('accounts', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual([{ id: expect.any(String), name: 'Personal' }]);
+      expect(res.json()).toEqual([
+        { id: expect.any(String), name: 'Personal', openingBalance: null },
+      ]);
     });
 
     it("never includes other users' accounts", async () => {
@@ -66,10 +81,10 @@ describe('accounts', () => {
     it('creates an account for the current user', async () => {
       const alice = await registerUser(ctx.app);
 
-      const res = await create(alice.headers, { name: 'Savings' });
+      const res = await create(alice.headers, { name: 'Savings', openingBalance: null });
 
       expect(res.statusCode).toBe(201);
-      expect(res.json()).toEqual({ id: expect.any(String), name: 'Savings' });
+      expect(res.json()).toEqual({ id: expect.any(String), name: 'Savings', openingBalance: null });
       const [row] = await ctx.app.db.select().from(accounts).where(eq(accounts.id, res.json().id));
       expect(row).toMatchObject({
         userId: alice.user.id,
@@ -84,16 +99,16 @@ describe('accounts', () => {
     it.each([2, 50])('accepts a name of %i characters', async (length) => {
       const alice = await registerUser(ctx.app);
 
-      const res = await create(alice.headers, { name: 'a'.repeat(length) });
+      const res = await create(alice.headers, { name: 'a'.repeat(length), openingBalance: null });
 
       expect(res.statusCode).toBe(201);
     });
 
     it.each([
-      { name: 'a 1-character name', payload: { name: 'a' } },
-      { name: 'a 51-character name', payload: { name: 'a'.repeat(51) } },
-      { name: 'a missing name', payload: {} },
-      { name: 'an object as name', payload: { name: { first: 'Savings' } } },
+      { name: 'a 1-character name', payload: { name: 'a', openingBalance: null } },
+      { name: 'a 51-character name', payload: { name: 'a'.repeat(51), openingBalance: null } },
+      { name: 'a missing name', payload: { openingBalance: null } },
+      { name: 'an object as name', payload: { name: { first: 'Savings' }, openingBalance: null } },
     ])('rejects $name', async ({ payload }) => {
       const alice = await registerUser(ctx.app);
 
@@ -109,7 +124,7 @@ describe('accounts', () => {
       const alice = await registerUser(ctx.app);
       await createAccount(ctx.app, alice.headers, 'Savings');
 
-      const res = await create(alice.headers, { name: 'Savings' });
+      const res = await create(alice.headers, { name: 'Savings', openingBalance: null });
 
       expect(res.statusCode).toBe(201);
     });
@@ -117,7 +132,7 @@ describe('accounts', () => {
     it('rejects a name made only of spaces', async () => {
       const alice = await registerUser(ctx.app);
 
-      const res = await create(alice.headers, { name: '   ' });
+      const res = await create(alice.headers, { name: '   ', openingBalance: null });
 
       expect(res.statusCode).toBe(400);
       expect(JSON.stringify(res.json().details)).toContain('Name cannot be blank');
@@ -133,7 +148,7 @@ describe('accounts', () => {
       const res = await rename(alice.headers, savings.id, 'Bank');
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ id: savings.id, name: 'Bank' });
+      expect(res.json()).toEqual({ id: savings.id, name: 'Bank', openingBalance: null });
       expect(await listAccounts(ctx.app, alice.headers)).toContainEqual(res.json());
       expect(await findEntry(ctx.app, transaction.id)).toMatchObject({ deletedAt: null });
     });
@@ -178,6 +193,133 @@ describe('accounts', () => {
       }
 
       expect(await findBuiltInAccounts(alice.user.id)).toEqual(builtIn);
+    });
+  });
+
+  describe('opening balance', () => {
+    const opening = { amount: 25_000, date: '2026-01-01' };
+
+    const setOpening = (headers: Record<string, string>, id: string, openingBalance: unknown) =>
+      call(ctx.app, {
+        method: 'PUT',
+        url: `${API}/accounts/${id}`,
+        headers,
+        payload: { name: 'Savings', openingBalance },
+      });
+    const listTransactions = async (headers: Record<string, string>) =>
+      (
+        await call(ctx.app, { method: 'GET', url: `${API}/transactions`, headers })
+      ).json() as AllTransactionResponse;
+
+    it.each([25_000, -4_000])('saves %i as a dated entry', async (amount) => {
+      const alice = await registerUser(ctx.app);
+
+      const savings = await createAccount(ctx.app, alice.headers, 'Savings', {
+        ...opening,
+        amount,
+      });
+
+      expect(savings.openingBalance).toEqual({ amount, date: '2026-01-01' });
+      expect(await listAccounts(ctx.app, alice.headers)).toContainEqual(savings);
+      const [entry] = await listTransactions(alice.headers);
+      expect(entry).toMatchObject({
+        accountId: savings.id,
+        type: 'opening',
+        amount,
+        date: '2026-01-01',
+        categoryId: null,
+        description: null,
+      });
+      expect(await findLines(ctx.app, entry.id)).toMatchObject([
+        { accountId: savings.id, amount },
+        { key: 'opening_balance', amount: -amount },
+      ]);
+    });
+
+    it('edits the same entry when it changes', async () => {
+      const alice = await registerUser(ctx.app);
+      const savings = await createAccount(ctx.app, alice.headers, 'Savings', opening);
+      const [before] = await listTransactions(alice.headers);
+
+      const changed = { amount: -300, date: '2026-02-01' };
+      const res = await setOpening(alice.headers, savings.id, changed);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ ...savings, openingBalance: changed });
+      expect(await listTransactions(alice.headers)).toEqual([{ ...before, ...changed }]);
+    });
+
+    it('can be removed, then set again', async () => {
+      const alice = await registerUser(ctx.app);
+      const savings = await createAccount(ctx.app, alice.headers, 'Savings', opening);
+
+      await setOpening(alice.headers, savings.id, null);
+      expect(await listTransactions(alice.headers)).toEqual([]);
+      expect(await listAccounts(ctx.app, alice.headers)).toContainEqual({
+        ...savings,
+        openingBalance: null,
+      });
+
+      await setOpening(alice.headers, savings.id, opening);
+      expect(await listTransactions(alice.headers)).toHaveLength(1);
+      expect(await listAccounts(ctx.app, alice.headers)).toContainEqual(savings);
+    });
+
+    it('leaves the opening balances of other accounts alone', async () => {
+      const alice = await registerUser(ctx.app);
+      const savings = await createAccount(ctx.app, alice.headers, 'Savings', opening);
+      const bank = await createAccount(ctx.app, alice.headers, 'Bank', opening);
+
+      await setOpening(alice.headers, savings.id, null);
+
+      expect(await listAccounts(ctx.app, alice.headers)).toContainEqual(bank);
+    });
+
+    it('creates no account when its opening balance cannot be saved', async () => {
+      const alice = await registerUser(ctx.app);
+      await failWritesTo(ctx.app, 'entry_lines', 'INSERT');
+
+      const res = await create(alice.headers, { name: 'Savings', openingBalance: opening });
+
+      expect(res.statusCode).toBe(500);
+      expect(await listAccounts(ctx.app, alice.headers)).toHaveLength(1);
+    });
+
+    it.each([
+      { name: 'an amount of 0', openingBalance: { ...opening, amount: 0 } },
+      { name: 'a decimal amount', openingBalance: { ...opening, amount: 1.5 } },
+      { name: 'too large an amount', openingBalance: { ...opening, amount: 2_147_483_648 } },
+      { name: 'an impossible date', openingBalance: { ...opening, date: '2026-02-30' } },
+      { name: 'a missing date', openingBalance: { amount: 25_000 } },
+      { name: 'a missing opening balance', openingBalance: undefined },
+    ])('rejects $name', async ({ openingBalance }) => {
+      const alice = await registerUser(ctx.app);
+
+      const res = await create(alice.headers, { name: 'Savings', openingBalance });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe('VALIDATION_ERROR');
+    });
+
+    it('cannot be edited or deleted as a transaction', async () => {
+      const alice = await registerUser(ctx.app);
+      const savings = await createAccount(ctx.app, alice.headers, 'Savings', opening);
+      const [entry] = await listTransactions(alice.headers);
+      const request = (method: 'PUT' | 'DELETE', path: string, payload?: object) =>
+        call(ctx.app, {
+          method,
+          url: `${API}/transactions/${path}`,
+          headers: alice.headers,
+          payload,
+        });
+
+      const responses = [
+        await request('PUT', entry.id, buildTransactionPayload(savings.id)),
+        await request('DELETE', entry.id),
+      ];
+
+      expect(responses.map((res) => res.statusCode)).toEqual([404, 404]);
+      expect(await listTransactions(alice.headers)).toEqual([entry]);
     });
   });
 

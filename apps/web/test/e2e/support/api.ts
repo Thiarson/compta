@@ -53,7 +53,11 @@ export async function createVerifiedUser(accountNames: string[] = []): Promise<T
 
   const accountIds: string[] = [];
   for (const name of accountNames) {
-    const account = await post<{ id: string }>('/accounts', { name }, accessToken);
+    const account = await post<{ id: string }>(
+      '/accounts',
+      { name, openingBalance: null },
+      accessToken,
+    );
     accountIds.push(account.id);
   }
 

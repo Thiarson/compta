@@ -25,6 +25,10 @@ export function formatCurrency(amount: number) {
   return currencyFormatter.format(amount);
 }
 
+export function formatSignedCurrency(amount: number) {
+  return `${amount < 0 ? '-' : '+'}${formatCurrency(Math.abs(amount))}`;
+}
+
 // The whole amount typed in a field, or `null` when it isn't a positive number.
 export function parseAmount(text: string) {
   const amount = Math.round(Number(text));

@@ -2,7 +2,7 @@ import { NotFoundError } from '../../utils/http-error.js';
 
 import type { Database, DbTransaction } from '@compta/db';
 import type { buildLedgerRepository } from './ledger.repository.js';
-import type { AddTransactionBody, UpdateTransactionBody } from '@compta/contracts';
+import type { AddTransactionBody, OpeningBalance, UpdateTransactionBody } from '@compta/contracts';
 
 type LedgerRepository = ReturnType<typeof buildLedgerRepository>;
 type Labels = Pick<AddTransactionBody, 'type' | 'categoryId' | 'activityId'>;
@@ -137,6 +137,33 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
 
         return entry;
       });
+    },
+
+    /** The caller must have locked the wallet, so that it never gets two opening balances. */
+    async setOpeningBalance(
+      userId: string,
+      walletId: string,
+      openingBalance: OpeningBalance,
+      tx: DbTransaction,
+    ) {
+      if (openingBalance === null) {
+        await ledgerRepository.softDeleteOpeningEntry(walletId, userId, tx);
+        return;
+      }
+
+      const { amount, date } = openingBalance;
+      const existing = await ledgerRepository.updateOpeningEntry(walletId, userId, date, tx);
+      if (existing) await ledgerRepository.deleteLines(existing.id, tx);
+
+      const entry = existing ?? (await ledgerRepository.createEntry({ userId, date }, tx));
+      const opening = await ledgerRepository.getBuiltInAccount('opening_balance', userId, tx);
+      await ledgerRepository.createLines(
+        [
+          { userId, entryId: entry.id, accountId: walletId, amount },
+          { userId, entryId: entry.id, accountId: opening.id, amount: -amount },
+        ],
+        tx,
+      );
     },
 
     async deleteTransaction(userId: string, transactionId: string) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { users } from '@compta/db';
+import { journalEntries, users } from '@compta/db';
 import { lastEmailToken, setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { buildRegisterPayload, registerUser } from '../helpers/auth.js';
@@ -98,5 +98,23 @@ describe('concurrent requests', () => {
     const lines = await findLines(ctx.app, transaction.id);
     expect(lines).toHaveLength(2);
     expect(lines[0].amount).toBe(-lines[1].amount);
+  });
+
+  it('never gives an account two opening balances', async () => {
+    const alice = await registerUser(ctx.app);
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const setOpening = (amount: number) =>
+      call(ctx.app, {
+        method: 'PUT',
+        url: `${API}/accounts/${personal.id}`,
+        headers: alice.headers,
+        payload: { name: 'Personal', openingBalance: { amount, date: '2026-01-01' } },
+      });
+
+    const statuses = await statusesOf([setOpening(100), setOpening(200), setOpening(300)]);
+
+    expect(statuses).toEqual([200, 200, 200]);
+    expect(await ctx.app.db.select().from(journalEntries)).toHaveLength(1);
+    expect(await listAccounts(ctx.app, alice.headers)).toHaveLength(1);
   });
 });

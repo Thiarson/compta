@@ -37,13 +37,17 @@ test('accounts keep their own transactions, and users never see each other’s d
   await addTransaction(page, { amount: 700, description: 'Seeds', activity: 'Garden' });
   await expect(page.getByRole('row', { name: /Seeds/ })).toContainText('Garden');
 
-  // --- renaming an account keeps its transactions
+  // --- renaming an account keeps its transactions, and it can start with some money
   await page.getByRole('button', { name: 'Personal' }).click();
   await page.getByRole('button', { name: 'Edit Personal' }).click();
   await page.getByLabel('Account name').fill('Cash');
+  await page.getByLabel('Opening balance (Ar)').fill('20000');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('button', { name: 'Cash', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Lunch' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Opening balance/ })).toContainText(ar(20000));
+  // 20 000 - 1 000 - 700
+  await expect(page.getByRole('region', { name: 'Balances' })).toContainText(ar(18300));
 
   // --- deleting the open account moves on to the other one, data intact
   await page.getByRole('button', { name: 'Cash', exact: true }).click();

@@ -5,12 +5,15 @@ import { transactionApi } from './transaction.api';
 import type {
   AddTransactionBody,
   AllTransactionResponse,
+  TransactionType,
   UpdateTransactionBody,
 } from '@compta/contracts';
 
-export type { TransactionType } from '@compta/contracts';
+export type { TransactionType };
 
 export type Transaction = AllTransactionResponse[number];
+
+export type EditableTransaction = Transaction & { type: TransactionType };
 
 export const transactionKeys = {
   transactions: () => ['transaction'] as const,

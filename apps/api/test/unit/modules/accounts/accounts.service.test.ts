@@ -5,6 +5,7 @@ import { ConflictError, NotFoundError } from '../../../../src/utils/http-error.j
 import type { buildAccountsRepository } from '../../../../src/modules/accounts/accounts.repository.js';
 
 type Db = Parameters<typeof buildAccountsService>[0];
+type LedgerService = Parameters<typeof buildAccountsService>[2];
 type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
 
 const USER_ID = 'user-1';
@@ -20,9 +21,11 @@ describe('accounts.service', () => {
     lockActiveWallets: vi.fn(),
     softDelete: vi.fn(),
   };
+  const ledgerService = { setOpeningBalance: vi.fn() };
   const service = buildAccountsService(
     db as unknown as Db,
     repository as unknown as AccountsRepository,
+    ledgerService as unknown as LedgerService,
   );
 
   beforeEach(() => {
@@ -73,31 +76,51 @@ describe('accounts.service', () => {
     });
   });
 
-  describe('renameAccount', () => {
-    it('returns the renamed account', async () => {
-      const account = { id: ACCOUNT_ID, name: 'Bank' };
-      repository.rename.mockResolvedValue(account);
+  describe('updateAccount', () => {
+    const changes = { name: 'Bank', openingBalance: { amount: 5000, date: '2026-01-01' } };
 
-      await expect(service.renameAccount(USER_ID, ACCOUNT_ID, 'Bank')).resolves.toBe(account);
-      expect(repository.rename).toHaveBeenCalledWith(ACCOUNT_ID, USER_ID, 'Bank');
+    it('renames the account, then sets its opening balance', async () => {
+      repository.rename.mockResolvedValue({ id: ACCOUNT_ID, name: 'Bank' });
+
+      await expect(service.updateAccount(USER_ID, ACCOUNT_ID, changes)).resolves.toEqual({
+        id: ACCOUNT_ID,
+        ...changes,
+      });
+      expect(repository.rename).toHaveBeenCalledWith(ACCOUNT_ID, USER_ID, 'Bank', tx);
+      expect(ledgerService.setOpeningBalance).toHaveBeenCalledExactlyOnceWith(
+        USER_ID,
+        ACCOUNT_ID,
+        changes.openingBalance,
+        tx,
+      );
     });
 
     it('throws NotFoundError when the account is not found for this user', async () => {
       repository.rename.mockResolvedValue(undefined);
 
-      await expect(service.renameAccount(USER_ID, ACCOUNT_ID, 'Bank')).rejects.toThrow(
+      await expect(service.updateAccount(USER_ID, ACCOUNT_ID, changes)).rejects.toThrow(
         new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
       );
+      expect(ledgerService.setOpeningBalance).not.toHaveBeenCalled();
     });
   });
 
   describe('createNewAccount', () => {
-    it('creates the account for the user with the given name', async () => {
-      const account = { id: ACCOUNT_ID, name: 'Savings' };
-      repository.createNewAccountByUserId.mockResolvedValue(account);
+    it('creates the account with its opening balance', async () => {
+      const account = { name: 'Savings', openingBalance: null };
+      repository.createNewAccountByUserId.mockResolvedValue({ id: ACCOUNT_ID, name: 'Savings' });
 
-      await expect(service.createNewAccount(USER_ID, 'Savings')).resolves.toBe(account);
-      expect(repository.createNewAccountByUserId).toHaveBeenCalledWith(USER_ID, 'Savings');
+      await expect(service.createNewAccount(USER_ID, account)).resolves.toEqual({
+        id: ACCOUNT_ID,
+        ...account,
+      });
+      expect(repository.createNewAccountByUserId).toHaveBeenCalledWith(USER_ID, 'Savings', tx);
+      expect(ledgerService.setOpeningBalance).toHaveBeenCalledExactlyOnceWith(
+        USER_ID,
+        ACCOUNT_ID,
+        null,
+        tx,
+      );
     });
   });
 });

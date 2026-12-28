@@ -10,6 +10,7 @@ import { useCreateTransaction, useTransactions } from '@/features/transaction/tr
 import {
   balanceOf,
   isInPeriod,
+  isIncomeOrExpense,
   summarizeTransactions,
 } from '@/features/transaction/transaction.utils';
 import { toastApiError } from '@/lib/api-error';
@@ -51,7 +52,10 @@ export function useDashboard() {
   const periodTransactions = transactions.filter((transaction) =>
     isInPeriod(transaction.date, period, selectedDate),
   );
+  const isFiltered = categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES;
   const listedTransactions = periodTransactions
+    // an opening balance has no category or activity to filter by
+    .filter((transaction) => !isFiltered || isIncomeOrExpense(transaction))
     .filter((transaction) => type === 'all' || transaction.type === type)
     .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
     .filter(activityFilter(activities, activityId))
@@ -93,7 +97,11 @@ export function useDashboard() {
     activeAccount,
     transactions,
     // the balance is what the account holds, so it ignores the period
-    summary: { balance: summarizeTransactions(transactions).balance, income, expense },
+    summary: {
+      balance: activeAccount ? balanceOf([activeAccount], transactions) : 0,
+      income,
+      expense,
+    },
     totalBalance,
     selectedDate,
     period,
@@ -107,7 +115,7 @@ export function useDashboard() {
     activities,
     activityId,
     setActivityId,
-    isFiltered: categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES,
+    isFiltered,
     clearFilters,
     listedTransactions,
     entryIsoDate: toIsoDate(entryDate),

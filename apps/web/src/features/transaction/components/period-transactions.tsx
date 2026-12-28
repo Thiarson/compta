@@ -15,7 +15,7 @@ import { m } from '@/paraglide/messages';
 
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
-import type { Transaction } from '@/features/transaction/transaction.hooks';
+import type { EditableTransaction, Transaction } from '@/features/transaction/transaction.hooks';
 import type { Period, TypeFilter } from '@/features/transaction/transaction.utils';
 
 const types: { value: TypeFilter; label: () => string }[] = [
@@ -54,8 +54,8 @@ export function PeriodTransactions({
   showTotals: boolean;
   transactions: Transaction[];
   emptyMessage: string;
-  onUpdate: (transaction: Transaction) => void;
-  onDelete: (transaction: Transaction) => void;
+  onUpdate: (transaction: EditableTransaction) => void;
+  onDelete: (transaction: EditableTransaction) => void;
 }) {
   const { income, expense, balance } = summarizeTransactions(transactions);
   const totals = [

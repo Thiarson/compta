@@ -12,9 +12,11 @@ import {
   useDeleteAccount,
 } from '@/features/account/account.hooks';
 
+import type { AllAccountsResponse, CreateAccountBody } from '@compta/contracts';
+
 const accounts = [
-  { id: 'a', name: 'Cash' },
-  { id: 'b', name: 'Bank' },
+  { id: 'a', name: 'Cash', openingBalance: null },
+  { id: 'b', name: 'Bank', openingBalance: null },
 ] as Parameters<typeof createAccountDeletedHandler>[0];
 
 describe('createAccountDeletedHandler', () => {
@@ -53,7 +55,7 @@ describe('createAccountDeletedHandler', () => {
 
 const url = (path: string) => `http://api.test/api/v1${path}`;
 
-function mockAccountList(initial: { id: string; name: string }[]) {
+function mockAccountList(initial: AllAccountsResponse) {
   const state = { list: initial, fetches: 0 };
   server.use(
     http.get(url('/accounts'), () => {
@@ -72,8 +74,8 @@ describe('useCreateAccount', () => {
     const accounts = mockAccountList([]);
     server.use(
       http.post(url('/accounts'), async ({ request }) => {
-        const body = (await request.json()) as { name: string };
-        accounts.list = [{ id: 'a1', name: body.name }];
+        const body = (await request.json()) as CreateAccountBody;
+        accounts.list = [{ id: 'a1', ...body }];
         return HttpResponse.json(accounts.list[0], { status: 201 });
       }),
     );
@@ -83,11 +85,13 @@ describe('useCreateAccount', () => {
     }));
     await waitFor(() => expect(result.current.list.data).toEqual([]));
 
-    await act(() => result.current.create.mutateAsync({ name: 'Cash' }));
+    await act(() => result.current.create.mutateAsync({ name: 'Cash', openingBalance: null }));
 
     // mutateAsync only resolves once the invalidated list has been refetched
     expect(accounts.fetches).toBe(2);
-    await waitFor(() => expect(result.current.list.data).toEqual([{ id: 'a1', name: 'Cash' }]));
+    await waitFor(() =>
+      expect(result.current.list.data).toEqual([{ id: 'a1', name: 'Cash', openingBalance: null }]),
+    );
   });
 
   it('does not refresh the list when the request fails', async () => {
@@ -99,7 +103,9 @@ describe('useCreateAccount', () => {
     }));
     await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
 
-    await act(() => result.current.create.mutateAsync({ name: 'Cash' }).catch(() => {}));
+    await act(() =>
+      result.current.create.mutateAsync({ name: 'Cash', openingBalance: null }).catch(() => {}),
+    );
 
     await waitFor(() => expect(result.current.create.isError).toBe(true));
     expect(accounts.fetches).toBe(1);
@@ -108,7 +114,7 @@ describe('useCreateAccount', () => {
 
 describe('useDeleteAccount', () => {
   it('deletes the account, then refreshes the list', async () => {
-    const accounts = mockAccountList([{ id: 'a1', name: 'Cash' }]);
+    const accounts = mockAccountList([{ id: 'a1', name: 'Cash', openingBalance: null }]);
     server.use(
       http.delete(url('/accounts/a1'), () => {
         accounts.list = [];
@@ -128,7 +134,7 @@ describe('useDeleteAccount', () => {
   });
 
   it('does not refresh the list when the request fails', async () => {
-    const accounts = mockAccountList([{ id: 'a1', name: 'Cash' }]);
+    const accounts = mockAccountList([{ id: 'a1', name: 'Cash', openingBalance: null }]);
     server.use(http.delete(url('/accounts/a1'), serverError));
     const { result } = renderHookWithProviders(() => ({
       list: useAccount(),

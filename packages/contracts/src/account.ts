@@ -1,9 +1,27 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { idParamsSchema, nameSchema, noContentResponseSchema } from './common.js';
+import { MAX_AMOUNT, idParamsSchema, nameSchema, noContentResponseSchema } from './common.js';
+
+// Negative when the account was overdrawn. An account without one has null, never 0.
+const openingBalanceSchema = Type.Union(
+  [
+    Type.Object({
+      amount: Type.Integer({ minimum: -MAX_AMOUNT, maximum: MAX_AMOUNT, not: { const: 0 } }),
+      date: Type.String({ format: 'date' }),
+    }),
+    Type.Null(),
+  ],
+  { errorMessage: 'Invalid opening balance' },
+);
+
+export type OpeningBalance = Static<typeof openingBalanceSchema>;
 
 const accountSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
+  openingBalance: Type.Union([
+    Type.Object({ amount: Type.Number(), date: Type.String({ format: 'date' }) }),
+    Type.Null(),
+  ]),
 });
 
 export const allAccountsResponseSchema = {
@@ -15,10 +33,14 @@ export type AllAccountsResponse = Static<(typeof allAccountsResponseSchema)[200]
 export const createAccountBodySchema = Type.Object(
   {
     name: nameSchema,
+    openingBalance: openingBalanceSchema,
   },
   {
     errorMessage: {
-      required: { name: 'Name is required' },
+      required: {
+        name: 'Name is required',
+        openingBalance: 'Opening balance is required',
+      },
     },
   },
 );

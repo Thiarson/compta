@@ -1,5 +1,8 @@
 import { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
-import { useUpdateTransaction, type Transaction } from '@/features/transaction/transaction.hooks';
+import {
+  useUpdateTransaction,
+  type EditableTransaction,
+} from '@/features/transaction/transaction.hooks';
 
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
@@ -11,7 +14,7 @@ export function useUpdateTransactionForm({
   categories,
   activities,
 }: {
-  transaction: Transaction | null;
+  transaction: EditableTransaction | null;
   onOpenChange: (open: boolean) => void;
   categories: Category[];
   activities: Activity[];

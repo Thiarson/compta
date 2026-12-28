@@ -9,8 +9,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { searchTransactions } from '@/features/transaction/transaction.utils';
-import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
+import {
+  searchTransactions,
+  signedAmount,
+  transactionTitle,
+} from '@/features/transaction/transaction.utils';
+import { cn, formatSignedCurrency, fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
@@ -106,7 +110,7 @@ function SearchResults({
             className="group/result flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
           >
             <div className="min-w-0 flex-1">
-              <div className="truncate">{transaction.description}</div>
+              <div className="truncate">{transactionTitle(transaction)}</div>
               <div className="text-xs text-muted-foreground group-data-highlighted/result:text-accent-foreground">
                 {dateFormatter.format(fromIsoDate(transaction.date))}
               </div>
@@ -114,13 +118,11 @@ function SearchResults({
             <span
               className={cn(
                 'font-medium whitespace-nowrap',
-                transaction.type === 'income'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-red-700 dark:text-destructive',
+                transaction.type === 'income' && 'text-emerald-700 dark:text-emerald-400',
+                transaction.type === 'expense' && 'text-red-700 dark:text-destructive',
               )}
             >
-              {transaction.type === 'income' ? '+' : '-'}
-              {formatCurrency(transaction.amount)}
+              {formatSignedCurrency(signedAmount(transaction))}
             </span>
           </Autocomplete.Item>
         )}

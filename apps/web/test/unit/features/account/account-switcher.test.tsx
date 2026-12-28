@@ -15,11 +15,15 @@ import {
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
-import type { AllAccountsResponse, AllTransactionResponse } from '@compta/contracts';
+import type {
+  AllAccountsResponse,
+  AllTransactionResponse,
+  CreateAccountBody,
+} from '@compta/contracts';
 
 const twoAccounts = [
-  { id: 'a1', name: 'Cash' },
-  { id: 'a2', name: 'Bank' },
+  { id: 'a1', name: 'Cash', openingBalance: null },
+  { id: 'a2', name: 'Bank', openingBalance: null },
 ];
 
 const transaction = (
@@ -50,16 +54,16 @@ function mockAccountStore(initial: AllAccountsResponse) {
   server.use(
     http.get(apiUrl('/accounts'), () => HttpResponse.json(store.list)),
     http.post(apiUrl('/accounts'), async ({ request }) => {
-      const body = (await request.json()) as { name: string };
+      const body = (await request.json()) as CreateAccountBody;
       store.posted.push(body);
-      const created = { id: 'a3', name: body.name };
+      const created = { id: 'a3', ...body };
       store.list = [...store.list, created];
       return HttpResponse.json(created, { status: 201 });
     }),
     http.put(apiUrl('/accounts/:id'), async ({ params, request }) => {
-      const body = (await request.json()) as { name: string };
+      const body = (await request.json()) as CreateAccountBody;
       store.put.push({ id: params.id, body });
-      const updated = { id: params.id as string, name: body.name };
+      const updated = { id: params.id as string, ...body };
       store.list = store.list.map((account) => (account.id === params.id ? updated : account));
       return HttpResponse.json(updated);
     }),
@@ -72,7 +76,10 @@ function mockAccountStore(initial: AllAccountsResponse) {
   return store;
 }
 
-async function renderSwitcher(accounts = twoAccounts, transactions: AllTransactionResponse = []) {
+async function renderSwitcher(
+  accounts: AllAccountsResponse = twoAccounts,
+  transactions: AllTransactionResponse = [],
+) {
   mockSession(verifiedUser);
   mockTransactions(transactions);
   const store = mockAccountStore(accounts);
@@ -132,7 +139,7 @@ describe('AccountSwitcher', () => {
   });
 
   it('does not offer deleting the only account', async () => {
-    const { user } = await renderSwitcher([{ id: 'a1', name: 'Cash' }]);
+    const { user } = await renderSwitcher([{ id: 'a1', name: 'Cash', openingBalance: null }]);
 
     const menu = await openMenu(user, 'Cash');
 
@@ -155,7 +162,7 @@ describe('Adding an account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/accounts/a3'));
-    expect(store.posted).toEqual([{ name: 'Business' }]);
+    expect(store.posted).toEqual([{ name: 'Business', openingBalance: null }]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByRole('button', { name: 'Business' })).toBeInTheDocument();
   });
@@ -247,10 +254,97 @@ describe('Editing an account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(store.put).toEqual([{ id: 'a2', body: { name: 'Savings' } }]);
+    expect(store.put).toEqual([{ id: 'a2', body: { name: 'Savings', openingBalance: null } }]);
     expect(router.state.location.pathname).toBe('/accounts/a1');
     const reopened = await openMenu(user, 'Cash');
     expect(within(reopened).getByRole('menuitem', { name: /Savings/ })).toBeInTheDocument();
+  });
+});
+
+describe('Opening balance of an account', () => {
+  const opening = { amount: -700, date: '2025-01-01' };
+
+  async function openEditDialog(user: ReturnType<typeof userEvent.setup>, name: string) {
+    const menu = await openMenu(user, 'Cash');
+    await user.click(within(menu).getByRole('button', { name: `Edit ${name}` }));
+    return screen.findByRole('dialog', { name: 'Edit account' });
+  }
+
+  it('is sent with its date when the account is created', async () => {
+    const { user, store } = await renderSwitcher();
+    const menu = await openMenu(user, 'Cash');
+    await user.click(within(menu).getByRole('menuitem', { name: /Add account/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Account name'), 'Business');
+    expect(within(dialog).queryByLabelText('Opening balance date')).toBeNull();
+
+    await user.type(within(dialog).getByLabelText('Opening balance (Ar)'), '-5000');
+    const date = within(dialog).getByLabelText('Opening balance date');
+    await user.clear(date);
+    await user.type(date, '2025-02-03');
+    await user.click(within(dialog).getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.posted).toEqual([
+      { name: 'Business', openingBalance: { amount: -5000, date: '2025-02-03' } },
+    ]);
+  });
+
+  it('starts from its current value, and is kept when only the name changes', async () => {
+    const { user, store } = await renderSwitcher([
+      twoAccounts[0],
+      { id: 'a2', name: 'Bank', openingBalance: opening },
+    ]);
+
+    const dialog = await openEditDialog(user, 'Bank');
+    expect(within(dialog).getByLabelText('Opening balance (Ar)')).toHaveValue(-700);
+    expect(within(dialog).getByLabelText('Opening balance date')).toHaveValue('2025-01-01');
+    await user.type(within(dialog).getByLabelText('Account name'), 's');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.put).toEqual([{ id: 'a2', body: { name: 'Banks', openingBalance: opening } }]);
+  });
+
+  it.each(['0', ''])('is removed when set to "%s"', async (amount) => {
+    const { user, store } = await renderSwitcher([
+      { id: 'a1', name: 'Cash', openingBalance: opening },
+    ]);
+
+    const dialog = await openEditDialog(user, 'Cash');
+    const field = within(dialog).getByLabelText('Opening balance (Ar)');
+    await user.clear(field);
+    if (amount) await user.type(field, amount);
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.put).toEqual([{ id: 'a1', body: { name: 'Cash', openingBalance: null } }]);
+  });
+
+  it.each(['1.5', '2147483648'])('refuses %s', async (amount) => {
+    const { user, store } = await renderSwitcher();
+
+    const dialog = await openEditDialog(user, 'Bank');
+    await user.type(within(dialog).getByLabelText('Opening balance (Ar)'), amount);
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    expect(
+      await within(dialog).findByText('Opening balance must be a whole number, and not too large'),
+    ).toBeInTheDocument();
+    expect(store.put).toEqual([]);
+  });
+
+  it('needs a date', async () => {
+    const { user, store } = await renderSwitcher([
+      { id: 'a1', name: 'Cash', openingBalance: opening },
+    ]);
+
+    const dialog = await openEditDialog(user, 'Cash');
+    await user.clear(within(dialog).getByLabelText('Opening balance date'));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    expect(await within(dialog).findByText('Enter a date')).toBeInTheDocument();
+    expect(store.put).toEqual([]);
   });
 });
 
@@ -289,7 +383,7 @@ describe('Deleting an account', () => {
   });
 
   it('takes the deleted account out of the total', async () => {
-    const accounts = [...twoAccounts, { id: 'a3', name: 'Savings' }];
+    const accounts = [...twoAccounts, { id: 'a3', name: 'Savings', openingBalance: null }];
     const { user } = await renderSwitcher(accounts, [
       transaction('a1', 'income', 1000),
       transaction('a2', 'income', 5000),

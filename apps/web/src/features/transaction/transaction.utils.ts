@@ -4,7 +4,11 @@ import { fromIsoDate, isSameDay, toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
-import type { Transaction, TransactionType } from '@/features/transaction/transaction.hooks';
+import type {
+  EditableTransaction,
+  Transaction,
+  TransactionType,
+} from '@/features/transaction/transaction.hooks';
 
 export type Period = 'day' | 'month' | 'year' | 'all';
 export type TypeFilter = TransactionType | 'all';
@@ -37,12 +41,17 @@ export function shiftDate(date: Date, period: Exclude<Period, 'all'>, step: 1 | 
   return add(date, step);
 }
 
+// Opening balances are neither income nor expense.
+export function isIncomeOrExpense({ type }: Pick<Transaction, 'type'>) {
+  return type === 'income' || type === 'expense';
+}
+
 export function summarizeTransactions(transactions: Pick<Transaction, 'type' | 'amount'>[]) {
   let income = 0;
   let expense = 0;
   for (const transaction of transactions) {
     if (transaction.type === 'income') income += transaction.amount;
-    else expense += transaction.amount;
+    if (transaction.type === 'expense') expense += transaction.amount;
   }
   return { income, expense, balance: income - expense };
 }
@@ -50,7 +59,22 @@ export function summarizeTransactions(transactions: Pick<Transaction, 'type' | '
 // Only the given accounts count: the cache keeps a deleted account's transactions until a refetch.
 export function balanceOf(accounts: { id: string }[], transactions: Transaction[]) {
   const ids = new Set(accounts.map((account) => account.id));
-  return summarizeTransactions(transactions.filter((t) => ids.has(t.accountId))).balance;
+  return transactions
+    .filter((t) => ids.has(t.accountId))
+    .reduce((total, t) => total + signedAmount(t), 0);
+}
+
+export function signedAmount({ type, amount }: Transaction) {
+  return type === 'expense' ? -amount : amount;
+}
+
+export function transactionTitle({ type, description }: Transaction) {
+  return type === 'opening' ? m.opening_balance() : (description ?? '');
+}
+
+// An opening balance is changed with its account.
+export function isEditable(transaction: Transaction): transaction is EditableTransaction {
+  return isIncomeOrExpense(transaction);
 }
 
 const normalize = (text: string) =>
@@ -69,7 +93,7 @@ export function searchTransactions(transactions: Transaction[], query: string) {
 
   return transactions.filter(
     (transaction) =>
-      normalize(transaction.description ?? '').includes(text) ||
+      normalize(transactionTitle(transaction)).includes(text) ||
       (isNumber && String(transaction.amount).includes(digits)),
   );
 }

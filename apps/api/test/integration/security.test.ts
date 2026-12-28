@@ -12,13 +12,15 @@ import {
 
 const SOME_ID = '00000000-0000-4000-8000-000000000000';
 
+const ACCOUNT_PAYLOAD = { name: 'Savings', openingBalance: null };
+
 /** Every route that requires an access token, with a valid body so validation can't win. */
 const PROTECTED_ROUTES = [
   { method: 'GET', url: `${API}/auth/me` },
   { method: 'POST', url: `${API}/auth/resend-verification` },
   { method: 'GET', url: `${API}/accounts` },
-  { method: 'POST', url: `${API}/accounts`, payload: { name: 'Savings' } },
-  { method: 'PUT', url: `${API}/accounts/${SOME_ID}`, payload: { name: 'Savings' } },
+  { method: 'POST', url: `${API}/accounts`, payload: ACCOUNT_PAYLOAD },
+  { method: 'PUT', url: `${API}/accounts/${SOME_ID}`, payload: ACCOUNT_PAYLOAD },
   { method: 'DELETE', url: `${API}/accounts/${SOME_ID}` },
   { method: 'GET', url: `${API}/categories` },
   { method: 'POST', url: `${API}/categories`, payload: { name: 'Food', type: 'expense' } },

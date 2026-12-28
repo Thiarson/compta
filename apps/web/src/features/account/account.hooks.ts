@@ -1,6 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { transactionKeys } from '@/features/transaction/transaction.hooks';
 import { accountApi } from './account.api';
 
+import type { QueryClient } from '@tanstack/react-query';
 import type { AllAccountsResponse, UpdateAccountBody } from '@compta/contracts';
 
 export type Account = AllAccountsResponse[number];
@@ -18,13 +20,21 @@ export function useAccount() {
   return useQuery(accountQueryOptions);
 }
 
+// An opening balance is also listed as a transaction.
+function refreshAccounts(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
+    queryClient.invalidateQueries({ queryKey: transactionKeys.transactions() }),
+  ]);
+}
+
 export function useCreateAccount() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: accountApi.createNewAccount,
-    // returned so the mutation stays pending until the list is refetched
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
+    // returned so the mutation stays pending until the lists are refetched
+    onSuccess: () => refreshAccounts(queryClient),
   });
 }
 
@@ -34,7 +44,7 @@ export function useUpdateAccount() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: UpdateAccountBody }) =>
       accountApi.updateAccount(id, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
+    onSuccess: () => refreshAccounts(queryClient),
   });
 }
 

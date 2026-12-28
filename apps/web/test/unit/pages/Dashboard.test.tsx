@@ -19,8 +19,8 @@ import { server } from '@test/helpers/server';
 import type { AllActivitiesResponse, AllTransactionResponse } from '@compta/contracts';
 
 const accounts = [
-  { id: 'a1', name: 'Cash' },
-  { id: 'a2', name: 'Bank' },
+  { id: 'a1', name: 'Cash', openingBalance: null },
+  { id: 'a2', name: 'Bank', openingBalance: null },
 ];
 
 const categories = [
@@ -882,6 +882,47 @@ describe('Transaction activities', () => {
 
     await waitFor(() => expect(store.put).toHaveLength(1));
     expect(store.put).toEqual([{ id: 't3', body: expect.objectContaining({ activityId: 'v3' }) }]);
+  });
+});
+
+describe('Opening balances', () => {
+  const opening: AllTransactionResponse[number] = {
+    ...tx('o1', 'a1', 'income', -2000, '', '2025-06-01'),
+    type: 'opening',
+    description: null,
+  };
+
+  it('change the balances, but are neither income nor expense', async () => {
+    await renderDashboard([...transactions, opening]);
+    await screen.findByText('Salary');
+
+    // 6 500 without it
+    expect(balances()).toHaveTextContent('Current balance4 500 Ar');
+    expect(balances()).toHaveTextContent('All accounts104 499 Ar');
+    expect(figure('Income')).toHaveTextContent('10 000 Ar');
+    expect(figure('Expense')).toHaveTextContent('3 500 Ar');
+  });
+
+  it('are listed with their sign, without edit or delete buttons', async () => {
+    await renderDashboard([opening]);
+
+    const row = await screen.findByRole('row', { name: /Opening balance/ });
+    expect(row).toHaveTextContent('-2 000 Ar');
+    expect(within(row).queryAllByRole('button')).toEqual([]);
+  });
+
+  it('are left out when a type or "uncategorized" is chosen', async () => {
+    const { user } = await renderDashboard([...transactions, opening]);
+    await screen.findByText('Opening balance');
+
+    await choose(user, 'Transaction type', 'Expense');
+    expect(screen.queryByText('Opening balance')).toBeNull();
+
+    await choose(user, 'Transaction type', 'All');
+    await user.click(screen.getByRole('combobox', { name: 'Category' }));
+    await user.click(await screen.findByRole('option', { name: 'Uncategorized' }));
+    expect(screen.getByText('Salary')).toBeInTheDocument();
+    expect(screen.queryByText('Opening balance')).toBeNull();
   });
 });
 

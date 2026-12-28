@@ -6,7 +6,7 @@ import { m } from '@/paraglide/messages';
 
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
-import type { Transaction } from '@/features/transaction/transaction.hooks';
+import type { EditableTransaction } from '@/features/transaction/transaction.hooks';
 
 export function UpdateTransactionDialog({
   transaction,
@@ -14,7 +14,7 @@ export function UpdateTransactionDialog({
   categories,
   activities,
 }: {
-  transaction: Transaction | null;
+  transaction: EditableTransaction | null;
   onOpenChange: (open: boolean) => void;
   categories: Category[];
   activities: Activity[];

@@ -1,6 +1,7 @@
-import { and, eq, exists, isNull, or } from 'drizzle-orm';
+import { and, eq, exists, isNull, not, or } from 'drizzle-orm';
 import { accounts, activities, entryLines, journalEntries, scheduledPayments } from '@compta/db';
 
+import type { SQL } from 'drizzle-orm';
 import type { TransactionType } from '@compta/contracts';
 import type { BuiltInAccountKey } from '../../constants/account.js';
 import type { Database, DbTransaction, NewEntryLine, NewJournalEntry } from '@compta/db';
@@ -8,6 +9,25 @@ import type { Database, DbTransaction, NewEntryLine, NewJournalEntry } from '@co
 type EntryDetails = Pick<NewJournalEntry, 'date' | 'description'>;
 
 export function buildLedgerRepository(db: Database['db']) {
+  function hasLineOn(account: SQL | undefined, executor: Database['db'] | DbTransaction) {
+    return exists(
+      executor
+        .select({ id: entryLines.id })
+        .from(entryLines)
+        .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
+        .where(and(eq(entryLines.entryId, journalEntries.id), account)),
+    );
+  }
+
+  function isOpeningOf(walletId: string, userId: string, tx: DbTransaction) {
+    return and(
+      eq(journalEntries.userId, userId),
+      isNull(journalEntries.deletedAt),
+      hasLineOn(eq(accounts.id, walletId), tx),
+      hasLineOn(eq(accounts.purpose, 'opening'), tx),
+    );
+  }
+
   return {
     /** Locks the wallet so that it can't be deleted before the entry is saved. */
     async lockActiveWallet(id: string, userId: string, tx: DbTransaction) {
@@ -156,17 +176,8 @@ export function buildLedgerRepository(db: Database['db']) {
             eq(journalEntries.id, id),
             eq(journalEntries.userId, userId),
             isNull(journalEntries.deletedAt),
-            exists(
-              tx
-                .select({ id: entryLines.id })
-                .from(entryLines)
-                .where(
-                  and(
-                    eq(entryLines.entryId, journalEntries.id),
-                    eq(entryLines.accountId, walletId),
-                  ),
-                ),
-            ),
+            hasLineOn(eq(accounts.id, walletId), tx),
+            hasLineOn(eq(accounts.purpose, 'category'), tx),
           ),
         )
         .returning();
@@ -174,8 +185,36 @@ export function buildLedgerRepository(db: Database['db']) {
       return entry as typeof entry | undefined;
     },
 
-    /** The entries of a deleted wallet are kept, so they can't be deleted any more. */
+    async updateOpeningEntry(walletId: string, userId: string, date: string, tx: DbTransaction) {
+      const [entry] = await tx
+        .update(journalEntries)
+        .set({ date })
+        .where(isOpeningOf(walletId, userId, tx))
+        .returning();
+
+      return entry as typeof entry | undefined;
+    },
+
+    async softDeleteOpeningEntry(walletId: string, userId: string, tx: DbTransaction) {
+      await tx
+        .update(journalEntries)
+        .set({ deletedAt: new Date() })
+        .where(isOpeningOf(walletId, userId, tx));
+    },
+
+    /**
+     * The entries of a deleted wallet are kept, so they can't be deleted any more. An opening
+     * balance is only changed with its wallet.
+     */
     async softDeleteEntry(id: string, userId: string) {
+      const isLocked = hasLineOn(
+        or(
+          eq(accounts.purpose, 'opening'),
+          and(eq(accounts.purpose, 'wallet'), eq(accounts.isActive, false)),
+        ),
+        db,
+      );
+
       const deleted = await db
         .update(journalEntries)
         .set({ deletedAt: new Date() })
@@ -184,19 +223,7 @@ export function buildLedgerRepository(db: Database['db']) {
             eq(journalEntries.id, id),
             eq(journalEntries.userId, userId),
             isNull(journalEntries.deletedAt),
-            exists(
-              db
-                .select({ id: entryLines.id })
-                .from(entryLines)
-                .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
-                .where(
-                  and(
-                    eq(entryLines.entryId, journalEntries.id),
-                    eq(accounts.purpose, 'wallet'),
-                    eq(accounts.isActive, true),
-                  ),
-                ),
-            ),
+            not(isLocked),
           ),
         )
         .returning({ id: journalEntries.id });
