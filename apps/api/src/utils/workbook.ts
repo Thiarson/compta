@@ -2,15 +2,13 @@ import ExcelJS from 'exceljs';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export interface ExportAccount {
-  id: string;
+export interface ExportActivity {
+  id: string | null; // null groups the transactions without an activity
   name: string;
 }
 
 export interface ExportTransaction {
-  accountId: string;
-  categoryName: string | null;
-  activityName: string | null;
+  activityId: string | null;
   type: 'income' | 'expense';
   amount: number;
   description: string | null;
@@ -25,14 +23,17 @@ const TOTAL_FILL: ExcelJS.Fill = {
   fgColor: { argb: 'FFF2F2F2' },
 };
 
-// Row of each account's subtotal in a month sheet, so the Summary can point at it
-type SubtotalRows = Map<string, number>;
+// Row of each activity's subtotal in a month sheet, so the Summary can point at it
+type SubtotalRows = Map<string | null, number>;
 
 /**
- * A "Summary" sheet (balance per month and account) followed by one sheet per month (oldest first).
- * A month sheet has one section per account, with its transactions by date and a subtotal row.
+ * A "Summary" sheet (balance per month and activity) followed by one sheet per month (oldest first).
+ * A month sheet has one section per activity, with its transactions by date and a subtotal row.
  */
-export async function buildWorkbook(accounts: ExportAccount[], transactions: ExportTransaction[]) {
+export async function buildWorkbook(
+  activities: ExportActivity[],
+  transactions: ExportTransaction[],
+) {
   const months = groupByMonth(transactions);
   const workbook = new ExcelJS.Workbook();
 
@@ -41,10 +42,10 @@ export async function buildWorkbook(accounts: ExportAccount[], transactions: Exp
 
   const subtotalRows = new Map<string, SubtotalRows>();
   for (const [month, rows] of months) {
-    subtotalRows.set(month, addMonthSheet(workbook, month, rows, accounts));
+    subtotalRows.set(month, addMonthSheet(workbook, month, rows, activities));
   }
 
-  fillSummary(summary, accounts, months, subtotalRows);
+  fillSummary(summary, activities, months, subtotalRows);
 
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -53,35 +54,21 @@ function addMonthSheet(
   workbook: ExcelJS.Workbook,
   month: string,
   rows: ExportTransaction[],
-  accounts: ExportAccount[],
+  activities: ExportActivity[],
 ) {
   const sheet = workbook.addWorksheet(month);
-  sheet.columns = [
-    { width: 12 },
-    { width: 24 },
-    { width: 20 },
-    { width: 20 },
-    { width: 40 },
-    { width: 14 },
-    { width: 14 },
-  ];
-  writeRow(sheet, 1, [
-    'Date',
-    'Account',
-    'Category',
-    'Activity',
-    'Description',
-    'Income',
-    'Expense',
-  ]).font = { bold: true };
+  sheet.columns = [{ width: 12 }, { width: 24 }, { width: 40 }, { width: 14 }, { width: 14 }];
+  writeRow(sheet, 1, ['Date', 'Activity', 'Description', 'Income', 'Expense']).font = {
+    bold: true,
+  };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
 
   const subtotalRows: SubtotalRows = new Map();
   let row = 1;
   let rules = 0; // conditional-format priorities must be unique within a sheet
 
-  for (const account of accounts) {
-    const own = rows.filter((t) => t.accountId === account.id);
+  for (const activity of activities) {
+    const own = rows.filter((t) => t.activityId === activity.id);
     if (own.length === 0) continue;
 
     const first = row + 1;
@@ -89,27 +76,25 @@ function addMonthSheet(
       row += 1;
       writeRow(sheet, row, [
         new Date(`${t.date}T00:00:00Z`),
-        account.name,
-        t.categoryName ?? 'Uncategorized',
-        t.activityName,
+        activity.name,
         t.description ?? '',
         t.type === 'income' ? t.amount : null,
         t.type === 'expense' ? t.amount : null,
       ]);
     }
 
-    // The account name stays in the row so a filter on Account keeps the subtotal
+    // The activity name stays in the row so a filter on Activity keeps the subtotal
     row += 1;
-    writeTotalRow(sheet, row, account.name, 'Total', first, row - 1, own);
-    subtotalRows.set(account.id, row);
+    writeTotalRow(sheet, row, activity.name, 'Total', first, row - 1, own);
+    subtotalRows.set(activity.id, row);
 
-    // Show each date and the account name once; the values stay in the cells for filters
+    // Show each date and the activity name once; the values stay in the cells for filters
     hideRepeats(sheet, 'A', first, row - 1, (rules += 1));
     hideRepeats(sheet, 'B', first, row, (rules += 1));
   }
 
   const lastRow = row;
-  sheet.autoFilter = `A1:G${lastRow}`;
+  sheet.autoFilter = `A1:E${lastRow}`;
 
   // SUBTOTAL skips other SUBTOTALs, so the sections aren't counted twice
   writeTotalRow(sheet, lastRow + 2, null, 'Grand total', 2, lastRow, rows);
@@ -120,7 +105,7 @@ function addMonthSheet(
 function writeTotalRow(
   sheet: ExcelJS.Worksheet,
   row: number,
-  account: string | null,
+  activity: string | null,
   label: string,
   first: number,
   last: number,
@@ -129,12 +114,10 @@ function writeTotalRow(
   // SUBTOTAL ignores rows hidden by the filter, so totals follow it
   const total = writeRow(sheet, row, [
     null,
-    account,
-    null,
-    null,
+    activity,
     label,
-    { formula: `SUBTOTAL(109,F${first}:F${last})`, result: sum(rows, 'income') },
-    { formula: `SUBTOTAL(109,G${first}:G${last})`, result: sum(rows, 'expense') },
+    { formula: `SUBTOTAL(109,D${first}:D${last})`, result: sum(rows, 'income') },
+    { formula: `SUBTOTAL(109,E${first}:E${last})`, result: sum(rows, 'expense') },
   ]);
 
   total.font = { bold: true };
@@ -145,8 +128,8 @@ function writeRow(sheet: ExcelJS.Worksheet, rowNumber: number, values: ExcelJS.C
   const row = sheet.getRow(rowNumber);
   row.values = values;
   row.getCell(1).numFmt = DATE_FORMAT;
-  row.getCell(6).numFmt = MONEY_FORMAT;
-  row.getCell(7).numFmt = MONEY_FORMAT;
+  row.getCell(4).numFmt = MONEY_FORMAT;
+  row.getCell(5).numFmt = MONEY_FORMAT;
   return row;
 }
 
@@ -174,15 +157,15 @@ function hideRepeats(
 
 function fillSummary(
   sheet: ExcelJS.Worksheet,
-  accounts: ExportAccount[],
+  activities: ExportActivity[],
   months: Map<string, ExportTransaction[]>,
   subtotalRows: Map<string, SubtotalRows>,
 ) {
-  const firstAccountCol = 2;
-  const totalCol = firstAccountCol + accounts.length;
+  const firstActivityCol = 2;
+  const totalCol = firstActivityCol + activities.length;
   const closingCol = totalCol + 1;
 
-  sheet.getRow(1).values = ['Month', ...accounts.map((a) => a.name), 'Total', 'Closing balance'];
+  sheet.getRow(1).values = ['Month', ...activities.map((a) => a.name), 'Total', 'Closing balance'];
   sheet.getRow(1).font = { bold: true };
   sheet.getColumn(1).width = 12;
   for (let col = 2; col <= closingCol; col++) {
@@ -201,20 +184,20 @@ function fillSummary(
 
     sheet.getCell(row, 1).value = month;
 
-    accounts.forEach((account, i) => {
-      const own = rows.filter((t) => t.accountId === account.id);
+    activities.forEach((activity, i) => {
+      const own = rows.filter((t) => t.activityId === activity.id);
       const balance = sum(own, 'income') - sum(own, 'expense');
-      const subtotal = subtotalRows.get(month)?.get(account.id);
+      const subtotal = subtotalRows.get(month)?.get(activity.id);
 
-      sheet.getCell(row, firstAccountCol + i).value = subtotal
-        ? { formula: `'${month}'!F${subtotal}-'${month}'!G${subtotal}`, result: balance }
+      sheet.getCell(row, firstActivityCol + i).value = subtotal
+        ? { formula: `'${month}'!D${subtotal}-'${month}'!E${subtotal}`, result: balance }
         : 0;
       monthTotal += balance;
     });
 
     closing += monthTotal;
     sheet.getCell(row, totalCol).value = {
-      formula: `SUM(${letter(firstAccountCol)}${row}:${letter(totalCol - 1)}${row})`,
+      formula: `SUM(${letter(firstActivityCol)}${row}:${letter(totalCol - 1)}${row})`,
       result: monthTotal,
     };
     sheet.getCell(row, closingCol).value = {

@@ -5,6 +5,7 @@ import type { buildLedgerRepository } from './ledger.repository.js';
 import type { AddTransactionBody, UpdateTransactionBody } from '@compta/contracts';
 
 type LedgerRepository = ReturnType<typeof buildLedgerRepository>;
+type Labels = Pick<AddTransactionBody, 'type' | 'categoryId' | 'activityId'>;
 
 export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerRepository) {
   async function lockWallet(userId: string, walletId: string, tx: DbTransaction) {
@@ -17,15 +18,15 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
 
   async function findCategoryAccount(
     userId: string,
-    entryId: string,
-    { categoryId, type }: AddTransactionBody,
+    usedById: string | null,
+    { categoryId, type }: Labels,
     tx: DbTransaction,
   ) {
     if (categoryId === null) {
       return await ledgerRepository.getBuiltInAccount(`uncategorized_${type}`, userId, tx);
     }
 
-    const category = await ledgerRepository.findCategory(categoryId, type, userId, entryId, tx);
+    const category = await ledgerRepository.findCategory(categoryId, type, userId, usedById, tx);
 
     if (!category) {
       throw new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND');
@@ -36,13 +37,13 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
 
   async function checkActivity(
     userId: string,
-    entryId: string,
-    { activityId }: AddTransactionBody,
+    usedById: string | null,
+    { activityId }: Labels,
     tx: DbTransaction,
   ) {
     if (activityId === null) return;
 
-    const activity = await ledgerRepository.findActivity(activityId, userId, entryId, tx);
+    const activity = await ledgerRepository.findActivity(activityId, userId, usedById, tx);
 
     if (!activity) {
       throw new NotFoundError('Activity not found', 'ACTIVITY_NOT_FOUND');
@@ -67,20 +68,47 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     );
   }
 
+  async function createEntry(
+    userId: string,
+    data: AddTransactionBody,
+    scheduledPaymentId: string | null,
+    tx: DbTransaction,
+  ) {
+    const { accountId, date, description } = data;
+    await lockWallet(userId, accountId, tx);
+
+    const category = await findCategoryAccount(userId, scheduledPaymentId, data, tx);
+    await checkActivity(userId, scheduledPaymentId, data, tx);
+
+    const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
+    await createLines(userId, entry.id, category.id, data, tx);
+
+    return entry;
+  }
+
   return {
     async createTransaction(userId: string, data: AddTransactionBody) {
-      const { date, description } = data;
+      return await db.transaction((tx) => createEntry(userId, data, null, tx));
+    },
 
-      return await db.transaction(async (tx) => {
-        await lockWallet(userId, data.accountId, tx);
+    /** Part of the caller's transaction, so that the payment and its entry are saved together. */
+    async createScheduledExpense(
+      userId: string,
+      scheduledPaymentId: string,
+      data: Omit<AddTransactionBody, 'type'>,
+      tx: DbTransaction,
+    ) {
+      return await createEntry(userId, { ...data, type: 'expense' }, scheduledPaymentId, tx);
+    },
 
-        const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
-        const category = await findCategoryAccount(userId, entry.id, data, tx);
-        await checkActivity(userId, entry.id, data, tx);
-        await createLines(userId, entry.id, category.id, data, tx);
-
-        return entry;
-      });
+    async checkLabels(
+      userId: string,
+      labels: Labels,
+      scheduledPaymentId: string | null,
+      tx: DbTransaction,
+    ) {
+      await findCategoryAccount(userId, scheduledPaymentId, labels, tx);
+      await checkActivity(userId, scheduledPaymentId, labels, tx);
     },
 
     async updateTransaction(userId: string, transactionId: string, data: UpdateTransactionBody) {

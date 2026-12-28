@@ -98,7 +98,7 @@ describe('ledger.service', () => {
         CATEGORY_ID,
         'expense',
         USER_ID,
-        ENTRY_ID,
+        null,
         tx,
       );
       expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(lines(-1000, CATEGORY_ID), tx);
@@ -120,7 +120,7 @@ describe('ledger.service', () => {
 
       await service.createTransaction(USER_ID, { ...transaction, activityId: ACTIVITY_ID });
 
-      expect(repository.findActivity).toHaveBeenCalledWith(ACTIVITY_ID, USER_ID, ENTRY_ID, tx);
+      expect(repository.findActivity).toHaveBeenCalledWith(ACTIVITY_ID, USER_ID, null, tx);
       expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(
         lines(-1000, UNCATEGORIZED_ID, ACTIVITY_ID),
         tx,

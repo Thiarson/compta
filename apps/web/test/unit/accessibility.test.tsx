@@ -8,6 +8,7 @@ import {
   apiUrl,
   authPayload,
   mockDashboardApi,
+  mockScheduledPayments,
   mockSession,
   unverifiedUser,
   validationError,
@@ -76,6 +77,27 @@ const pages: [string, string, () => void, string][] = [
       server.use(http.get(apiUrl('/activities/report'), () => HttpResponse.json([])));
     },
     'Result',
+  ],
+  [
+    'upcoming',
+    '/upcoming',
+    () => {
+      mockDashboardApi({ accounts });
+      mockScheduledPayments([
+        {
+          id: 'p1',
+          name: 'Internet',
+          amount: 95_000,
+          isApproximate: true,
+          repeat: 'monthly',
+          dueDate: '2025-06-10',
+          dueDay: 10,
+          categoryId: null,
+          activityId: null,
+        },
+      ]);
+    },
+    'To pay in the next 30 days',
   ],
   ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
 ];

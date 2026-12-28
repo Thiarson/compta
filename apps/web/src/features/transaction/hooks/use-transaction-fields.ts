@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { parseAmount } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
 import type { Activity } from '@/features/activity/activity.hooks';
@@ -21,11 +22,10 @@ export function useTransactionFields({
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [touched, setTouched] = useState(false);
 
-  const parsedAmount = Number(amount);
-  const isAmountValid = amount.trim() !== '' && Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const parsedAmount = parseAmount(amount);
   const trimmedDescription = description.trim();
   const isDescriptionValid = trimmedDescription.length !== 1;
-  const isValid = isAmountValid && isDescriptionValid;
+  const hasErrors = touched && (parsedAmount === null || !isDescriptionValid);
 
   // An archived category or activity is only offered to the transaction that already has it.
   const availableCategories = categories.filter(
@@ -52,13 +52,13 @@ export function useTransactionFields({
 
   function validate() {
     setTouched(true);
-    if (!isValid) return null;
+    if (parsedAmount === null || !isDescriptionValid) return null;
 
     return {
       type,
       categoryId,
       activityId,
-      amount: Math.round(parsedAmount),
+      amount: parsedAmount,
       description: trimmedDescription || (type === 'income' ? m.income() : m.expense()),
     };
   }
@@ -77,10 +77,10 @@ export function useTransactionFields({
       setAmount,
       description,
       setDescription,
-      showAmountError: touched && !isAmountValid,
+      showAmountError: touched && parsedAmount === null,
       showDescriptionError: touched && !isDescriptionValid,
     },
-    hasErrors: touched && !isValid,
+    hasErrors,
     validate,
     reset,
   };

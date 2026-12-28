@@ -1,12 +1,4 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { TransactionFormFields } from '@/features/transaction/components/transaction-form-fields';
 import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
 import { m } from '@/paraglide/messages';
@@ -43,23 +35,16 @@ export function AddTransactionDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{m.transaction_add()}</DialogTitle>
-            <DialogDescription>{m.transaction_add_description()}</DialogDescription>
-          </DialogHeader>
-
-          <TransactionFormFields {...fields} />
-
-          <DialogFooter showCloseButton>
-            <Button type="submit" disabled={isSubmitDisabled}>
-              {m.transaction_add()}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={m.transaction_add()}
+      description={m.transaction_add_description()}
+      submitLabel={m.transaction_add()}
+      isSubmitDisabled={isSubmitDisabled}
+      onSubmit={handleSubmit}
+    >
+      <TransactionFormFields {...fields} />
+    </FormDialog>
   );
 }

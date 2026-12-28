@@ -3,13 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
-import {
-  createAccount,
-  createActivity,
-  createCategory,
-  createTransaction,
-  listAccounts,
-} from '../helpers/data.js';
+import { createAccount, createActivity, createTransaction, listAccounts } from '../helpers/data.js';
+
+function summaryHeader(workbook: ExcelJS.Workbook) {
+  return (workbook.getWorksheet('Summary')!.getRow(1).values as ExcelJS.CellValue[]).slice(1);
+}
 
 describe('export', () => {
   const ctx = setupTestApp();
@@ -67,41 +65,60 @@ describe('export', () => {
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Summary', '2026-01']);
   });
 
-  it('names the category of each transaction, archived or not', async () => {
+  it('has one section per activity, then the transactions without one', async () => {
     const alice = await registerUser(ctx.app, { username: 'alice' });
     const [personal] = await listAccounts(ctx.app, alice.headers);
-    const { id: categoryId } = await createCategory(ctx.app, alice.headers, { name: 'Food' });
-    await createTransaction(ctx.app, alice.headers, personal.id, { categoryId });
+    const savings = await createAccount(ctx.app, alice.headers, 'Savings');
+    const garden = await createActivity(ctx.app, alice.headers, { name: 'Garden' });
     await createTransaction(ctx.app, alice.headers, personal.id);
-    await call(ctx.app, {
-      method: 'DELETE',
-      url: `${API}/categories/${categoryId}`,
-      headers: alice.headers,
-    });
+    await createTransaction(ctx.app, alice.headers, personal.id, { activityId: garden.id });
+    await createTransaction(ctx.app, alice.headers, savings.id, { activityId: garden.id });
 
-    const sheet = (await load(await download(alice.headers))).getWorksheet('2026-01')!;
+    const workbook = await load(await download(alice.headers));
 
-    expect(['C1', 'C2', 'C3'].map((cell) => sheet.getCell(cell).value)).toEqual([
-      'Category',
-      'Food',
-      'Uncategorized',
+    const sheet = workbook.getWorksheet('2026-01')!;
+    expect(sheet.getRow(1).values).toEqual([
+      undefined,
+      'Date',
+      'Activity',
+      'Description',
+      'Income',
+      'Expense',
+    ]);
+    expect([2, 3, 4, 5, 6].map((n) => sheet.getCell(`B${n}`).value)).toEqual([
+      'Garden',
+      'Garden',
+      'Garden',
+      'No activity',
+      'No activity',
+    ]);
+    expect(summaryHeader(workbook)).toEqual([
+      'Month',
+      'Garden',
+      'No activity',
+      'Total',
+      'Closing balance',
     ]);
   });
 
-  it('names the activity of each transaction', async () => {
+  it('has only the activities with transactions, archived or not', async () => {
     const alice = await registerUser(ctx.app, { username: 'alice' });
     const [personal] = await listAccounts(ctx.app, alice.headers);
-    const { id: activityId } = await createActivity(ctx.app, alice.headers, { name: 'Garden' });
-    await createTransaction(ctx.app, alice.headers, personal.id, { activityId });
-    await createTransaction(ctx.app, alice.headers, personal.id);
+    const parent = await createActivity(ctx.app, alice.headers, { name: 'Home' });
+    const garden = await createActivity(ctx.app, alice.headers, {
+      name: 'Garden',
+      parentId: parent.id,
+    });
+    await createTransaction(ctx.app, alice.headers, personal.id, { activityId: garden.id });
+    await call(ctx.app, {
+      method: 'DELETE',
+      url: `${API}/activities/${garden.id}`,
+      headers: alice.headers,
+    });
 
-    const sheet = (await load(await download(alice.headers))).getWorksheet('2026-01')!;
+    const workbook = await load(await download(alice.headers));
 
-    expect(['D1', 'D2', 'D3'].map((cell) => sheet.getCell(cell).value)).toEqual([
-      'Activity',
-      'Garden',
-      null,
-    ]);
+    expect(summaryHeader(workbook)).toEqual(['Month', 'Garden', 'Total', 'Closing balance']);
   });
 
   it('leaves out a deleted account and its transactions', async () => {
@@ -119,6 +136,5 @@ describe('export', () => {
     const workbook = await load(await download(alice.headers));
 
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Summary', '2026-01']);
-    expect(workbook.getWorksheet('Summary')!.getRow(1).values).not.toContain('Savings');
   });
 });

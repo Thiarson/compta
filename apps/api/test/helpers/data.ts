@@ -1,6 +1,11 @@
 import { API, call } from './api.js';
 
-import type { AllActivitiesResponse, AllCategoriesResponse } from '@compta/contracts';
+import type {
+  AllActivitiesResponse,
+  AllCategoriesResponse,
+  AllScheduledPaymentsResponse,
+  CreateScheduledPaymentBody,
+} from '@compta/contracts';
 import type { TestApp } from './app.js';
 
 type Headers = Record<string, string>;
@@ -96,4 +101,36 @@ export async function createTransaction(
     amount: number;
     date: string;
   };
+}
+
+export function buildScheduledPaymentPayload(
+  overrides: Partial<CreateScheduledPaymentBody> = {},
+): CreateScheduledPaymentBody {
+  return {
+    name: 'Internet',
+    amount: 95_000,
+    isApproximate: false,
+    repeat: 'monthly',
+    dueDate: '2026-01-31',
+    categoryId: null,
+    activityId: null,
+    ...overrides,
+  };
+}
+
+export async function createScheduledPayment(
+  app: TestApp,
+  headers: Headers,
+  overrides: Partial<CreateScheduledPaymentBody> = {},
+) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/scheduled-payments`,
+    headers,
+    payload: buildScheduledPaymentPayload(overrides),
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createScheduledPayment failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllScheduledPaymentsResponse[number];
 }

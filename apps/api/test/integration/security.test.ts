@@ -3,6 +3,7 @@ import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
 import {
+  buildScheduledPaymentPayload,
   buildTransactionPayload,
   createAccount,
   createTransaction,
@@ -36,6 +37,23 @@ const PROTECTED_ROUTES = [
     payload: buildTransactionPayload(SOME_ID),
   },
   { method: 'DELETE', url: `${API}/transactions/${SOME_ID}` },
+  { method: 'GET', url: `${API}/scheduled-payments` },
+  {
+    method: 'POST',
+    url: `${API}/scheduled-payments`,
+    payload: buildScheduledPaymentPayload(),
+  },
+  {
+    method: 'PUT',
+    url: `${API}/scheduled-payments/${SOME_ID}`,
+    payload: buildScheduledPaymentPayload(),
+  },
+  { method: 'DELETE', url: `${API}/scheduled-payments/${SOME_ID}` },
+  {
+    method: 'POST',
+    url: `${API}/scheduled-payments/${SOME_ID}/pay`,
+    payload: { accountId: SOME_ID, amount: 100, date: '2026-01-15', dueDate: '2026-01-15' },
+  },
   { method: 'GET', url: `${API}/export` },
 ] as const;
 

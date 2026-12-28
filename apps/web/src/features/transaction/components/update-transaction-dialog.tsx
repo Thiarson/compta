@@ -1,13 +1,4 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { FieldError } from '@/components/ui/field';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { TransactionFormFields } from '@/features/transaction/components/transaction-form-fields';
 import { useUpdateTransactionForm } from '@/features/transaction/hooks/use-update-transaction-form';
 import { errorMessage } from '@/lib/api-error';
@@ -36,25 +27,17 @@ export function UpdateTransactionDialog({
   });
 
   return (
-    <Dialog open={transaction !== null} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{m.transaction_edit()}</DialogTitle>
-            <DialogDescription>{m.transaction_edit_description()}</DialogDescription>
-          </DialogHeader>
-
-          <TransactionFormFields {...fields} />
-
-          {error && <FieldError>{errorMessage(error)}</FieldError>}
-
-          <DialogFooter showCloseButton>
-            <Button type="submit" disabled={isSubmitDisabled}>
-              {isPending ? m.saving() : m.save()}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={transaction !== null}
+      onOpenChange={onOpenChange}
+      title={m.transaction_edit()}
+      description={m.transaction_edit_description()}
+      submitLabel={isPending ? m.saving() : m.save()}
+      isSubmitDisabled={isSubmitDisabled}
+      error={error && errorMessage(error)}
+      onSubmit={handleSubmit}
+    >
+      <TransactionFormFields {...fields} />
+    </FormDialog>
   );
 }
