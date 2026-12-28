@@ -14,12 +14,15 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
-import { AddAccountDialog } from '@/features/account/components/add-account-dialog';
+import { AccountDialog } from '@/features/account/components/account-dialog';
 import { DeleteAccountDialog } from '@/features/account/components/delete-account-dialog';
 import { useAccountSwitcher } from '@/features/account/hooks/use-account-switcher';
 import { cn, formatCurrency } from '@/lib/utils';
-import { ChevronsUpDownIcon, PlusIcon, Trash2Icon, WalletIcon } from 'lucide-react';
+import { ChevronsUpDownIcon, PencilIcon, PlusIcon, Trash2Icon, WalletIcon } from 'lucide-react';
 import { m } from '@/paraglide/messages';
+
+const accountActionClassName =
+  'text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/account-item:opacity-100 focus-visible:opacity-100';
 
 function Balance({ amount }: { amount: number }) {
   return (
@@ -35,10 +38,8 @@ export function AccountSwitcher() {
     accounts,
     activeAccount,
     balances,
-    addAccountKey,
-    addAccountOpen,
-    setAddAccountOpen,
-    openAddAccount,
+    formDialog,
+    requestEdit,
     deleteTarget,
     requestDelete,
     handleDeleteOpenChange,
@@ -71,7 +72,7 @@ export function AccountSwitcher() {
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">
-                {activeAccount?.category ?? m.account_add_first()}
+                {activeAccount?.name ?? m.account_add_first()}
               </span>
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
@@ -91,7 +92,7 @@ export function AccountSwitcher() {
                     </DropdownMenuLabel>
                   ) : (
                     <>
-                      <DropdownMenuLabel className="flex justify-between gap-4 pr-10 pl-2 text-sm text-foreground">
+                      <DropdownMenuLabel className="flex justify-between gap-4 pr-18 pl-2 text-sm text-foreground">
                         <span>{m.total()}</span>
                         <Balance amount={total} />
                       </DropdownMenuLabel>
@@ -107,14 +108,23 @@ export function AccountSwitcher() {
                       <div className="flex size-6 items-center justify-center rounded-md border">
                         <WalletIcon className="size-4" />
                       </div>
-                      <span className="flex-1 truncate">{account.category}</span>
+                      <span className="flex-1 truncate">{account.name}</span>
                       {balances && <Balance amount={balances.byAccountId.get(account.id) ?? 0} />}
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className={accountActionClassName}
+                        aria-label={m.account_edit_named({ name: account.name })}
+                        onClick={(event) => requestEdit(event, account)}
+                      >
+                        <PencilIcon />
+                      </Button>
                       {canDelete && (
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          className="text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/account-item:opacity-100 hover:text-destructive focus-visible:opacity-100"
-                          aria-label={m.account_delete_named({ name: account.category })}
+                          className={cn(accountActionClassName, 'hover:text-destructive')}
+                          aria-label={m.account_delete_named({ name: account.name })}
                           onClick={(event) => requestDelete(event, account)}
                         >
                           <Trash2Icon />
@@ -127,7 +137,7 @@ export function AccountSwitcher() {
               </>
             )}
             <DropdownMenuGroup>
-              <DropdownMenuItem className="gap-2 p-2" onClick={openAddAccount}>
+              <DropdownMenuItem className="gap-2 p-2" onClick={() => formDialog.show()}>
                 <div className="flex size-6 items-center justify-center rounded-md border bg-transparent">
                   <PlusIcon className="size-4" />
                 </div>
@@ -137,10 +147,11 @@ export function AccountSwitcher() {
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
-      <AddAccountDialog
-        key={addAccountKey}
-        open={addAccountOpen}
-        onOpenChange={setAddAccountOpen}
+      <AccountDialog
+        key={formDialog.key}
+        account={formDialog.item}
+        open={formDialog.open}
+        onOpenChange={formDialog.setOpen}
         onCreated={selectAccount}
       />
       <DeleteAccountDialog

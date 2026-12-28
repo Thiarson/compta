@@ -1,25 +1,43 @@
 import { API, call } from './api.js';
 
+import type { AllCategoriesResponse } from '@compta/contracts';
 import type { TestApp } from './app.js';
 
 type Headers = Record<string, string>;
 
 export async function listAccounts(app: TestApp, headers: Headers) {
   const res = await call(app, { method: 'GET', url: `${API}/accounts`, headers });
-  return res.json() as { id: string; category: string }[];
+  return res.json() as { id: string; name: string }[];
 }
 
-export async function createAccount(app: TestApp, headers: Headers, category = 'Savings') {
+export async function createAccount(app: TestApp, headers: Headers, name = 'Savings') {
   const res = await call(app, {
     method: 'POST',
     url: `${API}/accounts`,
     headers,
-    payload: { category },
+    payload: { name },
   });
   if (res.statusCode !== 201) {
     throw new Error(`createAccount failed: ${res.statusCode} ${res.body}`);
   }
-  return res.json() as { id: string; category: string };
+  return res.json() as { id: string; name: string };
+}
+
+export async function createCategory(
+  app: TestApp,
+  headers: Headers,
+  overrides: { name?: string; type?: 'income' | 'expense' } = {},
+) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/categories`,
+    headers,
+    payload: { name: 'Food', type: 'expense', ...overrides },
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createCategory failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllCategoriesResponse[number];
 }
 
 export function buildTransactionPayload(
@@ -28,6 +46,7 @@ export function buildTransactionPayload(
 ) {
   return {
     accountId,
+    categoryId: null,
     type: 'expense',
     amount: 1500,
     description: 'Groceries',
@@ -51,5 +70,11 @@ export async function createTransaction(
   if (res.statusCode !== 201) {
     throw new Error(`createTransaction failed: ${res.statusCode} ${res.body}`);
   }
-  return res.json() as { id: string; accountId: string; amount: number; date: string };
+  return res.json() as {
+    id: string;
+    accountId: string;
+    categoryId: string | null;
+    amount: number;
+    date: string;
+  };
 }

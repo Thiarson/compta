@@ -1,29 +1,33 @@
 import { useState } from 'react';
 
 import { useActiveAccount } from '@/features/account/hooks/use-active-account';
+import { useCategories } from '@/features/category/category.hooks';
+import { ALL_CATEGORIES } from '@/features/category/category.utils';
+import { useDashboardPeriod } from '@/features/dashboard/hooks/use-dashboard-period';
 import { useCreateTransaction, useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   balanceOf,
   isInPeriod,
-  shiftDate,
   summarizeTransactions,
 } from '@/features/transaction/transaction.utils';
 import { toastApiError } from '@/lib/api-error';
 import { toIsoDate } from '@/lib/utils';
 
-import type { Period, TypeFilter } from '@/features/transaction/transaction.utils';
+import type { TypeFilter } from '@/features/transaction/transaction.utils';
 import type { AddTransactionBody } from '@compta/contracts';
 
 export function useDashboard() {
   const { accountsQuery, activeAccount: currentAccount } = useActiveAccount();
   const transactionsQuery = useTransactions();
+  const categoriesQuery = useCategories();
   const { mutate: createTransaction } = useCreateTransaction();
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [period, setPeriod] = useState<Period>('month');
+  const { selectedDate, period, ...periodActions } = useDashboardPeriod();
   const [type, setType] = useState<TypeFilter>('all');
+  const [categoryId, setCategoryId] = useState<string | null>(ALL_CATEGORIES);
 
-  const isPending = accountsQuery.isPending || transactionsQuery.isPending;
-  const isError = accountsQuery.isError || transactionsQuery.isError;
+  const queries = [accountsQuery, transactionsQuery, categoriesQuery];
+  const isPending = queries.some((query) => query.isPending);
+  const isError = queries.some((query) => query.isError);
   const activeAccount = isPending || isError ? undefined : currentAccount;
 
   const transactions = activeAccount
@@ -44,6 +48,7 @@ export function useDashboard() {
   );
   const listedTransactions = periodTransactions
     .filter((transaction) => type === 'all' || transaction.type === type)
+    .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || Number(b.type === 'income') - Number(a.type === 'income'),
@@ -53,19 +58,14 @@ export function useDashboard() {
   const isCurrentPeriod = isInPeriod(toIsoDate(today), period, selectedDate);
   const entryDate = period !== 'day' && isCurrentPeriod ? today : selectedDate;
 
-  function selectDay(date: Date) {
-    setSelectedDate(date);
-    setPeriod('day');
-  }
-
-  // Only reachable from the arrows, which "All time" doesn't have.
-  function stepPeriod(step: 1 | -1) {
-    if (period !== 'all') setSelectedDate(shiftDate(selectedDate, period, step));
+  // Categories have a type, so the chosen one may not fit the new filter.
+  function changeType(next: TypeFilter) {
+    setType(next);
+    setCategoryId(ALL_CATEGORIES);
   }
 
   function retry() {
-    if (accountsQuery.isError) accountsQuery.refetch();
-    if (transactionsQuery.isError) transactionsQuery.refetch();
+    for (const query of queries) if (query.isError) query.refetch();
   }
 
   // The dialog closes on submit, so a failure can only be reported as a toast.
@@ -85,14 +85,14 @@ export function useDashboard() {
     summary: { balance: summarizeTransactions(transactions).balance, income, expense },
     totalBalance,
     selectedDate,
-    selectDay,
     period,
-    setPeriod,
-    stepPeriod,
+    ...periodActions,
     isCurrentPeriod,
-    goToCurrentPeriod: () => setSelectedDate(new Date()),
     type,
-    setType,
+    setType: changeType,
+    categories: categoriesQuery.data ?? [],
+    categoryId,
+    setCategoryId,
     listedTransactions,
     entryIsoDate: toIsoDate(entryDate),
     addTransaction,

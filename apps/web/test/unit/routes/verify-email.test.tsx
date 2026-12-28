@@ -6,6 +6,7 @@ import {
   apiError,
   apiUrl,
   mockAccounts,
+  mockCategories,
   mockSession,
   mockTransactions,
   unverifiedUser,
@@ -94,8 +95,9 @@ describe('/verify-email without a token', () => {
 
   it('sends an already verified user on to the redirect target', async () => {
     mockSession(verifiedUser);
-    mockAccounts([{ id: 'a1', category: 'Cash' }]);
+    mockAccounts([{ id: 'a1', name: 'Cash' }]);
     mockTransactions();
+    mockCategories();
 
     const { router } = await renderApp('/verify-email?redirect=/accounts/a1');
 

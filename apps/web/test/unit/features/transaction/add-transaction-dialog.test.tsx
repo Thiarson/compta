@@ -6,6 +6,11 @@ import { AddTransactionDialog } from '@/features/transaction/components/add-tran
 
 afterEach(() => vi.useRealTimers());
 
+const categories = [
+  { id: 'c1', name: 'Food', type: 'expense' as const, isArchived: false },
+  { id: 'c2', name: 'Fares', type: 'income' as const, isArchived: false },
+];
+
 function setup(props: Partial<React.ComponentProps<typeof AddTransactionDialog>> = {}) {
   const onSubmit = vi.fn();
   const onOpenChange = vi.fn();
@@ -16,6 +21,7 @@ function setup(props: Partial<React.ComponentProps<typeof AddTransactionDialog>>
       defaultAccountId="a1"
       onSubmit={onSubmit}
       defaultDate="2025-06-15"
+      categories={categories}
       {...props}
     />
   );
@@ -45,6 +51,7 @@ describe('AddTransactionDialog', () => {
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
       accountId: 'a1',
+      categoryId: null,
       type: 'expense',
       amount: 2500,
       description: 'Groceries',
@@ -56,13 +63,31 @@ describe('AddTransactionDialog', () => {
   it('can record an income', async () => {
     const { user, onSubmit } = setup();
 
-    await user.click(screen.getByRole('combobox'));
+    await user.click(screen.getByLabelText('Type'));
     await user.click(await screen.findByRole('option', { name: 'Income' }));
     await user.type(amountField(), '10000');
     await user.click(submit());
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'income', amount: 10000 }),
+    );
+  });
+
+  it('records the chosen category, forgetting it when the type changes', async () => {
+    const { user, onSubmit } = setup();
+    await user.type(amountField(), '100');
+    await user.click(screen.getByLabelText('Category'));
+    expect(screen.queryByRole('option', { name: 'Fares' })).toBeNull();
+    await user.click(await screen.findByRole('option', { name: 'Food' }));
+
+    await user.click(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: 'c1' }));
+
+    await user.click(screen.getByLabelText('Type'));
+    await user.click(await screen.findByRole('option', { name: 'Income' }));
+    await user.click(submit());
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'income', categoryId: null }),
     );
   });
 
@@ -73,7 +98,7 @@ describe('AddTransactionDialog', () => {
     const { user, onSubmit } = setup();
 
     if (type === 'income') {
-      await user.click(screen.getByRole('combobox'));
+      await user.click(screen.getByLabelText('Type'));
       await user.click(await screen.findByRole('option', { name: 'Income' }));
     }
     await user.type(amountField(), '100');

@@ -9,6 +9,7 @@ import {
   authPayload,
   createGate,
   mockAccounts,
+  mockCategories,
   mockTransactions,
   validationError,
   verifiedUser,
@@ -40,8 +41,9 @@ describe('LoginForm', () => {
         return HttpResponse.json(authPayload(verifiedUser));
       }),
     );
-    mockAccounts([{ id: 'a1', category: 'Cash' }]);
+    mockAccounts([{ id: 'a1', name: 'Cash' }]);
     mockTransactions();
+    mockCategories();
     const { router } = await renderApp('/login?redirect=/accounts/a1');
 
     await submitLogin();
@@ -63,6 +65,7 @@ describe('LoginForm', () => {
     );
     mockAccounts([]);
     mockTransactions();
+    mockCategories();
     await renderApp('/login');
 
     await submitLogin();

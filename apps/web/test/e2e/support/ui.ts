@@ -38,13 +38,23 @@ export async function addTransaction(
     type = 'expense',
     amount,
     description,
-  }: { type?: 'income' | 'expense'; amount: number; description: string },
+    category,
+  }: {
+    type?: 'income' | 'expense';
+    amount: number;
+    description: string;
+    category?: string;
+  },
 ) {
   await page.getByRole('button', { name: 'Add transaction' }).click();
   const dialog = page.getByRole('dialog');
   if (type === 'income') {
-    await dialog.getByRole('combobox').click();
+    await dialog.getByLabel('Type').click();
     await page.getByRole('option', { name: 'Income' }).click();
+  }
+  if (category) {
+    await dialog.getByLabel('Category').click();
+    await page.getByRole('option', { name: category }).click();
   }
   await dialog.getByLabel('Amount (Ar)').fill(String(amount));
   await dialog.getByLabel('Description').fill(description);

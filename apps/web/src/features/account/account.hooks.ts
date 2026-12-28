@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { accountApi } from './account.api';
 
-import type { AllAccountsResponse } from '@compta/contracts';
+import type { AllAccountsResponse, UpdateAccountBody } from '@compta/contracts';
 
 export type Account = AllAccountsResponse[number];
 
@@ -24,6 +24,16 @@ export function useCreateAccount() {
   return useMutation({
     mutationFn: accountApi.createNewAccount,
     // returned so the mutation stays pending until the list is refetched
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
+  });
+}
+
+export function useUpdateAccount() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateAccountBody }) =>
+      accountApi.updateAccount(id, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
   });
 }

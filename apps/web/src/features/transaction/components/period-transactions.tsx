@@ -2,10 +2,12 @@ import { ReceiptTextIcon } from 'lucide-react';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { CategorySelect } from '@/features/category/components/category-select';
 import { TransactionTable } from '@/features/transaction/components/transaction-table';
 import { describeCount, groupTransactions } from '@/features/transaction/transaction.utils';
 import { m } from '@/paraglide/messages';
 
+import type { Category } from '@/features/category/category.hooks';
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 import type { Period, TypeFilter } from '@/features/transaction/transaction.utils';
 
@@ -20,6 +22,9 @@ export function PeriodTransactions({
   period,
   type,
   onTypeChange,
+  categories,
+  categoryId,
+  onCategoryChange,
   transactions,
   emptyMessage,
   onUpdate,
@@ -29,6 +34,9 @@ export function PeriodTransactions({
   period: Period;
   type: TypeFilter;
   onTypeChange: (type: TypeFilter) => void;
+  categories: Category[];
+  categoryId: string | null;
+  onCategoryChange: (categoryId: string | null) => void;
   transactions: Transaction[];
   emptyMessage: string;
   onUpdate: (transaction: Transaction) => void;
@@ -41,17 +49,28 @@ export function PeriodTransactions({
           <CardTitle>{title}</CardTitle>
           <CardDescription>{describeCount(transactions.length, type)}</CardDescription>
         </div>
-        <SegmentedControl
-          label={m.transaction_type()}
-          options={types.map(({ value, label }) => ({ value, label: label() }))}
-          value={type}
-          onValueChange={onTypeChange}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <CategorySelect
+            withAll
+            size="sm"
+            aria-label={m.category()}
+            categories={categories.filter((category) => type === 'all' || category.type === type)}
+            value={categoryId}
+            onValueChange={onCategoryChange}
+          />
+          <SegmentedControl
+            label={m.transaction_type()}
+            options={types.map(({ value, label }) => ({ value, label: label() }))}
+            value={type}
+            onValueChange={onTypeChange}
+          />
+        </div>
       </CardHeader>
       <CardContent>
         {transactions.length > 0 ? (
           <TransactionTable
             groups={groupTransactions(transactions, period)}
+            categories={categories}
             // a month's heading doesn't say which day a row is from
             showDates={period === 'year' || period === 'all'}
             onUpdate={onUpdate}

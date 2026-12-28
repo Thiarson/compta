@@ -8,6 +8,9 @@ import type {
   CreateAccountResponse,
   DeleteAccountParams,
   DeleteAccountResponse,
+  UpdateAccountBody,
+  UpdateAccountParams,
+  UpdateAccountResponse,
 } from '@compta/contracts';
 
 type AccountsService = ReturnType<typeof buildAccountsService>;
@@ -19,6 +22,12 @@ export interface AllAccountsRoute {
 export interface CreateAccountRoute {
   Body: CreateAccountBody;
   Reply: CreateAccountResponse;
+}
+
+export interface UpdateAccountRoute {
+  Params: UpdateAccountParams;
+  Body: UpdateAccountBody;
+  Reply: UpdateAccountResponse;
 }
 
 export interface DeleteAccountRoute {
@@ -45,12 +54,24 @@ export function buildAccountsController(accountsService: AccountsService) {
     ) {
       const userId = getUserId(request);
 
-      const newAccount = await accountsService.createNewAccount(userId, request.body.category);
+      const newAccount = await accountsService.createNewAccount(userId, request.body.name);
 
-      return reply.code(201).send({
-        id: newAccount.id,
-        category: newAccount.category,
-      });
+      return reply.code(201).send(newAccount);
+    },
+
+    async updateAccount(
+      request: FastifyRequest<UpdateAccountRoute>,
+      reply: FastifyReply<UpdateAccountRoute>,
+    ) {
+      const userId = getUserId(request);
+
+      const account = await accountsService.renameAccount(
+        userId,
+        request.params.id,
+        request.body.name,
+      );
+
+      return reply.code(200).send(account);
     },
 
     async deleteAccount(

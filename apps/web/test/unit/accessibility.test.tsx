@@ -18,14 +18,15 @@ import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
 const accounts = [
-  { id: 'a1', category: 'Cash' },
-  { id: 'a2', category: 'Bank' },
+  { id: 'a1', name: 'Cash' },
+  { id: 'a2', name: 'Bank' },
 ];
 
 const transactions = [
   {
     id: 't1',
     accountId: 'a1',
+    categoryId: null,
     type: 'income' as const,
     amount: 5000,
     description: 'Salary',
@@ -53,6 +54,16 @@ const pages: [string, string, () => void, string][] = [
   ['verify email', '/verify-email', () => mockSession(unverifiedUser), 'Verify your email'],
   ['not found', '/nope', () => mockSession(null), 'Page not found'],
   ['dashboard', '/accounts/a1', () => mockDashboardApi({ accounts, transactions }), 'Salary'],
+  [
+    'categories',
+    '/categories',
+    () =>
+      mockDashboardApi({
+        accounts,
+        categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
+      }),
+    'Groceries',
+  ],
   ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
 ];
 

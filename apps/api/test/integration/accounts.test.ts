@@ -4,7 +4,7 @@ import { accounts } from '@compta/db';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
-import { createAccount, createTransaction, listAccounts } from '../helpers/data.js';
+import { createAccount, createCategory, createTransaction, listAccounts } from '../helpers/data.js';
 import { failWritesTo, findEntry } from '../helpers/db.js';
 
 const NON_EXISTENT_ID = '00000000-0000-4000-8000-000000000000';
@@ -14,6 +14,8 @@ describe('accounts', () => {
 
   const create = (headers: Record<string, string>, payload: unknown) =>
     call(ctx.app, { method: 'POST', url: `${API}/accounts`, headers, payload: payload as object });
+  const rename = (headers: Record<string, string>, id: string, name: string) =>
+    call(ctx.app, { method: 'PUT', url: `${API}/accounts/${id}`, headers, payload: { name } });
   const remove = (headers: Record<string, string>, id: string) =>
     call(ctx.app, { method: 'DELETE', url: `${API}/accounts/${id}`, headers });
 
@@ -25,7 +27,7 @@ describe('accounts', () => {
       .orderBy(accounts.key);
 
   describe('GET /accounts', () => {
-    it('lists the default account of a new user as { id, category }', async () => {
+    it('lists the default account of a new user as { id, name }', async () => {
       const alice = await registerUser(ctx.app);
 
       const res = await call(ctx.app, {
@@ -35,7 +37,7 @@ describe('accounts', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual([{ id: expect.any(String), category: 'Personal' }]);
+      expect(res.json()).toEqual([{ id: expect.any(String), name: 'Personal' }]);
     });
 
     it("never includes other users' accounts", async () => {
@@ -64,10 +66,10 @@ describe('accounts', () => {
     it('creates an account for the current user', async () => {
       const alice = await registerUser(ctx.app);
 
-      const res = await create(alice.headers, { category: 'Savings' });
+      const res = await create(alice.headers, { name: 'Savings' });
 
       expect(res.statusCode).toBe(201);
-      expect(res.json()).toEqual({ id: expect.any(String), category: 'Savings' });
+      expect(res.json()).toEqual({ id: expect.any(String), name: 'Savings' });
       const [row] = await ctx.app.db.select().from(accounts).where(eq(accounts.id, res.json().id));
       expect(row).toMatchObject({
         userId: alice.user.id,
@@ -79,19 +81,19 @@ describe('accounts', () => {
       });
     });
 
-    it.each([2, 50])('accepts a category of %i characters', async (length) => {
+    it.each([2, 50])('accepts a name of %i characters', async (length) => {
       const alice = await registerUser(ctx.app);
 
-      const res = await create(alice.headers, { category: 'a'.repeat(length) });
+      const res = await create(alice.headers, { name: 'a'.repeat(length) });
 
       expect(res.statusCode).toBe(201);
     });
 
     it.each([
-      { name: 'a 1-character category', payload: { category: 'a' } },
-      { name: 'a 51-character category', payload: { category: 'a'.repeat(51) } },
-      { name: 'a missing category', payload: {} },
-      { name: 'an object as category', payload: { category: { name: 'Savings' } } },
+      { name: 'a 1-character name', payload: { name: 'a' } },
+      { name: 'a 51-character name', payload: { name: 'a'.repeat(51) } },
+      { name: 'a missing name', payload: {} },
+      { name: 'an object as name', payload: { name: { first: 'Savings' } } },
     ])('rejects $name', async ({ payload }) => {
       const alice = await registerUser(ctx.app);
 
@@ -107,7 +109,7 @@ describe('accounts', () => {
       const alice = await registerUser(ctx.app);
       await createAccount(ctx.app, alice.headers, 'Savings');
 
-      const res = await create(alice.headers, { category: 'Savings' });
+      const res = await create(alice.headers, { name: 'Savings' });
 
       expect(res.statusCode).toBe(201);
     });
@@ -115,10 +117,67 @@ describe('accounts', () => {
     it('rejects a name made only of spaces', async () => {
       const alice = await registerUser(ctx.app);
 
-      const res = await create(alice.headers, { category: '   ' });
+      const res = await create(alice.headers, { name: '   ' });
 
       expect(res.statusCode).toBe(400);
-      expect(JSON.stringify(res.json().details)).toContain('Account name cannot be blank');
+      expect(JSON.stringify(res.json().details)).toContain('Name cannot be blank');
+    });
+  });
+
+  describe('PUT /accounts/:id', () => {
+    it('renames the account and keeps its transactions', async () => {
+      const alice = await registerUser(ctx.app);
+      const savings = await createAccount(ctx.app, alice.headers);
+      const transaction = await createTransaction(ctx.app, alice.headers, savings.id);
+
+      const res = await rename(alice.headers, savings.id, 'Bank');
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ id: savings.id, name: 'Bank' });
+      expect(await listAccounts(ctx.app, alice.headers)).toContainEqual(res.json());
+      expect(await findEntry(ctx.app, transaction.id)).toMatchObject({ deletedAt: null });
+    });
+
+    it.each(['a', '   ', 'a'.repeat(51)])('rejects the name "%s"', async (name) => {
+      const alice = await registerUser(ctx.app);
+      const [personal] = await listAccounts(ctx.app, alice.headers);
+
+      const res = await rename(alice.headers, personal.id, name);
+
+      expect(res.statusCode).toBe(400);
+      expect(await listAccounts(ctx.app, alice.headers)).toEqual([personal]);
+    });
+
+    it("answers 404 for another user's account and leaves it intact", async () => {
+      const alice = await registerUser(ctx.app);
+      const bob = await registerUser(ctx.app, { username: 'bob' });
+      const before = await listAccounts(ctx.app, bob.headers);
+
+      const res = await rename(alice.headers, before[0].id, 'Hacked');
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().code).toBe('ACCOUNT_NOT_FOUND');
+      expect(await listAccounts(ctx.app, bob.headers)).toEqual(before);
+    });
+
+    it('answers 404 for a deleted account', async () => {
+      const alice = await registerUser(ctx.app);
+      const savings = await createAccount(ctx.app, alice.headers);
+      await remove(alice.headers, savings.id);
+
+      expect((await rename(alice.headers, savings.id, 'Bank')).statusCode).toBe(404);
+    });
+
+    it('answers 404 for a category and for built-in accounts', async () => {
+      const alice = await registerUser(ctx.app);
+      const category = await createCategory(ctx.app, alice.headers);
+      const builtIn = await findBuiltInAccounts(alice.user.id);
+
+      for (const { id } of [category, ...builtIn]) {
+        expect((await rename(alice.headers, id, 'Bank')).statusCode).toBe(404);
+      }
+
+      expect(await findBuiltInAccounts(alice.user.id)).toEqual(builtIn);
     });
   });
 

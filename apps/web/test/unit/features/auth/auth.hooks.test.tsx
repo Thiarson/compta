@@ -70,7 +70,7 @@ describe('useLogout', () => {
     setAccessToken('access-1');
     const { result, queryClient, router } = renderHookWithProviders(useLogout);
     queryClient.setQueryData(authKeys.session(), user);
-    queryClient.setQueryData(['account'], [{ id: 'a1', category: 'Cash' }]);
+    queryClient.setQueryData(['account'], [{ id: 'a1', name: 'Cash' }]);
 
     await act(() => result.current.mutateAsync());
 

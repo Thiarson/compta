@@ -1,6 +1,7 @@
-import { and, eq, exists, inArray, isNull } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, or } from 'drizzle-orm';
 import { accounts, entryLines, journalEntries } from '@compta/db';
 
+import type { TransactionType } from '@compta/contracts';
 import type { BuiltInAccountKey } from '../../constants/account.js';
 import type { Database, DbTransaction, NewEntryLine, NewJournalEntry } from '@compta/db';
 
@@ -33,6 +34,38 @@ export function buildLedgerRepository(db: Database['db']) {
         .where(and(eq(accounts.userId, userId), eq(accounts.key, key)));
 
       return account;
+    },
+
+    /** An archived category is only found for an entry that already uses it. */
+    async findCategory(
+      id: string,
+      type: TransactionType,
+      userId: string,
+      entryId: string,
+      tx: DbTransaction,
+    ) {
+      const isUsedByEntry = exists(
+        tx
+          .select({ id: entryLines.id })
+          .from(entryLines)
+          .where(and(eq(entryLines.entryId, entryId), eq(entryLines.accountId, accounts.id))),
+      );
+
+      const [category] = await tx
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.id, id),
+            eq(accounts.userId, userId),
+            eq(accounts.purpose, 'category'),
+            eq(accounts.type, type),
+            isNull(accounts.key),
+            or(eq(accounts.isActive, true), isUsedByEntry),
+          ),
+        );
+
+      return category as typeof category | undefined;
     },
 
     async createEntry(data: NewJournalEntry, tx: DbTransaction) {

@@ -13,18 +13,22 @@ import { useUpdateTransactionForm } from '@/features/transaction/hooks/use-updat
 import { errorMessage } from '@/lib/api-error';
 import { m } from '@/paraglide/messages';
 
+import type { Category } from '@/features/category/category.hooks';
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
 export function UpdateTransactionDialog({
   transaction,
   onOpenChange,
+  categories,
 }: {
   transaction: Transaction | null;
   onOpenChange: (open: boolean) => void;
+  categories: Category[];
 }) {
   const { fields, isSubmitDisabled, isPending, error, handleSubmit } = useUpdateTransactionForm({
     transaction,
     onOpenChange,
+    categories,
   });
 
   return (
@@ -42,7 +46,7 @@ export function UpdateTransactionDialog({
 
           <DialogFooter showCloseButton>
             <Button type="submit" disabled={isSubmitDisabled}>
-              {isPending ? m.transaction_saving() : m.transaction_save()}
+              {isPending ? m.saving() : m.save()}
             </Button>
           </DialogFooter>
         </form>
