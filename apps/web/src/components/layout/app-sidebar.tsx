@@ -19,6 +19,7 @@ import {
   LayoutDashboardIcon,
   PiggyBankIcon,
   TagsIcon,
+  WalletIcon,
 } from 'lucide-react';
 import { m } from '@/paraglide/messages';
 
@@ -36,6 +37,7 @@ export function AppSidebar({ calendar = <SidebarCalendar /> }: { calendar?: Reac
             { title: m.dashboard(), url: '/', icon: <LayoutDashboardIcon /> },
             { title: m.upcoming(), url: '/upcoming', icon: <CalendarClockIcon /> },
             { title: m.debts(), url: '/debts', icon: <HandCoinsIcon /> },
+            { title: m.budget(), url: '/budget', icon: <WalletIcon /> },
             { title: m.projects(), url: '/projects', icon: <PiggyBankIcon /> },
             { title: m.categories(), url: '/categories', icon: <TagsIcon /> },
             { title: m.activities(), url: '/activities', icon: <LayersIcon /> },

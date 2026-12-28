@@ -123,6 +123,30 @@ const pages: [string, string, () => void, string][] = [
     'Rakoto',
   ],
   [
+    'budget',
+    '/budget',
+    () => {
+      mockDashboardApi({
+        accounts,
+        categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
+      });
+      server.use(
+        http.get(apiUrl('/budgets'), () =>
+          HttpResponse.json({
+            plan: { month: '2025-06', income: 1000, amounts: [{ categoryId: 'c1', amount: 100 }] },
+          }),
+        ),
+        http.get(apiUrl('/projects'), () => HttpResponse.json([])),
+        http.get(apiUrl('/budgets/expenses'), () =>
+          HttpResponse.json([
+            { id: 'e1', categoryId: 'c1', description: 'Rice', amount: 150, date: '2025-06-01' },
+          ]),
+        ),
+      );
+    },
+    'Groceries',
+  ],
+  [
     'projects',
     '/projects',
     () => {

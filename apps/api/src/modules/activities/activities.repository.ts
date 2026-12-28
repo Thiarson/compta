@@ -1,7 +1,7 @@
 import { accounts, activities, entryLines, journalEntries } from '@compta/db';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { linesOn } from '../ledger/ledger.queries.js';
+import { isInPeriod, linesOn } from '../ledger/ledger.queries.js';
 
 import type { Database, DbTransaction } from '@compta/db';
 import type { ActivityReportResponse, CreateActivityBody } from '@compta/contracts';
@@ -15,17 +15,6 @@ const activityColumns = {
 
 const isActiveActivityOf = (userId: string) =>
   and(eq(activities.userId, userId), isNull(activities.archivedAt));
-
-function isInPeriod(period: string) {
-  const [year, month] = period.split('-');
-  const firstDay = `${year}-${month ?? '01'}-01`;
-  const length = month ? '1 month' : '1 year';
-
-  return and(
-    sql`${journalEntries.date} >= ${firstDay}::date`,
-    sql`${journalEntries.date} < ${firstDay}::date + ${length}::interval`,
-  );
-}
 
 export function buildActivitiesRepository(db: Database['db']) {
   const reported = alias(activities, 'reported');

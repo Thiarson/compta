@@ -5,7 +5,7 @@ import { KNOWN_ISSUES, expectNoA11yViolations } from './support/a11y';
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, pays a planned payment, repays a debt, and saves for a project', async ({
+test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, pays a planned payment, repays a debt, sets a budget, and saves for a project', async ({
   page,
 }) => {
   const email = newEmail();
@@ -112,6 +112,17 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await page.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('row', { name: /Rakoto.*Debt/ }).first()).toBeVisible();
 
+  await page.getByRole('link', { name: 'Budget' }).click();
+  await page.getByRole('button', { name: 'Create my budget' }).click();
+  const budgetDialog = page.getByRole('dialog', { name: 'Create my budget' });
+  await budgetDialog.getByLabel('Expected income (Ar)').fill('5000');
+  await budgetDialog.getByLabel('Food (Ar)').fill('1000');
+  await budgetDialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(budgetDialog).toBeHidden();
+  await expect(page.getByRole('list', { name: 'Planned', exact: true })).toContainText(ar(800));
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+
+  await page.getByRole('link', { name: 'Dashboard' }).click();
   await addTransaction(page, { type: 'income', amount: 200000, description: 'Salary' });
 
   await page.getByRole('link', { name: 'Projects' }).click();
