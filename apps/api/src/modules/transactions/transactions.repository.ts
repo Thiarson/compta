@@ -1,64 +1,70 @@
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
 import { accounts, entryLines, journalEntries } from '@compta/db';
+import { linesOn } from '../ledger/ledger.queries.js';
 
 import type { Database } from '@compta/db';
 import type { AllTransactionResponse } from '@compta/contracts';
 
 export function buildTransactionsRepository(db: Database['db']) {
-  const walletLine = alias(entryLines, 'wallet_line');
-  const wallet = alias(accounts, 'wallet');
-  const otherLine = alias(entryLines, 'other_line');
-  const other = alias(accounts, 'other');
-
   return {
-    /** A transfer is read once, from the wallet it leaves. */
+    /**
+     * One row per line that isn't on a wallet, so a repayment with interest gives two. A transfer
+     * is read once, from the wallet it leaves. An expense paid by someone else has no wallet,
+     * and a debt older than the records is left out, since no money moved.
+     */
     async getAllTransactionsByUserId(userId: string) {
+      const wallet = linesOn(db, 'wallet', 'wallet');
+      const debt = linesOn(db, 'debt', 'debt');
+      const opening = linesOn(db, 'opening', 'opening');
+
       return db
         .select({
           id: journalEntries.id,
-          accountId: walletLine.accountId,
-          accountName: sql<string>`${wallet.name}`,
+          accountId: wallet.accountId,
+          accountName: wallet.name,
           isAccountActive: wallet.isActive,
           toAccountId: sql<
             string | null
-          >`CASE WHEN ${other.purpose} = 'wallet' THEN ${other.id} END`,
-          otherAccountName: other.name,
-          isOtherAccountActive: other.isActive,
+          >`CASE WHEN ${accounts.purpose} = 'wallet' THEN ${accounts.id} END`,
+          otherAccountName: accounts.name,
+          isOtherAccountActive: accounts.isActive,
+          debtId: debt.accountId,
           // the built-in "uncategorized" accounts are never exposed
           categoryId: sql<
             string | null
-          >`CASE WHEN ${other.purpose} = 'category' AND ${other.key} IS NULL THEN ${other.id} END`,
-          activityId: otherLine.activityId,
-          type: sql<AllTransactionResponse[number]['type']>`CASE ${other.purpose}
+          >`CASE WHEN ${accounts.purpose} = 'category' AND ${accounts.key} IS NULL THEN ${accounts.id} END`,
+          activityId: entryLines.activityId,
+          type: sql<AllTransactionResponse[number]['type']>`CASE ${accounts.purpose}
             WHEN 'wallet' THEN 'transfer'
-            WHEN 'opening' THEN 'opening'
-            ELSE ${other.type}::text
+            WHEN 'category' THEN ${accounts.type}::text
+            ELSE ${accounts.purpose}
           END`,
-          amount: sql`CASE ${other.purpose}
-            WHEN 'opening' THEN ${walletLine.amount}
-            ELSE abs(${walletLine.amount})
-          END`.mapWith(walletLine.amount),
-          description: journalEntries.description,
+          amount: sql`CASE WHEN ${accounts.purpose} IN ('opening', 'debt')
+            THEN -${entryLines.amount}
+            ELSE abs(${entryLines.amount})
+          END`.mapWith(entryLines.amount),
+          description: sql<string | null>`coalesce(${journalEntries.description}, ${debt.name})`,
           date: journalEntries.date,
           createdAt: journalEntries.createdAt,
         })
         .from(journalEntries)
-        .innerJoin(walletLine, eq(walletLine.entryId, journalEntries.id))
-        .innerJoin(wallet, and(eq(wallet.id, walletLine.accountId), eq(wallet.purpose, 'wallet')))
-        .innerJoin(
-          otherLine,
-          and(eq(otherLine.entryId, journalEntries.id), ne(otherLine.id, walletLine.id)),
+        .innerJoin(entryLines, eq(entryLines.entryId, journalEntries.id))
+        .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
+        .leftJoin(
+          wallet,
+          and(eq(wallet.entryId, journalEntries.id), ne(wallet.lineId, entryLines.id)),
         )
-        .innerJoin(other, eq(other.id, otherLine.accountId))
+        .leftJoin(debt, eq(debt.entryId, journalEntries.id))
+        .leftJoin(opening, eq(opening.entryId, journalEntries.id))
         .where(
           and(
             eq(journalEntries.userId, userId),
             isNull(journalEntries.deletedAt),
-            or(ne(other.purpose, 'wallet'), sql`${walletLine.amount} < 0`),
+            or(ne(accounts.purpose, 'wallet'), sql`${wallet.amount} < 0`),
             or(
+              and(isNull(wallet.lineId), isNull(opening.lineId)),
               eq(wallet.isActive, true),
-              and(eq(other.purpose, 'wallet'), eq(other.isActive, true)),
+              and(eq(accounts.purpose, 'wallet'), eq(accounts.isActive, true)),
             ),
           ),
         )

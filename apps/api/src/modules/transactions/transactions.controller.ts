@@ -17,8 +17,12 @@ import type {
 } from '@compta/contracts';
 
 type TransactionService = ReturnType<typeof buildTransactionsService>;
-type TransactionRow = Omit<AllTransactionResponse[number], 'createdAt' | 'toAccountId'> & {
+type TransactionRow = Omit<
+  AllTransactionResponse[number],
+  'createdAt' | 'toAccountId' | 'debtId'
+> & {
   toAccountId?: string | null;
+  debtId?: string | null;
   createdAt: Date;
 };
 
@@ -58,6 +62,7 @@ function toTransactionResponse(transaction: TransactionRow) {
     id: transaction.id,
     accountId: transaction.accountId,
     toAccountId: transaction.toAccountId ?? undefined,
+    debtId: transaction.debtId ?? undefined,
     categoryId: transaction.categoryId,
     activityId: transaction.activityId,
     type: transaction.type,

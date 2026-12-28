@@ -3,6 +3,9 @@ import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
 import {
+  buildLoanPayload,
+  buildPaidForMePayload,
+  buildRepaymentPayload,
   buildScheduledPaymentPayload,
   buildTransactionPayload,
   buildTransferPayload,
@@ -67,6 +70,21 @@ const PROTECTED_ROUTES = [
     url: `${API}/scheduled-payments/${SOME_ID}/pay`,
     payload: { accountId: SOME_ID, amount: 100, date: '2026-01-15', dueDate: '2026-01-15' },
   },
+  { method: 'GET', url: `${API}/debts` },
+  { method: 'POST', url: `${API}/debts/loans`, payload: buildLoanPayload(SOME_ID) },
+  { method: 'POST', url: `${API}/debts/paid-for-me`, payload: buildPaidForMePayload() },
+  {
+    method: 'PUT',
+    url: `${API}/debts/${SOME_ID}`,
+    payload: { name: 'Rakoto', amount: 1000, dueDate: null, note: null },
+  },
+  { method: 'DELETE', url: `${API}/debts/${SOME_ID}` },
+  {
+    method: 'POST',
+    url: `${API}/debts/${SOME_ID}/repayments`,
+    payload: buildRepaymentPayload(SOME_ID),
+  },
+  { method: 'DELETE', url: `${API}/debts/${SOME_ID}/repayments/${SOME_ID}` },
   { method: 'GET', url: `${API}/export` },
 ] as const;
 

@@ -914,6 +914,36 @@ describe('Transaction activities', () => {
   });
 });
 
+describe('Debts', () => {
+  const repayment: AllTransactionResponse[number] = {
+    ...tx('d1', 'a1', 'expense', -800, 'Rakoto', '2025-06-10'),
+    type: 'debt',
+    debtId: 'debt-1',
+  };
+  const interest: AllTransactionResponse[number] = {
+    ...tx('d1', 'a1', 'expense', 200, 'Rakoto', '2025-06-10'),
+    debtId: 'debt-1',
+  };
+
+  it('change the balance, but only the interest is an expense', async () => {
+    await renderDashboard([...transactions, repayment, interest]);
+    await screen.findByText('Salary');
+
+    expect(screen.getAllByRole('row', { name: /Rakoto/ })).toHaveLength(2);
+    expect(screen.getByRole('row', { name: /Rakoto.*Debt/ })).toHaveTextContent('-800 Ar');
+    expect(balances()).toHaveTextContent('Current balance5 500 Ar');
+    expect(figure('Expense')).toHaveTextContent('3 700 Ar');
+  });
+
+  it('can only be changed from the debts page', async () => {
+    await renderDashboard([repayment, interest]);
+
+    for (const row of await screen.findAllByRole('row', { name: /Rakoto/ })) {
+      expect(within(row).queryByRole('button')).toBeNull();
+    }
+  });
+});
+
 describe('Transfers and opening balances', () => {
   const opening: AllTransactionResponse[number] = {
     ...tx('o1', 'a1', 'income', -2000, '', '2025-06-01'),

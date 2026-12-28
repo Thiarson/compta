@@ -6,6 +6,7 @@ import type {
   AllAccountsResponse,
   AllActivitiesResponse,
   AllCategoriesResponse,
+  AllDebtsResponse,
   AllScheduledPaymentsResponse,
   AllTransactionResponse,
   MeResponse,
@@ -57,6 +58,10 @@ export function mockScheduledPayments(payments: AllScheduledPaymentsResponse = [
   server.use(http.get(apiUrl('/scheduled-payments'), () => HttpResponse.json(payments)));
 }
 
+export function mockDebts(debts: AllDebtsResponse = []) {
+  server.use(http.get(apiUrl('/debts'), () => HttpResponse.json(debts)));
+}
+
 // 400 VALIDATION_ERROR in the shape apps/api sends, from a { field: message } map.
 export function validationError(fields: Record<string, string>) {
   const details = Object.entries(fields).map(([field, message]) => ({
@@ -85,15 +90,18 @@ export function mockDashboardApi({
   transactions = [],
   categories = [],
   activities = [],
+  debts = [],
 }: {
   accounts?: AllAccountsResponse;
   transactions?: AllTransactionResponse;
   categories?: AllCategoriesResponse;
   activities?: AllActivitiesResponse;
+  debts?: AllDebtsResponse;
 } = {}) {
   mockSession(verifiedUser);
   mockAccounts(accounts);
   mockTransactions(transactions);
   mockCategories(categories);
   mockActivities(activities);
+  mockDebts(debts);
 }

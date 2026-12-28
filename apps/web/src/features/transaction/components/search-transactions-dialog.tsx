@@ -108,7 +108,7 @@ function SearchResults({
       <Autocomplete.List className="max-h-[50vh] overflow-y-auto empty:hidden">
         {(transaction: Transaction) => (
           <Autocomplete.Item
-            key={transaction.id}
+            key={`${transaction.id}-${transaction.type}`}
             value={transaction}
             onClick={() => onSelect(transaction)}
             className="group/result flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 data-highlighted:bg-accent data-highlighted:text-accent-foreground"

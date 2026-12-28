@@ -60,6 +60,7 @@ export function TransactionTable({
 
   function categoryLabel(transaction: Transaction) {
     if (transaction.type === 'transfer') return transferLabel(transaction, accountId, accounts);
+    if (transaction.type === 'debt') return m.debt();
     return transaction.categoryId && categoryNames.get(transaction.categoryId);
   }
 
@@ -90,7 +91,11 @@ export function TransactionTable({
             </TableRow>
           )}
           {group.transactions.map((transaction) => (
-            <TableRow key={transaction.id} className="group/transaction-row">
+            // a repayment and its interest have the same id
+            <TableRow
+              key={`${transaction.id}-${transaction.type}`}
+              className="group/transaction-row"
+            >
               <TableCell className="max-sm:whitespace-normal">
                 {transactionTitle(transaction)}
                 {showDates && (

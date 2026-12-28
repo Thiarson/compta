@@ -1,12 +1,14 @@
 import { useAccount } from '@/features/account/account.hooks';
 import { useActivities } from '@/features/activity/activity.hooks';
 import { useCategories } from '@/features/category/category.hooks';
+import { useDebts } from '@/features/debt/debt.hooks';
 import { useScheduledPayments } from '@/features/scheduled-payment/scheduled-payment.hooks';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import { balanceOf } from '@/features/transaction/transaction.utils';
 
 export function useUpcoming() {
   const paymentsQuery = useScheduledPayments();
+  const debtsQuery = useDebts();
   const accountsQuery = useAccount();
   const transactionsQuery = useTransactions();
   const categoriesQuery = useCategories();
@@ -14,6 +16,7 @@ export function useUpcoming() {
 
   const queries = [
     paymentsQuery,
+    debtsQuery,
     accountsQuery,
     transactionsQuery,
     categoriesQuery,
@@ -30,6 +33,7 @@ export function useUpcoming() {
     isError: queries.some((query) => query.isError),
     retry,
     payments: paymentsQuery.data ?? [],
+    debts: debtsQuery.data ?? [],
     accounts,
     balance: balanceOf(accounts, transactionsQuery.data ?? []),
     categories: categoriesQuery.data ?? [],

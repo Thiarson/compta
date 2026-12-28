@@ -42,7 +42,7 @@ export function shiftDate(date: Date, period: Exclude<Period, 'all'>, step: 1 | 
   return add(date, step);
 }
 
-// Opening balances and transfers are neither income nor expense.
+// Opening balances, transfers and debts are neither income nor expense.
 export function isIncomeOrExpense({ type }: Pick<Transaction, 'type'>) {
   return type === 'income' || type === 'expense';
 }
@@ -88,12 +88,13 @@ export function transferLabel(transfer: Transaction, accountId: string, accounts
   return isOutgoing ? m.transfer_to_named({ name }) : m.transfer_from_named({ name });
 }
 
-// An opening balance is changed with its account, and a deleted account keeps its transfers.
+// An opening balance is changed with its account, a debt and its interest from the debts page, and a
+// deleted account keeps its transfers.
 export function isEditable(
   transaction: Transaction,
   accounts: Account[],
 ): transaction is EditableTransaction {
-  if (transaction.type === 'opening') return false;
+  if (transaction.type === 'opening' || transaction.debtId) return false;
   if (transaction.type !== 'transfer') return true;
 
   const isActive = (accountId?: string) => accounts.some(({ id }) => id === accountId);

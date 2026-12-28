@@ -31,7 +31,7 @@ export async function buildTestApp() {
 export async function resetDb(app: TestApp) {
   // explicit table list: `TRUNCATE users CASCADE` prints a NOTICE per cascaded table
   await app.db.execute(
-    sql`TRUNCATE users, accounts, activities, journal_entries, entry_lines, scheduled_payments, refresh_tokens, email_verification_tokens, password_reset_tokens, notifications, events`,
+    sql`TRUNCATE users, accounts, activities, journal_entries, entry_lines, scheduled_payments, debts, refresh_tokens, email_verification_tokens, password_reset_tokens, notifications, events`,
   );
 }
 

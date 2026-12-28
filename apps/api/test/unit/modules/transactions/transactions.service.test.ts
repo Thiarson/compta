@@ -93,11 +93,12 @@ describe('transactions.service', () => {
     expect(ledgerService.deleteTransaction).toHaveBeenCalledWith(USER_ID, TRANSACTION_ID);
   });
 
-  it("returns the repository's transactions for the user", async () => {
-    const transactions = [buildTransaction()];
-    repository.getAllTransactionsByUserId.mockResolvedValue(transactions);
+  it("returns the user's transactions, without the expenses paid by someone else", async () => {
+    const transaction = buildTransaction();
+    const paidForMe = buildTransaction({ accountId: null });
+    repository.getAllTransactionsByUserId.mockResolvedValue([transaction, paidForMe]);
 
-    await expect(service.getAllUserTransactions(USER_ID)).resolves.toBe(transactions);
+    await expect(service.getAllUserTransactions(USER_ID)).resolves.toEqual([transaction]);
     expect(repository.getAllTransactionsByUserId).toHaveBeenCalledWith(USER_ID);
   });
 });

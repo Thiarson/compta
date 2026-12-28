@@ -5,16 +5,17 @@ export const transactionTypes = ['income', 'expense'] as const;
 
 export type TransactionType = (typeof transactionTypes)[number];
 
-const listedTypes = [...transactionTypes, 'opening', 'transfer'] as const;
+const listedTypes = [...transactionTypes, 'opening', 'transfer', 'debt'] as const;
 
 export const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
   toAccountId: Type.Optional(Type.String({ format: 'uuid' })), // transfers only
+  debtId: Type.Optional(Type.String({ format: 'uuid' })), // a debt, or the interest paid on it
   categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
   activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
   type: Type.Union(listedTypes.map((type) => Type.Literal(type))),
-  amount: Type.Number(), // only negative for an overdrawn opening balance
+  amount: Type.Number(), // only negative for a debt that takes money out, or an overdrawn opening balance
   description: Type.Union([Type.String(), Type.Null()]),
   date: Type.String({ format: 'date' }),
   createdAt: Type.String({ format: 'date-time' }),

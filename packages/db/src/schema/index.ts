@@ -5,6 +5,7 @@ export * from './activities.js';
 export * from './journal-entries.js';
 export * from './entry-lines.js';
 export * from './scheduled-payments.js';
+export * from './debts.js';
 export * from './notifications.js';
 export * from './refresh-tokens.js';
 export * from './password-reset-tokens.js';

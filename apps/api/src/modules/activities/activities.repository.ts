@@ -1,9 +1,10 @@
 import { accounts, activities, entryLines, journalEntries } from '@compta/db';
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { linesOn } from '../ledger/ledger.queries.js';
 
 import type { Database, DbTransaction } from '@compta/db';
-import type { CreateActivityBody, TransactionType } from '@compta/contracts';
+import type { ActivityReportResponse, CreateActivityBody } from '@compta/contracts';
 
 const activityColumns = {
   id: activities.id,
@@ -28,7 +29,15 @@ function isInPeriod(period: string) {
 
 export function buildActivitiesRepository(db: Database['db']) {
   const reported = alias(activities, 'reported');
-  const category = alias(accounts, 'category');
+  const account = alias(accounts, 'account');
+
+  // the built-in "uncategorized" accounts are never exposed
+  const categoryId = sql<
+    string | null
+  >`CASE WHEN ${account.purpose} = 'category' AND ${account.key} IS NULL THEN ${account.id} END`;
+  const type = sql<
+    ActivityReportResponse[number]['type']
+  >`CASE WHEN ${account.purpose} = 'debt' THEN 'debt' ELSE ${account.type}::text END`;
 
   return {
     async getAllByUserId(userId: string) {
@@ -88,22 +97,28 @@ export function buildActivitiesRepository(db: Database['db']) {
 
     /** Includes the entries of deleted wallets: closing one must not change past results. */
     async getReport(userId: string, period?: string) {
+      const opening = linesOn(db, 'opening', 'opening');
+
       return (
         db
           .select({
             activityId: reported.id,
-            // the built-in "uncategorized" accounts are never exposed
-            categoryId: sql<
-              string | null
-            >`CASE WHEN ${category.key} IS NULL THEN ${category.id} END`,
-            type: sql<TransactionType>`${category.type}`,
-            amount: sql`abs(sum(${entryLines.amount}))`.mapWith(Number),
+            categoryId,
+            type,
+            amount:
+              sql`CASE WHEN ${type} = 'expense' THEN 1 ELSE -1 END * sum(${entryLines.amount})`.mapWith(
+                Number,
+              ),
           })
           .from(entryLines)
           .innerJoin(journalEntries, eq(journalEntries.id, entryLines.entryId))
+          .leftJoin(opening, eq(opening.entryId, journalEntries.id))
           .innerJoin(
-            category,
-            and(eq(category.id, entryLines.accountId), eq(category.purpose, 'category')),
+            account,
+            and(
+              eq(account.id, entryLines.accountId),
+              inArray(account.purpose, ['category', 'debt']),
+            ),
           )
           .innerJoin(activities, eq(activities.id, entryLines.activityId))
           // each line counts for its activity, and for the parent of that activity
@@ -115,10 +130,12 @@ export function buildActivitiesRepository(db: Database['db']) {
             and(
               eq(journalEntries.userId, userId),
               isNull(journalEntries.deletedAt),
+              // a debt older than the records brought no money in or out
+              isNull(opening.lineId),
               period ? isInPeriod(period) : undefined,
             ),
           )
-          .groupBy(reported.id, category.id)
+          .groupBy(reported.id, categoryId, type)
       );
     },
   };

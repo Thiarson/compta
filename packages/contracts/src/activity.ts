@@ -2,6 +2,8 @@ import { Type, type Static } from '@sinclair/typebox';
 import { idParamsSchema, nameSchema, noContentResponseSchema } from './common.js';
 import { transactionTypes } from './transaction.js';
 
+const reportedTypes = [...transactionTypes, 'debt'] as const;
+
 const activitySchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   parentId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
@@ -76,13 +78,14 @@ export const activityReportQuerySchema = Type.Object({
 
 export type ActivityReportQuery = Static<typeof activityReportQuerySchema>;
 
-// One total per activity and category. A parent's totals include its children's.
+// One total per activity and category, and one for its debts: what they brought in, or took out when
+// negative. A parent's totals include its children's.
 export const activityReportResponseSchema = {
   200: Type.Array(
     Type.Object({
       activityId: Type.String({ format: 'uuid' }),
       categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
-      type: Type.Union(transactionTypes.map((type) => Type.Literal(type))),
+      type: Type.Union(reportedTypes.map((type) => Type.Literal(type))),
       amount: Type.Number(),
     }),
   ),

@@ -1,5 +1,7 @@
-import { and, eq, exists, inArray, isNull, ne, not, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, ne, not, or, sql } from 'drizzle-orm';
 import { accounts, activities, entryLines, journalEntries, scheduledPayments } from '@compta/db';
+
+import { isRepaymentLine } from './ledger.queries.js';
 
 import type { SQL } from 'drizzle-orm';
 import type { TransactionType } from '@compta/contracts';
@@ -186,6 +188,14 @@ export function buildLedgerRepository(db: Database['db']) {
       await tx.delete(entryLines).where(eq(entryLines.entryId, entryId));
     },
 
+    /** Only for an entry with two lines, which stay opposite. */
+    async resizeEntry(entryId: string, amount: number, tx: DbTransaction) {
+      await tx
+        .update(entryLines)
+        .set({ amount: sql`sign(${entryLines.amount}) * ${amount}::bigint` })
+        .where(eq(entryLines.entryId, entryId));
+    },
+
     async updateWalletEntry(
       id: string,
       userId: string,
@@ -196,6 +206,7 @@ export function buildLedgerRepository(db: Database['db']) {
       const isInWallet = and(
         hasLineOn(eq(accounts.id, walletId), tx),
         hasLineOn(eq(accounts.purpose, 'category'), tx),
+        not(hasLineOn(eq(accounts.purpose, 'debt'), tx)),
       );
 
       return updateEntry(id, userId, data, isInWallet, tx);
@@ -228,12 +239,12 @@ export function buildLedgerRepository(db: Database['db']) {
 
     /**
      * The entries of a deleted wallet are kept, so they can't be deleted any more. An opening
-     * balance is only changed with its wallet.
+     * balance is only changed with its wallet, and the entries of a debt with the debt.
      */
     async softDeleteEntry(id: string, userId: string) {
       const isLocked = hasLineOn(
         or(
-          eq(accounts.purpose, 'opening'),
+          inArray(accounts.purpose, ['opening', 'debt']),
           and(eq(accounts.purpose, 'wallet'), eq(accounts.isActive, false)),
         ),
         db,
@@ -253,6 +264,40 @@ export function buildLedgerRepository(db: Database['db']) {
         .returning({ id: journalEntries.id });
 
       return deleted.length > 0;
+    },
+
+    async softDeleteRepayment(id: string, debtId: string, userId: string) {
+      const deleted = await db
+        .update(journalEntries)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(journalEntries.id, id),
+            eq(journalEntries.userId, userId),
+            isNull(journalEntries.deletedAt),
+            hasLineOn(
+              and(eq(accounts.id, debtId), eq(accounts.purpose, 'debt'), isRepaymentLine),
+              db,
+            ),
+            not(hasLineOn(and(eq(accounts.purpose, 'wallet'), eq(accounts.isActive, false)), db)),
+          ),
+        )
+        .returning({ id: journalEntries.id });
+
+      return deleted.length > 0;
+    },
+
+    async softDeleteDebtEntries(debtId: string, userId: string, tx: DbTransaction) {
+      await tx
+        .update(journalEntries)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(journalEntries.userId, userId),
+            isNull(journalEntries.deletedAt),
+            hasLineOn(eq(accounts.id, debtId), tx),
+          ),
+        );
     },
   };
 }

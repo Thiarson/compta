@@ -55,8 +55,13 @@ export function useDashboard() {
   );
   const isFiltered = categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES;
   const listedTransactions = periodTransactions
-    // the others have no category or activity to filter by
-    .filter((transaction) => !isFiltered || isIncomeOrExpense(transaction))
+    // a debt may have an activity but no category, and the others have neither
+    .filter(
+      (transaction) =>
+        !isFiltered ||
+        isIncomeOrExpense(transaction) ||
+        (transaction.type === 'debt' && categoryId === ALL_CATEGORIES),
+    )
     .filter((transaction) => type === 'all' || transaction.type === type)
     .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
     .filter(activityFilter(activities, activityId))

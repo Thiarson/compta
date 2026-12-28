@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { groupDues, totalOf } from '@/features/scheduled-payment/scheduled-payment.utils';
 
+import type { Debt } from '@/features/debt/debt.hooks';
 import type { ScheduledPayment } from '@/features/scheduled-payment/scheduled-payment.hooks';
 
 function aPayment(dueDate: string, overrides: Partial<ScheduledPayment> = {}): ScheduledPayment {
@@ -20,7 +21,7 @@ function aPayment(dueDate: string, overrides: Partial<ScheduledPayment> = {}): S
 }
 
 const today = new Date(2027, 11, 15);
-const group = (...payments: ScheduledPayment[]) => groupDues(payments, today);
+const group = (...payments: ScheduledPayment[]) => groupDues(payments, [], today);
 const datesOf = (dues: { date: string }[]) => dues.map(({ date }) => date);
 const estimate = (...payments: ScheduledPayment[]) =>
   group(...payments)
@@ -105,6 +106,49 @@ describe('groupDues', () => {
       ['2028-01-05', false],
     ]);
     expect(later).toEqual([]);
+  });
+});
+
+describe('debts', () => {
+  const aDebt = (overrides: Partial<Debt> = {}): Debt => ({
+    id: 'd1',
+    kind: 'borrowed',
+    name: 'Rakoto',
+    amount: 100,
+    date: '2027-01-01',
+    accountId: null,
+    activityId: null,
+    dueDate: '2028-03-10',
+    note: null,
+    repayments: [],
+    ...overrides,
+  });
+  const repaid = (amount: number) => [
+    { id: 'r1', accountId: 'a1', amount, interest: 5, date: '2027-02-01' },
+  ];
+
+  it('counts what is left of a debt once in the estimate', () => {
+    const { all, months } = groupDues([], [aDebt({ repayments: repaid(40) })], today);
+
+    expect(all).toMatchObject([{ name: 'Rakoto', amount: 60, date: '2028-03-10', isNext: true }]);
+    expect(totalOf(months.flatMap(({ dues }) => dues)).amount).toBe(60);
+  });
+
+  it('is late, and counts in the current month, once its due date has passed', () => {
+    const { late, months } = groupDues([], [aDebt({ dueDate: '2027-11-01' })], today);
+
+    expect(datesOf(late)).toEqual(['2027-11-01']);
+    expect(datesOf(months[0].dues)).toEqual(['2027-11-01']);
+  });
+
+  it('leaves out what is owed to me, repaid, or without a due date', () => {
+    const debts = [
+      aDebt({ kind: 'lent' }),
+      aDebt({ repayments: repaid(100) }),
+      aDebt({ dueDate: null }),
+    ];
+
+    expect(groupDues([], debts, today).all).toEqual([]);
   });
 });
 
