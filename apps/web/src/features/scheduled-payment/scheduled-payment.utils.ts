@@ -45,6 +45,16 @@ function listPaymentDues(payments: ScheduledPayment[], lastMonth: string): Due[]
   });
 }
 
+// What is still to pay in a month. As in the estimate, a late payment counts in the current one.
+export function listMonthDues(payments: ScheduledPayment[], month: string, currentMonth: string) {
+  if (month < currentMonth) return [];
+
+  return listPaymentDues(payments, month).filter(({ date }) => {
+    const dueMonth = date.slice(0, 7);
+    return dueMonth === month || (month === currentMonth && dueMonth < month);
+  });
+}
+
 function listDebtDues(debts: Debt[]): Due[] {
   return debts.flatMap((debt) =>
     debt.dueDate && !isOwedToMe(debt) && remainingOf(debt) > 0

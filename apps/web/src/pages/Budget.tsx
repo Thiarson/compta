@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DotCalendar } from '@/components/ui/dot-calendar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { summarizeSavings, summarizeSpending } from '@/features/budget/budget.utils';
+import { summarizeDues, summarizeSavings, summarizeSpending } from '@/features/budget/budget.utils';
 import { BudgetDialog } from '@/features/budget/components/budget-dialog';
 import { BudgetList } from '@/features/budget/components/budget-list';
 import { BudgetSummary } from '@/features/budget/components/budget-summary';
@@ -32,7 +32,8 @@ export function BudgetPage() {
 
   const currentMonth = toIsoPeriod('month', new Date());
   const monthLabel = periodLabel('month', date);
-  const spending = summarizeSpending(categories, plan?.amounts ?? [], expenses);
+  const dues = summarizeDues(page.payments, month, currentMonth);
+  const spending = summarizeSpending(categories, plan?.amounts ?? [], expenses, dues);
   const savings = summarizeSavings(page.projects, month, currentMonth);
   const expensesThatDay = expenses.filter((expense) => expense.date === selectedDay);
 
@@ -94,6 +95,7 @@ export function BudgetPage() {
                 <BudgetSummary
                   limit={spending.limit}
                   spent={spending.spent}
+                  due={spending.due}
                   isCurrentMonth={month === currentMonth}
                 />
               )}
@@ -159,6 +161,8 @@ export function BudgetPage() {
           plan={plan}
           categories={categories}
           savings={savings.planned}
+          expenses={expenses}
+          dues={dues}
           open={budgetDialog.open}
           onOpenChange={budgetDialog.setOpen}
         />

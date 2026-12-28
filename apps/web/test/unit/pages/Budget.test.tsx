@@ -10,6 +10,7 @@ import { server } from '@test/helpers/server';
 import type {
   AllCategoriesResponse,
   AllProjectsResponse,
+  AllScheduledPaymentsResponse,
   BudgetSuggestionsResponse,
   MonthExpensesResponse,
   SaveBudgetBody,
@@ -53,15 +54,29 @@ const savings: AllProjectsResponse[number] = {
   ],
 };
 
+const payment: AllScheduledPaymentsResponse[number] = {
+  id: 's1',
+  name: 'Canteen',
+  amount: 50_000,
+  isApproximate: false,
+  repeat: 'monthly',
+  dueDate: '2025-06-20',
+  dueDay: 20,
+  categoryId: 'c1',
+  activityId: null,
+};
+
 async function renderBudget({
   plans = [june],
   listed = categories,
   projects = [],
+  payments = [],
   suggestions = { income: null, amounts: [] },
 }: {
   plans?: BudgetPlan[];
   listed?: AllCategoriesResponse;
   projects?: AllProjectsResponse;
+  payments?: AllScheduledPaymentsResponse;
   suggestions?: BudgetSuggestionsResponse;
 } = {}) {
   const store = { plans, categories: listed, saved: [] as (SaveBudgetBody & { month: string })[] };
@@ -76,6 +91,7 @@ async function renderBudget({
       return HttpResponse.json(category, { status: 201 });
     }),
     http.get(apiUrl('/projects'), () => HttpResponse.json(projects)),
+    http.get(apiUrl('/scheduled-payments'), () => HttpResponse.json(payments)),
     http.get(apiUrl('/budgets'), ({ request }) => {
       const month = monthOf(request);
       const plan = store.plans.filter((saved) => saved.month <= month).at(-1);
@@ -252,6 +268,52 @@ describe('Budget page', () => {
 
     await dialogClosed();
     expect(store.saved).toEqual([{ ...june, amounts: [june.amounts[0]] }]);
+  });
+
+  it('shows what is still to pay in the month', async () => {
+    const { user } = await renderBudget({
+      payments: [
+        payment,
+        // late, so it still counts
+        { ...payment, id: 's2', repeat: 'once', dueDate: '2025-05-30', amount: 10_000 },
+        { ...payment, id: 's3', categoryId: 'c3', amount: 7_000 },
+      ],
+    });
+
+    expect(listed('Planned')[0]).toBe(
+      'Food200 000 Ar left100 000 Ar of 300 000 Ar60 000 Ar still to pay',
+    );
+    expect(listed('Not planned')).toContain('Health0 Ar7 000 Ar still to pay');
+    // (400 000 - 220 000 spent - 60 000 to pay) / 16 days
+    expect(screen.getByText(/about 7.500 Ar a day/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    await waitFor(() => expect(screen.queryByText(/still to pay/)).toBeNull());
+
+    // what is late only counts in the current month
+    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    await waitFor(() =>
+      expect(listed('Planned')[0]).toBe(
+        'Food300 000 Ar left0 Ar of 300 000 Ar50 000 Ar still to pay',
+      ),
+    );
+  });
+
+  it('warns when what is left does not cover what is still to pay', async () => {
+    await renderBudget({ payments: [{ ...payment, amount: 250_000 }] });
+
+    expect(listed('Planned')[0]).toContain('250 000 Ar still to pay, more than what is left');
+  });
+
+  it('fills an amount with what is spent and still to pay', async () => {
+    const { user } = await renderBudget({ payments: [payment] });
+
+    const dialog = await openForm(user, 'Edit budget');
+    await user.click(dialog.getByRole('button', { name: /^Food: Use 150\s000\sAr/ }));
+
+    expect(dialog.getByLabelText('Food (Ar)')).toHaveValue(150_000);
+    expect(dialog.queryByRole('button', { name: /^Fuel: Use/ })).toBeNull();
   });
 
   it('needs an income', async () => {

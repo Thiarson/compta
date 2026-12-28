@@ -4,6 +4,7 @@ import { AmountField } from '@/components/amount-field';
 import { Button } from '@/components/ui/button';
 import { FormDialog } from '@/components/ui/form-dialog';
 import { NewCategoryField } from '@/features/budget/components/new-category-field';
+import { sumAmounts } from '@/features/budget/budget.utils';
 import { useBudgetForm } from '@/features/budget/hooks/use-budget-form';
 import { StarterSets } from '@/features/category/components/starter-sets';
 import { periodLabel } from '@/features/transaction/transaction.utils';
@@ -11,7 +12,7 @@ import { errorMessage } from '@/lib/api-error';
 import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
-import type { BudgetPlan } from '@/features/budget/budget.hooks';
+import type { BudgetPlan, Expense } from '@/features/budget/budget.hooks';
 import type { Category } from '@/features/category/category.hooks';
 
 export function BudgetDialog({
@@ -19,6 +20,8 @@ export function BudgetDialog({
   plan,
   categories,
   savings,
+  expenses,
+  dues,
   open,
   onOpenChange,
 }: {
@@ -26,6 +29,8 @@ export function BudgetDialog({
   plan: BudgetPlan | null;
   categories: Category[];
   savings: number;
+  expenses: Expense[];
+  dues: Map<string | null, number>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -78,16 +83,43 @@ export function BudgetDialog({
       {plannable.length === 0 && <StarterSets categories={categories} />}
       {plannable.map(({ id, name }) => {
         const suggestion = form.suggestionOf(id);
+        const due = dues.get(id) ?? 0;
+        const spent = sumAmounts(expenses.filter(({ categoryId }) => categoryId === id));
+        // the limit covers the whole month, so what is already spent counts too
+        const needed = formatCurrency(spent + due);
+        const useNeeded =
+          spent > 0
+            ? m.budget_use_spent_and_due({
+                amount: needed,
+                spent: formatCurrency(spent),
+                due: formatCurrency(due),
+              })
+            : m.budget_use_due({ amount: needed });
         return (
-          <AmountField
-            key={id}
-            id={`budget-${id}`}
-            label={m.budget_limit_of({ name })}
-            value={form.textOf(id)}
-            onValueChange={(text) => form.setText(id, text)}
-            showError={form.showErrorOf(id)}
-            hint={suggestion ? m.budget_average({ amount: formatCurrency(suggestion) }) : undefined}
-          />
+          <div key={id} className="flex flex-col gap-2">
+            <AmountField
+              id={`budget-${id}`}
+              label={m.budget_limit_of({ name })}
+              value={form.textOf(id)}
+              onValueChange={(text) => form.setText(id, text)}
+              showError={form.showErrorOf(id)}
+              hint={
+                suggestion ? m.budget_average({ amount: formatCurrency(suggestion) }) : undefined
+              }
+            />
+            {due > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-auto self-start text-left whitespace-normal"
+                aria-label={`${name}: ${useNeeded}`}
+                onClick={() => form.setText(id, String(spent + due))}
+              >
+                {useNeeded}
+              </Button>
+            )}
+          </div>
         );
       })}
       <NewCategoryField />

@@ -2,11 +2,12 @@ import { TriangleAlertIcon } from 'lucide-react';
 
 import { Card } from '@/components/ui/card';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import { DueNote } from '@/features/budget/components/due-note';
 import { isNearLimit } from '@/features/budget/budget.utils';
 import { formatCurrency } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
-type BudgetRow = { categoryId: string | null; spent: number; limit?: number };
+type BudgetRow = { categoryId: string | null; spent: number; due: number; limit?: number };
 
 export function BudgetList({
   title,
@@ -26,7 +27,7 @@ export function BudgetList({
       <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
       <Card className="py-0">
         <ul aria-label={title} className="divide-y">
-          {rows.map(({ categoryId, spent, limit }) => (
+          {rows.map(({ categoryId, spent, due, limit }) => (
             <li
               key={categoryId}
               className="relative flex flex-col gap-1.5 p-3 tabular-nums hover:bg-muted/50"
@@ -62,6 +63,11 @@ export function BudgetList({
                     })}
                   </p>
                 </>
+              )}
+              {due > 0 && (
+                <div className="text-xs">
+                  <DueNote due={due} left={limit === undefined ? undefined : limit - spent} />
+                </div>
               )}
             </li>
           ))}

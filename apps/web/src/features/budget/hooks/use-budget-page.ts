@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useBudget, useMonthExpenses } from '@/features/budget/budget.hooks';
 import { useCategories } from '@/features/category/category.hooks';
 import { useProjects } from '@/features/project/project.hooks';
+import { useScheduledPayments } from '@/features/scheduled-payment/scheduled-payment.hooks';
 import { shiftDate, toIsoPeriod } from '@/features/transaction/transaction.utils';
 import { fromIsoDate } from '@/lib/utils';
 
@@ -14,8 +15,9 @@ export function useBudgetPage() {
   const categoriesQuery = useCategories();
   const expensesQuery = useMonthExpenses(month);
   const projectsQuery = useProjects();
+  const paymentsQuery = useScheduledPayments();
 
-  const queries = [budgetQuery, categoriesQuery, expensesQuery, projectsQuery];
+  const queries = [budgetQuery, categoriesQuery, expensesQuery, projectsQuery, paymentsQuery];
 
   function retry() {
     for (const query of queries) if (query.isError) query.refetch();
@@ -40,6 +42,7 @@ export function useBudgetPage() {
     categories: categoriesQuery.data ?? [],
     expenses: expensesQuery.data ?? [],
     projects: projectsQuery.data ?? [],
+    payments: paymentsQuery.data ?? [],
     date,
     month,
     showMonth,
