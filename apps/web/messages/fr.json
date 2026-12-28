@@ -150,7 +150,7 @@
   "debt_add": "Ajouter une dette",
   "debt_edit": "Modifier la dette",
   "debt_edit_description": "Les remboursements déjà enregistrés ne changent pas.",
-  "debt_edit_description_closed": "Le montant ne peut plus changer, car son compte a été supprimé.",
+  "debt_edit_description_closed": "Le montant et la date ne peuvent plus changer, car son compte a été supprimé.",
   "debt_from_account": "Retirer cet argent d'un compte",
   "debt_to_account": "Ajouter cet argent à un compte",
   "debt_hint_existing": "Votre solde ne change pas, seulement ce qui reste à rembourser.",

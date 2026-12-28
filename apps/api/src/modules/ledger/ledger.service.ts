@@ -10,6 +10,7 @@ import type {
   CreatePaidForMeBody,
   OpeningBalance,
   RepayDebtBody,
+  UpdateDebtBody,
   UpdateTransactionBody,
   UpdateTransferBody,
 } from '@compta/contracts';
@@ -283,10 +284,16 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     },
 
     /** The caller must have locked the debt. */
-    async changeDebtAmount(userId: string, debt: DebtRow, amount: number, tx: DbTransaction) {
+    async changeDebtEntry(
+      userId: string,
+      debt: DebtRow,
+      { amount, date }: Pick<UpdateDebtBody, 'amount' | 'date'>,
+      tx: DbTransaction,
+    ) {
       if (debt.accountId !== null) await lockWallets(userId, [debt.accountId], tx);
 
       await ledgerRepository.resizeEntry(debt.entryId, amount, tx);
+      await ledgerRepository.moveEntry(debt.entryId, date, tx);
     },
 
     /** The caller must have locked the debt, so that it is never repaid beyond what is left. */

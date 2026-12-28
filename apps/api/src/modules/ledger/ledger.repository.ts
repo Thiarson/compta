@@ -196,6 +196,10 @@ export function buildLedgerRepository(db: Database['db']) {
         .where(eq(entryLines.entryId, entryId));
     },
 
+    async moveEntry(entryId: string, date: string, tx: DbTransaction) {
+      await tx.update(journalEntries).set({ date }).where(eq(journalEntries.id, entryId));
+    },
+
     async updateWalletEntry(
       id: string,
       userId: string,

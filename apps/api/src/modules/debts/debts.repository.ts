@@ -6,7 +6,7 @@ import type { SQL } from 'drizzle-orm';
 import type { Database, DbTransaction } from '@compta/db';
 import type { DebtKind, UpdateDebtBody } from '@compta/contracts';
 
-type DebtDetails = Omit<UpdateDebtBody, 'amount'>;
+type DebtDetails = Omit<UpdateDebtBody, 'amount' | 'date'>;
 
 export type DebtRow = Awaited<
   ReturnType<ReturnType<typeof buildDebtsRepository>['getAllByUserId']>

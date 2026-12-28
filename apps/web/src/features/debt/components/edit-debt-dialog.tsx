@@ -1,5 +1,7 @@
 import { AmountField } from '@/components/amount-field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import { FormDialog } from '@/components/ui/form-dialog';
+import { Input } from '@/components/ui/input';
 import { DebtDetailsFields } from '@/features/debt/components/debt-details-fields';
 import { useEditDebtForm } from '@/features/debt/hooks/use-edit-debt-form';
 import { errorMessage } from '@/lib/api-error';
@@ -19,9 +21,18 @@ export function EditDebtDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { fields, amount, setAmount, showAmountError, handleSubmit, error, isPending } =
-    useEditDebtForm({ debt, onOpenChange });
-  const canChangeAmount =
+  const {
+    fields,
+    amount,
+    setAmount,
+    date,
+    setDate,
+    showAmountError,
+    handleSubmit,
+    error,
+    isPending,
+  } = useEditDebtForm({ debt, onOpenChange });
+  const canChangeEntry =
     debt.accountId === null || accounts.some(({ id }) => id === debt.accountId);
 
   return (
@@ -29,19 +40,31 @@ export function EditDebtDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={m.debt_edit()}
-      description={canChangeAmount ? m.debt_edit_description() : m.debt_edit_description_closed()}
+      description={canChangeEntry ? m.debt_edit_description() : m.debt_edit_description_closed()}
       submitLabel={isPending ? m.saving() : m.save()}
       isSubmitDisabled={isPending}
       error={error && errorMessage(error)}
       onSubmit={handleSubmit}
     >
-      {canChangeAmount && (
-        <AmountField
-          id="debt-amount"
-          value={amount}
-          onValueChange={setAmount}
-          showError={showAmountError}
-        />
+      {canChangeEntry && (
+        <>
+          <AmountField
+            id="debt-amount"
+            value={amount}
+            onValueChange={setAmount}
+            showError={showAmountError}
+          />
+          <Field>
+            <FieldLabel htmlFor="debt-date">{m.date()}</FieldLabel>
+            <Input
+              id="debt-date"
+              type="date"
+              required
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </Field>
+        </>
       )}
       <DebtDetailsFields {...fields} />
     </FormDialog>

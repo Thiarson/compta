@@ -283,18 +283,27 @@ describe('Debts page', () => {
     await user.clear(dialog.getByLabelText('Due date (optional)'));
     await user.clear(dialog.getByLabelText('Amount (Ar)'));
     await user.type(dialog.getByLabelText('Amount (Ar)'), '250000');
+    expect(dialog.getByLabelText('Date')).toHaveValue('2025-05-01');
+    await user.clear(dialog.getByLabelText('Date'));
+    await user.type(dialog.getByLabelText('Date'), '2025-04-20');
     await user.click(dialog.getByRole('button', { name: 'Save changes' }));
 
     await dialogClosed();
     expect(store.sent).toEqual([
       {
         path: 'PUT /debts/d1',
-        body: { name: 'Rakoto', amount: 250_000, dueDate: null, note: 'Motorbike' },
+        body: {
+          name: 'Rakoto',
+          amount: 250_000,
+          date: '2025-04-20',
+          dueDate: null,
+          note: 'Motorbike',
+        },
       },
     ]);
   });
 
-  it('explains why the amount cannot change once its account is deleted', async () => {
+  it('explains why the amount and date cannot change once its account is deleted', async () => {
     const { user } = await renderDebts();
 
     await user.click(screen.getByRole('button', { name: 'Bank' }));
@@ -303,6 +312,7 @@ describe('Debts page', () => {
 
     expect(dialog.getByText(/its account was deleted/)).toBeInTheDocument();
     expect(dialog.queryByLabelText('Amount (Ar)')).toBeNull();
+    expect(dialog.queryByLabelText('Date')).toBeNull();
   });
 
   it('deletes a debt after confirmation', async () => {

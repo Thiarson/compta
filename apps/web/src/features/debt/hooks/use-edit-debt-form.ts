@@ -16,14 +16,15 @@ export function useEditDebtForm({
   const { mutate, error, isPending } = useUpdateDebt();
   const { fields, validate } = useDebtDetails(debt);
   const [amount, setAmount] = useState(String(debt.amount));
+  const [date, setDate] = useState(debt.date);
   const parsedAmount = parseAmount(amount);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const details = validate();
-    if (!details || parsedAmount === null) return;
+    if (!details || parsedAmount === null || date === '') return;
 
-    const body = { ...details, amount: parsedAmount };
+    const body = { ...details, amount: parsedAmount, date };
     mutate({ id: debt.id, body }, { onSuccess: () => onOpenChange(false) });
   }
 
@@ -31,6 +32,8 @@ export function useEditDebtForm({
     fields,
     amount,
     setAmount,
+    date,
+    setDate,
     showAmountError: parsedAmount === null,
     handleSubmit,
     error,

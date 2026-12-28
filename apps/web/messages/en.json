@@ -150,7 +150,7 @@
   "debt_add": "Add debt",
   "debt_edit": "Edit debt",
   "debt_edit_description": "Past repayments don't change.",
-  "debt_edit_description_closed": "The amount can't change, because its account was deleted.",
+  "debt_edit_description_closed": "The amount and date can't change, because its account was deleted.",
   "debt_from_account": "Take this money from an account",
   "debt_to_account": "Add this money to an account",
   "debt_hint_existing": "Your balance doesn't change, only what is left to repay.",
