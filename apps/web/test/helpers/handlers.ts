@@ -7,9 +7,12 @@ import type {
   AllActivitiesResponse,
   AllCategoriesResponse,
   AllDebtsResponse,
+  AllProjectsResponse,
   AllScheduledPaymentsResponse,
   AllTransactionResponse,
+  BudgetResponse,
   MeResponse,
+  MonthExpensesResponse,
 } from '@compta/contracts';
 
 export const apiUrl = (path: string) => `http://api.test/api/v1${path}`;
@@ -62,6 +65,28 @@ export function mockDebts(debts: AllDebtsResponse = []) {
   server.use(http.get(apiUrl('/debts'), () => HttpResponse.json(debts)));
 }
 
+export function mockProjects(projects: AllProjectsResponse = []) {
+  server.use(http.get(apiUrl('/projects'), () => HttpResponse.json(projects)));
+}
+
+export function mockBudget(
+  plan: BudgetResponse['plan'] = null,
+  expenses: MonthExpensesResponse = [],
+) {
+  server.use(
+    http.get(apiUrl('/budgets'), () => HttpResponse.json({ plan })),
+    http.get(apiUrl('/budgets/expenses'), () => HttpResponse.json(expenses)),
+  );
+}
+
+// What the "My plan" part of the dashboard reads, besides the accounts and transactions.
+export function mockPlan() {
+  mockDebts();
+  mockScheduledPayments();
+  mockProjects();
+  mockBudget();
+}
+
 // 400 VALIDATION_ERROR in the shape apps/api sends, from a { field: message } map.
 export function validationError(fields: Record<string, string>) {
   const details = Object.entries(fields).map(([field, message]) => ({
@@ -103,5 +128,6 @@ export function mockDashboardApi({
   mockTransactions(transactions);
   mockCategories(categories);
   mockActivities(activities);
+  mockPlan();
   mockDebts(debts);
 }

@@ -19,6 +19,8 @@ const currencyFormatter = new Intl.NumberFormat('fr-MG', {
   currency: 'MGA',
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
+  // no "-0"
+  signDisplay: 'negative',
 });
 
 export function formatCurrency(amount: number) {

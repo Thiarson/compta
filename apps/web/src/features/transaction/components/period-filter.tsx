@@ -2,6 +2,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PeriodStepper } from '@/features/transaction/components/period-stepper';
 import { m } from '@/paraglide/messages';
 
+import type { ReactNode } from 'react';
 import type { Period } from '@/features/transaction/transaction.utils';
 
 const periods: { value: Period; label: () => string }[] = [
@@ -19,6 +20,7 @@ export function PeriodFilter({
   onStep,
   onReset,
   withDay = true,
+  children,
 }: {
   period: Period;
   label: string;
@@ -27,17 +29,22 @@ export function PeriodFilter({
   onStep: (step: 1 | -1) => void;
   onReset: () => void;
   withDay?: boolean;
+  // other filters
+  children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <SegmentedControl
-        label={m.period()}
-        options={periods
-          .filter(({ value }) => withDay || value !== 'day')
-          .map(({ value, label }) => ({ value, label: label() }))}
-        value={period}
-        onValueChange={onPeriodChange}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          label={m.period()}
+          options={periods
+            .filter(({ value }) => withDay || value !== 'day')
+            .map(({ value, label }) => ({ value, label: label() }))}
+          value={period}
+          onValueChange={onPeriodChange}
+        />
+        {children}
+      </div>
       {period !== 'all' && (
         <PeriodStepper
           period={period}

@@ -13,6 +13,12 @@ export const savedOf = ({ moves }: Project, month = '') =>
     .filter(({ date }) => date.startsWith(month))
     .reduce((total, { amount }) => total + amount, 0);
 
+// A finished project's money is no longer set aside.
+export const totalSetAside = (projects: Project[]) =>
+  projects
+    .filter(({ finishedOn }) => finishedOn === null)
+    .reduce((total, project) => total + savedOf(project), 0);
+
 export const isReached = (project: Project) =>
   project.kind === 'target' && savedOf(project) >= project.amount;
 

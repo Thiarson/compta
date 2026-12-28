@@ -126,7 +126,7 @@ export function TransactionTable({
               <TableCell
                 className={cn(
                   'text-right font-medium',
-                  transaction.type === 'income' && 'text-emerald-600 dark:text-emerald-400',
+                  transaction.type === 'income' && 'text-emerald-700 dark:text-emerald-400',
                   transaction.type === 'expense' && 'text-destructive',
                 )}
               >

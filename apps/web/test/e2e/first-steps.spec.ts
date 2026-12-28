@@ -64,7 +64,7 @@ test('a new user signs up, verifies their email, picks categories, records and e
   const file = await readFile(await download.path());
   expect(file.subarray(0, 2).toString()).toBe('PK');
 
-  await page.getByRole('link', { name: 'Upcoming' }).click();
+  await page.getByRole('link', { name: 'Upcoming', exact: true }).click();
   await page.getByRole('button', { name: 'Add payment' }).click();
   const paymentDialog = page.getByRole('dialog', { name: 'Add payment' });
   await paymentDialog.getByLabel('Name').fill('Internet');
@@ -112,7 +112,7 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await page.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('row', { name: /Rakoto.*Debt/ }).first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Budget' }).click();
+  await page.getByRole('link', { name: 'Budget', exact: true }).click();
   await page.getByRole('button', { name: 'Create my budget' }).click();
   const budgetDialog = page.getByRole('dialog', { name: 'Create my budget' });
   await budgetDialog.getByLabel('Expected income (Ar)').fill('5000');
@@ -125,7 +125,7 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await page.getByRole('link', { name: 'Dashboard' }).click();
   await addTransaction(page, { type: 'income', amount: 200000, description: 'Salary' });
 
-  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('link', { name: 'Projects', exact: true }).click();
   await page.getByRole('button', { name: 'Add project' }).click();
   const projectDialog = page.getByRole('dialog', { name: 'Add project' });
   await projectDialog.getByLabel('Project name').fill('Laptop');
@@ -150,4 +150,9 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await expect(page.getByRole('list', { name: 'Finished' })).toContainText('Laptop');
   await page.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('row', { name: /Laptop/ })).toContainText(ar(25000));
+  const plan = page.getByRole('region', { name: 'My plan' });
+  await expect(plan).toContainText('Available to spend');
+  await expect(plan.getByRole('progressbar', { name: 'Budget spent this month' })).toBeVisible();
+  await page.getByRole('group', { name: 'Money flow view' }).getByText('Balance').click();
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
 });

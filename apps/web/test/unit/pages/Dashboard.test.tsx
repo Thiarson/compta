@@ -9,6 +9,10 @@ import {
   createGate,
   mockAccounts,
   mockActivities,
+  mockBudget,
+  mockPlan,
+  mockProjects,
+  mockScheduledPayments,
   mockCategories,
   mockSession,
   verifiedUser,
@@ -82,6 +86,7 @@ function mockTransactionStore(
 ) {
   mockCategories(categories);
   mockActivities(activities);
+  mockPlan();
   const store = {
     list: initial,
     posted: [] as unknown[],
@@ -188,8 +193,9 @@ describe('Dashboard summary', () => {
     mockTransactionStore(transactions);
 
     await renderApp('/accounts/a1');
+    await screen.findByText('Salary');
 
-    expect(await screen.findByText('6 500 Ar')).toBeInTheDocument();
+    expect(balances()).toHaveTextContent('Current balance6 500 Ar');
     expect(screen.queryByText('All accounts')).toBeNull();
   });
 
@@ -222,6 +228,7 @@ describe('Dashboard loading and errors', () => {
     mockAccounts(accounts);
     mockCategories();
     mockActivities();
+    mockPlan();
     server.use(
       http.get(apiUrl('/transactions'), async () => {
         await gate.opened;
@@ -241,6 +248,7 @@ describe('Dashboard loading and errors', () => {
     mockAccounts(accounts);
     mockCategories();
     mockActivities();
+    mockPlan();
     server.use(http.get(apiUrl('/transactions'), () => apiError(500, 'INTERNAL', 'Database down')));
     const user = userEvent.setup();
     await renderApp('/accounts/a1');
@@ -866,7 +874,7 @@ describe('Transaction activities', () => {
     expect(await pick('All activities')).toHaveLength(4);
   });
 
-  it('totals the filtered transactions, without changing the account totals', async () => {
+  it('limits income and expense to the activity, but not the balance', async () => {
     const { user } = await renderDashboard(
       [
         { ...tx('t1', 'a1', 'income', 1000, 'Harvest', '2025-06-15'), activityId: 'v1' },
@@ -881,14 +889,16 @@ describe('Transaction activities', () => {
       await user.click(screen.getByRole('combobox', { name: 'Activity' }));
       await user.click(await screen.findByRole('option', { name }));
     };
-    expect(screen.queryByText(/^Income .* Net/)).toBeNull();
 
     await pick('Garden');
-    expect(screen.getByText('Income 1 000 Ar · Expense 300 Ar · Net 700 Ar')).toBeInTheDocument();
-    expect(screen.getByText('700 Ar')).toBeInTheDocument();
+    expect(figure('Income')).toHaveTextContent('1 000 Ar');
+    expect(figure('Expense')).toHaveTextContent('300 Ar');
+    expect(figure('Net')).toHaveTextContent('+700 Ar');
+    expect(balances()).toHaveTextContent('Current balance300 Ar');
 
     await pick('No activity');
-    expect(screen.getByText('Expense 400 Ar')).toBeInTheDocument();
+    expect(figure('Income')).toHaveTextContent('0 Ar');
+    expect(figure('Expense')).toHaveTextContent('400 Ar');
   });
 
   it('shows a search result even if its activity was filtered out', async () => {
@@ -924,6 +934,173 @@ describe('Transaction activities', () => {
 
     await waitFor(() => expect(store.put).toHaveLength(1));
     expect(store.put).toEqual([{ id: 't3', body: expect.objectContaining({ activityId: 'v3' }) }]);
+  });
+});
+
+describe('Dashboard money flow', () => {
+  // Amounts and dates contain non-breaking and thin spaces.
+  const column = (pattern: RegExp) =>
+    screen.getByRole('button', { name: (name) => pattern.test(name.replace(/\s/g, ' ')) });
+
+  it('shows what came in and out each week, then the balance', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Money flow');
+
+    expect(column(/^June 8.*14: income 0 Ar, expense 1 000 Ar$/)).toBeInTheDocument();
+    expect(column(/^June 15.*21: income 10 000 Ar, expense 2 500 Ar$/)).toBeInTheDocument();
+
+    await choose(user, 'Money flow view', 'Balance');
+
+    expect(column(/^June 8.*14: balance -1 000 Ar$/)).toBeInTheDocument();
+    expect(column(/^June 15.*21: balance 6 500 Ar$/)).toBeInTheDocument();
+    expect(column(/^June 22.*28: balance Not known yet$/)).toBeInTheDocument();
+  });
+
+  it('opens a year, then one of its months', async () => {
+    const { user, router } = await renderDashboard([
+      ...transactions,
+      tx('t5', 'a1', 'income', 300, 'Old gift', '2024-12-01'),
+    ]);
+    await screen.findByText('Money flow');
+    await choose(user, 'Period', 'All time');
+
+    await user.click(column(/^2024: .* Open$/));
+    expect(router.state.location.search).toEqual({ date: '2024-01-01', period: 'year' });
+
+    await user.click(column(/^December 2024: .* Open$/));
+    expect(router.state.location.search).toEqual({ date: '2024-12-01', period: 'month' });
+    expect(screen.getByText('Old gift')).toBeInTheDocument();
+  });
+
+  it('is hidden for a single day', async () => {
+    await renderDashboard(transactions, '/accounts/a1?date=2025-06-10&period=day');
+    await screen.findByText('Bus');
+
+    expect(screen.queryByText('Money flow')).toBeNull();
+  });
+
+  it('follows the activity, without a balance', async () => {
+    const { user } = await renderDashboard(
+      [
+        { ...tx('t1', 'a1', 'expense', 100, 'Seeds', '2025-06-15'), activityId: 'v1' },
+        tx('t2', 'a1', 'expense', 400, 'Lunch', '2025-06-15'),
+      ],
+      undefined,
+      activities,
+    );
+    await screen.findByText('Seeds');
+
+    await user.click(screen.getByRole('combobox', { name: 'Activity' }));
+    await user.click(await screen.findByRole('option', { name: 'Garden' }));
+
+    expect(column(/^June 15.*21: income 0 Ar, expense 100 Ar$/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Money flow view' })).toBeNull();
+  });
+});
+
+describe('Dashboard plan', () => {
+  const plan = () => screen.getByRole('region', { name: 'My plan' });
+  const payment = {
+    id: 'p1',
+    name: 'Internet',
+    amount: 20_000,
+    isApproximate: false,
+    repeat: 'once' as const,
+    dueDate: '2025-06-20',
+    dueDay: 20,
+    categoryId: null,
+    activityId: null,
+  };
+  const project = {
+    id: 'j1',
+    name: 'Laptop',
+    kind: 'target' as const,
+    amount: 50_000,
+    targetDate: null,
+    finishedOn: null,
+    moves: [{ id: 'm1', amount: 30_000, date: '2025-06-01' }],
+  };
+
+  async function renderPlan(mockData: () => void) {
+    mockSession(verifiedUser);
+    mockAccounts(accounts);
+    mockTransactionStore(transactions);
+    mockData();
+    await renderApp('/accounts/a1');
+    await within(await screen.findByRole('region', { name: 'My plan' })).findByText(
+      'Available to spend',
+    );
+  }
+
+  it('takes what is set aside and due soon off the money in every account', async () => {
+    await renderPlan(() => {
+      mockScheduledPayments([
+        { ...payment, isApproximate: true },
+        { ...payment, id: 'p2', name: 'Insurance', dueDate: '2025-08-01' },
+      ]);
+      mockProjects([project, { ...project, id: 'j2', finishedOn: '2025-06-02' }]);
+    });
+
+    // 106 499 in both accounts, minus 30 000 and 20 000
+    expect(plan()).toHaveTextContent('Available to spend~ about 56 499 Ar');
+    expect(plan()).toHaveTextContent('In your accounts106 499 Ar');
+    expect(plan()).toHaveTextContent('Set aside-30 000 Ar');
+    expect(plan()).toHaveTextContent('Due in 30 days~ about -20 000 Ar');
+  });
+
+  it('lists the first three payments, late ones first', async () => {
+    await renderPlan(() =>
+      mockScheduledPayments([
+        payment,
+        { ...payment, id: 'p2', name: 'Rent', dueDate: '2025-06-10' },
+        { ...payment, id: 'p3', name: 'Water', dueDate: '2025-06-25' },
+        { ...payment, id: 'p4', name: 'Phone', dueDate: '2025-06-28' },
+      ]),
+    );
+
+    const items = within(plan()).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent?.replace(/\s/g, ' '))).toEqual([
+      'Rent· Late20 000 Ar',
+      'Internet· Jun 2020 000 Ar',
+      'Water· Jun 2520 000 Ar',
+    ]);
+  });
+
+  it.each([
+    [2_500, 'Budget left this month500 Ar'],
+    [3_400, 'Over budget400 Ar'],
+  ])('compares %i spent with the budget of the month', async (amount, expected) => {
+    await renderPlan(() =>
+      mockBudget(
+        { month: '2025-06', income: 9_000, amounts: [{ categoryId: 'c1', amount: 3_000 }] },
+        [{ id: 'e1', categoryId: 'c1', description: 'Rice', amount, date: '2025-06-02' }],
+      ),
+    );
+
+    expect(plan()).toHaveTextContent(expected);
+  });
+
+  it('says so when nothing is planned', async () => {
+    await renderPlan(() => {});
+
+    expect(plan()).toHaveTextContent('Set aside0 Ar');
+    expect(plan()).toHaveTextContent('Nothing to pay in the next 30 days.');
+    expect(plan()).toHaveTextContent('No spending planned this month.');
+  });
+
+  it('can fail and be retried without hiding the transactions', async () => {
+    mockSession(verifiedUser);
+    mockAccounts(accounts);
+    mockTransactionStore(transactions);
+    server.use(http.get(apiUrl('/projects'), () => apiError(500, 'INTERNAL', 'Database down')));
+    await renderApp('/accounts/a1');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('Salary')).toBeInTheDocument();
+
+    mockProjects([project]);
+    await userEvent.setup().click(retry);
+
+    expect(await screen.findByText('Available to spend')).toBeInTheDocument();
   });
 });
 
