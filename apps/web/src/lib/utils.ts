@@ -25,6 +25,12 @@ export function formatCurrency(amount: number) {
   return currencyFormatter.format(amount);
 }
 
+// The whole amount typed in a field, or `null` when it isn't a positive number.
+export function parseAmount(text: string) {
+  const amount = Math.round(Number(text));
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 export function toIsoDate(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

@@ -5,7 +5,7 @@ import { KNOWN_ISSUES, expectNoA11yViolations } from './support/a11y';
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email, picks categories, records and edits a transaction, and exports it', async ({
+test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, and pays a planned payment', async ({
   page,
 }) => {
   const email = newEmail();
@@ -62,4 +62,33 @@ test('a new user signs up, verifies their email, picks categories, records and e
   // an xlsx file is a zip archive, which starts with "PK"
   const file = await readFile(await download.path());
   expect(file.subarray(0, 2).toString()).toBe('PK');
+
+  await page.getByRole('link', { name: 'Upcoming' }).click();
+  await page.getByRole('button', { name: 'Add payment' }).click();
+  const paymentDialog = page.getByRole('dialog', { name: 'Add payment' });
+  await paymentDialog.getByLabel('Name').fill('Internet');
+  await paymentDialog.getByLabel('Amount (Ar)').fill('95000');
+  await paymentDialog.getByLabel('The amount changes each time').check();
+  await paymentDialog.getByLabel('Category').click();
+  await page.getByRole('option', { name: 'Phone and internet' }).click();
+  await paymentDialog.getByRole('button', { name: 'Add payment' }).click();
+  await expect(paymentDialog).toBeHidden();
+  await expect(page.getByRole('list', { name: 'Next 30 days' })).toContainText('Internet');
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+
+  await page.getByRole('button', { name: '12 months' }).click();
+  await expect(page.getByRole('list', { name: 'By month' }).getByRole('group')).toHaveCount(12);
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+  await page.getByRole('button', { name: '30 days' }).click();
+
+  await page
+    .getByRole('button', { name: /Pay Internet/ })
+    .first()
+    .click();
+  const payDialog = page.getByRole('dialog', { name: 'Pay Internet' });
+  await payDialog.getByLabel('Real amount (Ar)').fill('97000');
+  await payDialog.getByRole('button', { name: 'Record payment' }).click();
+  await expect(payDialog).toBeHidden();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByRole('row', { name: /Internet/ })).toContainText(ar(97000));
 });

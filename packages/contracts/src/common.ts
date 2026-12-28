@@ -16,4 +16,14 @@ export const nameSchema = Type.String({
   },
 });
 
+export const amountSchema = Type.Integer({
+  exclusiveMinimum: 0,
+  maximum: 2_147_483_647,
+  errorMessage: {
+    type: 'Amount must be a whole number',
+    exclusiveMinimum: 'Amount must be positive',
+    maximum: 'Amount is too large',
+  },
+});
+
 export const noContentResponseSchema = Null();

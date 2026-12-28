@@ -6,6 +6,7 @@ import type {
   AllAccountsResponse,
   AllActivitiesResponse,
   AllCategoriesResponse,
+  AllScheduledPaymentsResponse,
   AllTransactionResponse,
   MeResponse,
 } from '@compta/contracts';
@@ -50,6 +51,10 @@ export function mockCategories(categories: AllCategoriesResponse = []) {
 
 export function mockActivities(activities: AllActivitiesResponse = []) {
   server.use(http.get(apiUrl('/activities'), () => HttpResponse.json(activities)));
+}
+
+export function mockScheduledPayments(payments: AllScheduledPaymentsResponse = []) {
+  server.use(http.get(apiUrl('/scheduled-payments'), () => HttpResponse.json(payments)));
 }
 
 // 400 VALIDATION_ERROR in the shape apps/api sends, from a { field: message } map.

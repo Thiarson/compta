@@ -1,3 +1,4 @@
+import { AmountField } from '@/components/amount-field';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ActivitySelect } from '@/features/activity/components/activity-select';
@@ -54,22 +55,12 @@ export function TransactionFormFields({
         </Field>
       )}
 
-      <Field>
-        <FieldLabel htmlFor="transaction-amount">{m.amount_ar()}</FieldLabel>
-        <Input
-          id="transaction-amount"
-          type="number"
-          inputMode="decimal"
-          min={1}
-          max={2_147_483_647}
-          step={1}
-          placeholder="0"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          aria-invalid={showAmountError}
-        />
-        {showAmountError && <FieldError>{m.amount_error()}</FieldError>}
-      </Field>
+      <AmountField
+        id="transaction-amount"
+        value={amount}
+        onValueChange={setAmount}
+        showError={showAmountError}
+      />
 
       <Field>
         <FieldLabel htmlFor="transaction-description">{m.description()}</FieldLabel>

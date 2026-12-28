@@ -37,6 +37,8 @@ const codeMessages: Record<ErrorCode, () => string> & Record<string, (() => stri
   CATEGORY_NOT_FOUND: m.error_category_not_found,
   ACTIVITY_NOT_FOUND: m.error_activity_not_found,
   TRANSACTION_NOT_FOUND: m.error_transaction_not_found,
+  SCHEDULED_PAYMENT_NOT_FOUND: m.error_scheduled_payment_not_found,
+  SCHEDULED_PAYMENT_CHANGED: m.error_scheduled_payment_changed,
   UNAUTHORIZED: m.error_session_expired,
   TOO_MANY_REQUESTS: m.error_too_many_requests,
   INTERNAL_SERVER_ERROR: m.error_generic,
@@ -54,6 +56,8 @@ const fieldMessages: Record<string, (() => string) | undefined> = {
   'amount.type': m.invalid_amount_integer,
   'amount.exclusiveMinimum': m.invalid_amount_positive,
   'amount.maximum': m.invalid_amount_large,
+  'dueDate.format': m.invalid_due_date,
+  'dueDate.pattern': m.invalid_due_date,
   'description.minLength': m.invalid_description_short,
 };
 

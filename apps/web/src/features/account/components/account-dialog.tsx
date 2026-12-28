@@ -1,12 +1,4 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { FormDialog } from '@/components/ui/form-dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useAccountForm } from '@/features/account/hooks/use-account-form';
@@ -36,37 +28,31 @@ export function AccountDialog({
   const pendingLabel = account ? m.saving() : m.account_creating();
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{account ? m.account_edit() : m.account_add()}</DialogTitle>
-            <DialogDescription>
-              {account ? m.account_edit_description() : m.account_add_description()}
-            </DialogDescription>
-          </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor="account-name">{m.account_name()}</FieldLabel>
-            <Input
-              id="account-name"
-              autoFocus
-              placeholder={m.account_name_placeholder()}
-              required
-              maxLength={50}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={showNameError}
-            />
-            {showNameError && <FieldError>{m.invalid_name_short()}</FieldError>}
-            {error && <FieldError>{errorMessage(error)}</FieldError>}
-          </Field>
-          <DialogFooter showCloseButton>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? pendingLabel : submitLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={account ? m.account_edit() : m.account_add()}
+      description={account ? m.account_edit_description() : m.account_add_description()}
+      submitLabel={isPending ? pendingLabel : submitLabel}
+      isSubmitDisabled={isPending}
+      error={error && errorMessage(error)}
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      <Field>
+        <FieldLabel htmlFor="account-name">{m.account_name()}</FieldLabel>
+        <Input
+          id="account-name"
+          autoFocus
+          placeholder={m.account_name_placeholder()}
+          required
+          maxLength={50}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          aria-invalid={showNameError}
+        />
+        {showNameError && <FieldError>{m.invalid_name_short()}</FieldError>}
+      </Field>
+    </FormDialog>
   );
 }

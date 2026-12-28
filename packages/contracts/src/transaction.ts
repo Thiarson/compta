@@ -1,5 +1,5 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { idParamsSchema, noContentResponseSchema } from './common.js';
+import { amountSchema, idParamsSchema, noContentResponseSchema } from './common.js';
 
 export const transactionTypes = ['income', 'expense'] as const;
 
@@ -30,15 +30,7 @@ export const addTransactionBodySchema = Type.Object(
       transactionTypes.map((type) => Type.Literal(type)),
       { errorMessage: 'Type must be either income or expense' },
     ),
-    amount: Type.Integer({
-      exclusiveMinimum: 0,
-      maximum: 2_147_483_647,
-      errorMessage: {
-        type: 'Amount must be a whole number',
-        exclusiveMinimum: 'Amount must be positive',
-        maximum: 'Amount is too large',
-      },
-    }),
+    amount: amountSchema,
     description: Type.String({
       minLength: 2,
       maxLength: 200,

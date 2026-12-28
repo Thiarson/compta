@@ -12,10 +12,12 @@ import {
   SidebarRail,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { LayersIcon, LayoutDashboardIcon, TagsIcon } from 'lucide-react';
+import { CalendarClockIcon, LayersIcon, LayoutDashboardIcon, TagsIcon } from 'lucide-react';
 import { m } from '@/paraglide/messages';
 
-export function AppSidebar() {
+import type { ReactNode } from 'react';
+
+export function AppSidebar({ calendar = <SidebarCalendar /> }: { calendar?: ReactNode }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -25,6 +27,7 @@ export function AppSidebar() {
         <NavMain
           items={[
             { title: m.dashboard(), url: '/', icon: <LayoutDashboardIcon /> },
+            { title: m.upcoming(), url: '/upcoming', icon: <CalendarClockIcon /> },
             { title: m.categories(), url: '/categories', icon: <TagsIcon /> },
             { title: m.activities(), url: '/activities', icon: <LayersIcon /> },
           ]}
@@ -32,9 +35,7 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          <SidebarGroupContent>
-            <SidebarCalendar />
-          </SidebarGroupContent>
+          <SidebarGroupContent>{calendar}</SidebarGroupContent>
         </SidebarGroup>
         <SidebarSeparator className="group-data-[collapsible=icon]:hidden" />
         <NavUser />

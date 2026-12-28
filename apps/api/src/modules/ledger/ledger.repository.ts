@@ -1,5 +1,5 @@
 import { and, eq, exists, isNull, or } from 'drizzle-orm';
-import { accounts, activities, entryLines, journalEntries } from '@compta/db';
+import { accounts, activities, entryLines, journalEntries, scheduledPayments } from '@compta/db';
 
 import type { TransactionType } from '@compta/contracts';
 import type { BuiltInAccountKey } from '../../constants/account.js';
@@ -36,20 +36,38 @@ export function buildLedgerRepository(db: Database['db']) {
       return account;
     },
 
-    /** An archived category is only found for an entry that already uses it. */
+    /** An archived category is only found for the entry or scheduled payment that already uses it. */
     async findCategory(
       id: string,
       type: TransactionType,
       userId: string,
-      entryId: string,
+      usedById: string | null,
       tx: DbTransaction,
     ) {
-      const isUsedByEntry = exists(
-        tx
-          .select({ id: entryLines.id })
-          .from(entryLines)
-          .where(and(eq(entryLines.entryId, entryId), eq(entryLines.accountId, accounts.id))),
-      );
+      const isInUse =
+        usedById === null
+          ? undefined
+          : or(
+              exists(
+                tx
+                  .select({ id: entryLines.id })
+                  .from(entryLines)
+                  .where(
+                    and(eq(entryLines.entryId, usedById), eq(entryLines.accountId, accounts.id)),
+                  ),
+              ),
+              exists(
+                tx
+                  .select({ id: scheduledPayments.id })
+                  .from(scheduledPayments)
+                  .where(
+                    and(
+                      eq(scheduledPayments.id, usedById),
+                      eq(scheduledPayments.categoryId, accounts.id),
+                    ),
+                  ),
+              ),
+            );
 
       const [category] = await tx
         .select({ id: accounts.id })
@@ -61,21 +79,39 @@ export function buildLedgerRepository(db: Database['db']) {
             eq(accounts.purpose, 'category'),
             eq(accounts.type, type),
             isNull(accounts.key),
-            or(eq(accounts.isActive, true), isUsedByEntry),
+            or(eq(accounts.isActive, true), isInUse),
           ),
         );
 
       return category as typeof category | undefined;
     },
 
-    /** An archived activity is only found for an entry that already uses it. */
-    async findActivity(id: string, userId: string, entryId: string, tx: DbTransaction) {
-      const isUsedByEntry = exists(
-        tx
-          .select({ id: entryLines.id })
-          .from(entryLines)
-          .where(and(eq(entryLines.entryId, entryId), eq(entryLines.activityId, activities.id))),
-      );
+    /** An archived activity is only found for the entry or scheduled payment that already uses it. */
+    async findActivity(id: string, userId: string, usedById: string | null, tx: DbTransaction) {
+      const isInUse =
+        usedById === null
+          ? undefined
+          : or(
+              exists(
+                tx
+                  .select({ id: entryLines.id })
+                  .from(entryLines)
+                  .where(
+                    and(eq(entryLines.entryId, usedById), eq(entryLines.activityId, activities.id)),
+                  ),
+              ),
+              exists(
+                tx
+                  .select({ id: scheduledPayments.id })
+                  .from(scheduledPayments)
+                  .where(
+                    and(
+                      eq(scheduledPayments.id, usedById),
+                      eq(scheduledPayments.activityId, activities.id),
+                    ),
+                  ),
+              ),
+            );
 
       const [activity] = await tx
         .select({ id: activities.id })
@@ -84,7 +120,7 @@ export function buildLedgerRepository(db: Database['db']) {
           and(
             eq(activities.id, id),
             eq(activities.userId, userId),
-            or(isNull(activities.archivedAt), isUsedByEntry),
+            or(isNull(activities.archivedAt), isInUse),
           ),
         );
 
