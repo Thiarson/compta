@@ -122,6 +122,24 @@ const pages: [string, string, () => void, string][] = [
       }),
     'Rakoto',
   ],
+  [
+    'projects',
+    '/projects',
+    () => {
+      mockDashboardApi({ accounts });
+      const project = { amount: 1000, targetDate: null, finishedOn: null, moves: [] };
+      server.use(
+        http.get(apiUrl('/projects'), () =>
+          HttpResponse.json([
+            { ...project, id: 'j1', name: 'Savings', kind: 'monthly' },
+            { ...project, id: 'j2', name: 'Laptop', kind: 'target' },
+            { ...project, id: 'j3', name: 'Phone', kind: 'target', finishedOn: '2025-06-01' },
+          ]),
+        ),
+      );
+    },
+    'Laptop',
+  ],
   ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
 ];
 

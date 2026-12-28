@@ -5,6 +5,7 @@ import { registerUser } from '../helpers/auth.js';
 import {
   buildLoanPayload,
   buildPaidForMePayload,
+  buildProjectPayload,
   buildRepaymentPayload,
   buildScheduledPaymentPayload,
   buildTransactionPayload,
@@ -85,6 +86,21 @@ const PROTECTED_ROUTES = [
     payload: buildRepaymentPayload(SOME_ID),
   },
   { method: 'DELETE', url: `${API}/debts/${SOME_ID}/repayments/${SOME_ID}` },
+  { method: 'GET', url: `${API}/projects` },
+  { method: 'POST', url: `${API}/projects`, payload: buildProjectPayload() },
+  { method: 'PUT', url: `${API}/projects/${SOME_ID}`, payload: buildProjectPayload() },
+  { method: 'DELETE', url: `${API}/projects/${SOME_ID}` },
+  {
+    method: 'POST',
+    url: `${API}/projects/${SOME_ID}/moves`,
+    payload: { type: 'add', amount: 100, date: '2026-01-15' },
+  },
+  { method: 'DELETE', url: `${API}/projects/${SOME_ID}/moves/${SOME_ID}` },
+  {
+    method: 'POST',
+    url: `${API}/projects/${SOME_ID}/finish`,
+    payload: { date: '2026-01-15', purchase: null },
+  },
   { method: 'GET', url: `${API}/export` },
 ] as const;
 

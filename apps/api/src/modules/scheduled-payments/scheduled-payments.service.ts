@@ -68,7 +68,7 @@ export function buildScheduledPaymentsService(
         }
 
         const { name, categoryId, activityId } = payment;
-        await ledgerService.createScheduledExpense(
+        await ledgerService.createExpense(
           userId,
           paymentId,
           { accountId, categoryId, activityId, amount, description: name, date },

@@ -8,8 +8,10 @@ import type {
   AllScheduledPaymentsResponse,
   AllTransactionResponse,
   AllDebtsResponse,
+  AllProjectsResponse,
   CreateLoanBody,
   CreatePaidForMeBody,
+  CreateProjectBody,
   CreateScheduledPaymentBody,
   OpeningBalance,
   RepayDebtBody,
@@ -254,3 +256,24 @@ export const createPaidForMe = (
   headers: Headers,
   overrides: Partial<CreatePaidForMeBody> = {},
 ) => createDebt(app, headers, 'paid-for-me', buildPaidForMePayload(overrides));
+
+export function buildProjectPayload(overrides: Partial<CreateProjectBody> = {}): CreateProjectBody {
+  return { name: 'Laptop', kind: 'target', amount: 1000, targetDate: null, ...overrides };
+}
+
+export async function createProject(
+  app: TestApp,
+  headers: Headers,
+  overrides: Partial<CreateProjectBody> = {},
+) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/projects`,
+    headers,
+    payload: buildProjectPayload(overrides),
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createProject failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllProjectsResponse[number];
+}
