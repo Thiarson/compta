@@ -29,6 +29,8 @@ export function buildTransaction(overrides: Partial<Transaction> = {}): Transact
     accountId: randomUUID(),
     categoryId: null,
     categoryName: null,
+    activityId: null,
+    activityName: null,
     type: 'expense',
     amount: 1000,
     description: 'Groceries',

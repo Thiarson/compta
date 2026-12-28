@@ -1,12 +1,22 @@
 import { useState } from 'react';
 import { m } from '@/paraglide/messages';
 
+import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
 import type { Transaction, TransactionType } from '@/features/transaction/transaction.hooks';
 
-export function useTransactionFields(categories: Category[], transaction?: Transaction | null) {
+export function useTransactionFields({
+  categories,
+  activities,
+  transaction,
+}: {
+  categories: Category[];
+  activities: Activity[];
+  transaction?: Transaction | null;
+}) {
   const [type, setType] = useState<TransactionType>(transaction?.type ?? 'expense');
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? null);
+  const [activityId, setActivityId] = useState(transaction?.activityId ?? null);
   const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '');
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [touched, setTouched] = useState(false);
@@ -17,10 +27,13 @@ export function useTransactionFields(categories: Category[], transaction?: Trans
   const isDescriptionValid = trimmedDescription.length !== 1;
   const isValid = isAmountValid && isDescriptionValid;
 
-  // An archived category is only offered to the transaction that already has it.
+  // An archived category or activity is only offered to the transaction that already has it.
   const availableCategories = categories.filter(
     (category) =>
       category.type === type && (!category.isArchived || category.id === transaction?.categoryId),
+  );
+  const availableActivities = activities.filter(
+    (activity) => !activity.isArchived || activity.id === transaction?.activityId,
   );
 
   function changeType(next: TransactionType) {
@@ -31,6 +44,7 @@ export function useTransactionFields(categories: Category[], transaction?: Trans
   function reset() {
     setType('expense');
     setCategoryId(null);
+    setActivityId(null);
     setAmount('');
     setDescription('');
     setTouched(false);
@@ -43,6 +57,7 @@ export function useTransactionFields(categories: Category[], transaction?: Trans
     return {
       type,
       categoryId,
+      activityId,
       amount: Math.round(parsedAmount),
       description: trimmedDescription || (type === 'income' ? m.income() : m.expense()),
     };
@@ -55,6 +70,9 @@ export function useTransactionFields(categories: Category[], transaction?: Trans
       categories: availableCategories,
       categoryId,
       setCategoryId,
+      activities: availableActivities,
+      activityId,
+      setActivityId,
       amount,
       setAmount,
       description,

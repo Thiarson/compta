@@ -12,7 +12,7 @@ export type { TransactionType } from '@compta/contracts';
 
 export type Transaction = AllTransactionResponse[number];
 
-const transactionKeys = {
+export const transactionKeys = {
   transactions: () => ['transaction'] as const,
 };
 

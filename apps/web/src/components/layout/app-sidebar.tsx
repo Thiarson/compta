@@ -12,7 +12,7 @@ import {
   SidebarRail,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { LayoutDashboardIcon, TagsIcon } from 'lucide-react';
+import { LayersIcon, LayoutDashboardIcon, TagsIcon } from 'lucide-react';
 import { m } from '@/paraglide/messages';
 
 export function AppSidebar() {
@@ -26,6 +26,7 @@ export function AppSidebar() {
           items={[
             { title: m.dashboard(), url: '/', icon: <LayoutDashboardIcon /> },
             { title: m.categories(), url: '/categories', icon: <TagsIcon /> },
+            { title: m.activities(), url: '/activities', icon: <LayersIcon /> },
           ]}
         />
       </SidebarContent>

@@ -11,8 +11,6 @@ import {
 } from '@compta/contracts';
 import { buildAccountsController } from './accounts.controller.js';
 import { buildAccountsRepository } from './accounts.repository.js';
-import { buildLedgerRepository } from '../ledger/ledger.repository.js';
-import { buildLedgerService } from '../ledger/ledger.service.js';
 
 import type {
   AllAccountsRoute,
@@ -24,8 +22,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 
 const accountsRoute: FastifyPluginAsyncTypebox = async (app) => {
   const accountsRepository = buildAccountsRepository(app.db);
-  const ledgerService = buildLedgerService(app.db, buildLedgerRepository(app.db));
-  const accountsService = buildAccountsService(app.db, accountsRepository, ledgerService);
+  const accountsService = buildAccountsService(app.db, accountsRepository);
   const accountsController = buildAccountsController(accountsService);
 
   app.get<AllAccountsRoute>(

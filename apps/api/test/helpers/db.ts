@@ -36,7 +36,12 @@ export async function findEntry(app: TestApp, id: string) {
 
 export async function findLines(app: TestApp, entryId: string) {
   return app.db
-    .select({ key: accounts.key, accountId: entryLines.accountId, amount: entryLines.amount })
+    .select({
+      key: accounts.key,
+      accountId: entryLines.accountId,
+      activityId: entryLines.activityId,
+      amount: entryLines.amount,
+    })
     .from(entryLines)
     .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
     .where(eq(entryLines.entryId, entryId))

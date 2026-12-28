@@ -92,6 +92,13 @@
       "when": 1798390635662,
       "tag": "0012_convert_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798430619540,
+      "tag": "0013_activities",
+      "breakpoints": true
     }
   ]
 }

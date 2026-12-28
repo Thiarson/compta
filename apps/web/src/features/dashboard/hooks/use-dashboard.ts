@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
 import { useActiveAccount } from '@/features/account/hooks/use-active-account';
+import { useActivities } from '@/features/activity/activity.hooks';
+import { ALL_ACTIVITIES, activityFilter } from '@/features/activity/activity.utils';
 import { useCategories } from '@/features/category/category.hooks';
 import { ALL_CATEGORIES } from '@/features/category/category.utils';
 import { useDashboardPeriod } from '@/features/dashboard/hooks/use-dashboard-period';
@@ -20,12 +22,14 @@ export function useDashboard() {
   const { accountsQuery, activeAccount: currentAccount } = useActiveAccount();
   const transactionsQuery = useTransactions();
   const categoriesQuery = useCategories();
+  const activitiesQuery = useActivities();
   const { mutate: createTransaction } = useCreateTransaction();
   const { selectedDate, period, ...periodActions } = useDashboardPeriod();
   const [type, setType] = useState<TypeFilter>('all');
   const [categoryId, setCategoryId] = useState<string | null>(ALL_CATEGORIES);
+  const [activityId, setActivityId] = useState<string | null>(ALL_ACTIVITIES);
 
-  const queries = [accountsQuery, transactionsQuery, categoriesQuery];
+  const queries = [accountsQuery, transactionsQuery, categoriesQuery, activitiesQuery];
   const isPending = queries.some((query) => query.isPending);
   const isError = queries.some((query) => query.isError);
   const activeAccount = isPending || isError ? undefined : currentAccount;
@@ -43,12 +47,14 @@ export function useDashboard() {
       ? balanceOf(accounts, transactionsQuery.data ?? [])
       : undefined;
 
+  const activities = activitiesQuery.data ?? [];
   const periodTransactions = transactions.filter((transaction) =>
     isInPeriod(transaction.date, period, selectedDate),
   );
   const listedTransactions = periodTransactions
     .filter((transaction) => type === 'all' || transaction.type === type)
     .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
+    .filter(activityFilter(activities, activityId))
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || Number(b.type === 'income') - Number(a.type === 'income'),
@@ -62,6 +68,11 @@ export function useDashboard() {
   function changeType(next: TypeFilter) {
     setType(next);
     setCategoryId(ALL_CATEGORIES);
+  }
+
+  function clearFilters() {
+    changeType('all');
+    setActivityId(ALL_ACTIVITIES);
   }
 
   function retry() {
@@ -93,6 +104,11 @@ export function useDashboard() {
     categories: categoriesQuery.data ?? [],
     categoryId,
     setCategoryId,
+    activities,
+    activityId,
+    setActivityId,
+    isFiltered: categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES,
+    clearFilters,
     listedTransactions,
     entryIsoDate: toIsoDate(entryDate),
     addTransaction,

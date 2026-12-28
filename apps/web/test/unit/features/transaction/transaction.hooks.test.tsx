@@ -20,6 +20,7 @@ const transaction = {
   id: 't1',
   accountId: 'a1',
   categoryId: null,
+  activityId: null,
   type: 'income',
   amount: 5000,
   description: 'Salary',
@@ -30,6 +31,7 @@ const transaction = {
 const newTransaction = {
   accountId: 'a1',
   categoryId: null,
+  activityId: null,
   type: 'income',
   amount: 5000,
   description: 'Salary',

@@ -39,11 +39,13 @@ export async function addTransaction(
     amount,
     description,
     category,
+    activity,
   }: {
     type?: 'income' | 'expense';
     amount: number;
     description: string;
     category?: string;
+    activity?: string;
   },
 ) {
   await page.getByRole('button', { name: 'Add transaction' }).click();
@@ -55,6 +57,10 @@ export async function addTransaction(
   if (category) {
     await dialog.getByLabel('Category').click();
     await page.getByRole('option', { name: category }).click();
+  }
+  if (activity) {
+    await dialog.getByLabel('Activity').click();
+    await page.getByRole('option', { name: activity }).click();
   }
   await dialog.getByLabel('Amount (Ar)').fill(String(amount));
   await dialog.getByLabel('Description').fill(description);

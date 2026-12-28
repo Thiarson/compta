@@ -27,6 +27,7 @@ const transactions = [
     id: 't1',
     accountId: 'a1',
     categoryId: null,
+    activityId: null,
     type: 'income' as const,
     amount: 5000,
     description: 'Salary',
@@ -63,6 +64,18 @@ const pages: [string, string, () => void, string][] = [
         categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
       }),
     'Groceries',
+  ],
+  [
+    'activities',
+    '/activities',
+    () => {
+      mockDashboardApi({
+        accounts,
+        activities: [{ id: 'v1', parentId: null, name: 'Garden', isArchived: false }],
+      });
+      server.use(http.get(apiUrl('/activities/report'), () => HttpResponse.json([])));
+    },
+    'Result',
   ],
   ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
 ];

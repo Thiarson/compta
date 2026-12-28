@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   apiError,
   apiUrl,
+  mockActivities,
   mockCategories,
   mockSession,
   mockTransactions,
@@ -29,6 +30,7 @@ const transaction = (
   id: `${accountId}-${type}`,
   accountId,
   categoryId: null,
+  activityId: null,
   type,
   amount,
   description: null,
@@ -38,6 +40,7 @@ const transaction = (
 
 function mockAccountStore(initial: AllAccountsResponse) {
   mockCategories();
+  mockActivities();
   const store = {
     list: initial,
     posted: [] as unknown[],

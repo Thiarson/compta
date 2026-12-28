@@ -61,6 +61,8 @@ export default async function globalSetup() {
       EMAIL_FROM: 'e2e@compta.dev',
       EMAIL_API_KEY: 're_e2e_dummy',
       RESEND_BASE_URL: MAIL_URL,
+      // the whole suite shares one IP; auth routes keep their real limits
+      RATE_LIMIT_MAX: '1000',
     },
   });
 

@@ -6,6 +6,7 @@ import {
   apiError,
   apiUrl,
   mockAccounts,
+  mockActivities,
   mockCategories,
   mockSession,
   mockTransactions,
@@ -57,6 +58,7 @@ describe('/ (index)', () => {
     mockAccounts(accounts);
     mockTransactions();
     mockCategories();
+    mockActivities();
 
     const { router } = await renderApp('/');
 
@@ -69,6 +71,7 @@ describe('/ (index)', () => {
     mockAccounts([]);
     mockTransactions();
     mockCategories();
+    mockActivities();
 
     const { router } = await renderApp('/');
 
@@ -83,6 +86,7 @@ describe('/accounts/$accountId', () => {
     mockAccounts(accounts);
     mockTransactions();
     mockCategories();
+    mockActivities();
 
     const { router } = await renderApp('/accounts/a2');
 
@@ -95,6 +99,7 @@ describe('/accounts/$accountId', () => {
     mockAccounts(accounts);
     mockTransactions();
     mockCategories();
+    mockActivities();
 
     const { router } = await renderApp('/accounts/someone-elses-account');
 
@@ -111,6 +116,7 @@ describe('/login when already signed in', () => {
     mockAccounts(accounts);
     mockTransactions();
     mockCategories();
+    mockActivities();
     // the session cache is filled by visiting a protected page first
     const { router } = await renderApp('/accounts/a1');
 
@@ -124,6 +130,7 @@ describe('/login when already signed in', () => {
     mockAccounts(accounts);
     mockTransactions();
     mockCategories();
+    mockActivities();
     const { router } = await renderApp('/accounts/a1');
 
     const redirect = encodeURIComponent('/accounts/a2?date=2025-06-10&period=day');

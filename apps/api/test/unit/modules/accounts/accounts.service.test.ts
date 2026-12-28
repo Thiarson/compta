@@ -3,11 +3,9 @@ import { buildAccountsService } from '../../../../src/modules/accounts/accounts.
 import { ConflictError, NotFoundError } from '../../../../src/utils/http-error.js';
 
 import type { buildAccountsRepository } from '../../../../src/modules/accounts/accounts.repository.js';
-import type { buildLedgerService } from '../../../../src/modules/ledger/ledger.service.js';
 
 type Db = Parameters<typeof buildAccountsService>[0];
 type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
-type LedgerService = ReturnType<typeof buildLedgerService>;
 
 const USER_ID = 'user-1';
 const ACCOUNT_ID = 'account-1';
@@ -22,11 +20,9 @@ describe('accounts.service', () => {
     lockActiveWallets: vi.fn(),
     softDelete: vi.fn(),
   };
-  const ledgerService = { deleteWalletEntries: vi.fn() };
   const service = buildAccountsService(
     db as unknown as Db,
     repository as unknown as AccountsRepository,
-    ledgerService as unknown as LedgerService,
   );
 
   beforeEach(() => {
@@ -35,22 +31,12 @@ describe('accounts.service', () => {
   });
 
   describe('deleteAccount', () => {
-    function expectNothingDeleted() {
-      expect(ledgerService.deleteWalletEntries).not.toHaveBeenCalled();
-      expect(repository.softDelete).not.toHaveBeenCalled();
-    }
-
-    it('deletes the account of this user and its entries in one transaction', async () => {
+    it('deletes the account of this user while its wallets are locked', async () => {
       repository.lockActiveWallets.mockResolvedValue([{ id: ACCOUNT_ID }, { id: 'account-2' }]);
 
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).resolves.toBeUndefined();
 
       expect(repository.lockActiveWallets).toHaveBeenCalledWith(USER_ID, tx);
-      expect(ledgerService.deleteWalletEntries).toHaveBeenCalledExactlyOnceWith(
-        ACCOUNT_ID,
-        expect.any(Date),
-        tx,
-      );
       expect(repository.softDelete).toHaveBeenCalledExactlyOnceWith(
         ACCOUNT_ID,
         expect.any(Date),
@@ -64,7 +50,7 @@ describe('accounts.service', () => {
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).rejects.toThrow(
         new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
       );
-      expectNothingDeleted();
+      expect(repository.softDelete).not.toHaveBeenCalled();
     });
 
     it('throws ConflictError when it is the only active account', async () => {
@@ -73,7 +59,7 @@ describe('accounts.service', () => {
       await expect(service.deleteAccount(USER_ID, ACCOUNT_ID)).rejects.toThrow(
         new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT'),
       );
-      expectNothingDeleted();
+      expect(repository.softDelete).not.toHaveBeenCalled();
     });
   });
 

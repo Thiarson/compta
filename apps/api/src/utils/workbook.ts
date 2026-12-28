@@ -10,6 +10,7 @@ export interface ExportAccount {
 export interface ExportTransaction {
   accountId: string;
   categoryName: string | null;
+  activityName: string | null;
   type: 'income' | 'expense';
   amount: number;
   description: string | null;
@@ -59,13 +60,20 @@ function addMonthSheet(
     { width: 12 },
     { width: 24 },
     { width: 20 },
+    { width: 20 },
     { width: 40 },
     { width: 14 },
     { width: 14 },
   ];
-  writeRow(sheet, 1, ['Date', 'Account', 'Category', 'Description', 'Income', 'Expense']).font = {
-    bold: true,
-  };
+  writeRow(sheet, 1, [
+    'Date',
+    'Account',
+    'Category',
+    'Activity',
+    'Description',
+    'Income',
+    'Expense',
+  ]).font = { bold: true };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
 
   const subtotalRows: SubtotalRows = new Map();
@@ -83,6 +91,7 @@ function addMonthSheet(
         new Date(`${t.date}T00:00:00Z`),
         account.name,
         t.categoryName ?? 'Uncategorized',
+        t.activityName,
         t.description ?? '',
         t.type === 'income' ? t.amount : null,
         t.type === 'expense' ? t.amount : null,
@@ -100,7 +109,7 @@ function addMonthSheet(
   }
 
   const lastRow = row;
-  sheet.autoFilter = `A1:F${lastRow}`;
+  sheet.autoFilter = `A1:G${lastRow}`;
 
   // SUBTOTAL skips other SUBTOTALs, so the sections aren't counted twice
   writeTotalRow(sheet, lastRow + 2, null, 'Grand total', 2, lastRow, rows);
@@ -122,9 +131,10 @@ function writeTotalRow(
     null,
     account,
     null,
+    null,
     label,
-    { formula: `SUBTOTAL(109,E${first}:E${last})`, result: sum(rows, 'income') },
-    { formula: `SUBTOTAL(109,F${first}:F${last})`, result: sum(rows, 'expense') },
+    { formula: `SUBTOTAL(109,F${first}:F${last})`, result: sum(rows, 'income') },
+    { formula: `SUBTOTAL(109,G${first}:G${last})`, result: sum(rows, 'expense') },
   ]);
 
   total.font = { bold: true };
@@ -135,8 +145,8 @@ function writeRow(sheet: ExcelJS.Worksheet, rowNumber: number, values: ExcelJS.C
   const row = sheet.getRow(rowNumber);
   row.values = values;
   row.getCell(1).numFmt = DATE_FORMAT;
-  row.getCell(5).numFmt = MONEY_FORMAT;
   row.getCell(6).numFmt = MONEY_FORMAT;
+  row.getCell(7).numFmt = MONEY_FORMAT;
   return row;
 }
 
@@ -197,7 +207,7 @@ function fillSummary(
       const subtotal = subtotalRows.get(month)?.get(account.id);
 
       sheet.getCell(row, firstAccountCol + i).value = subtotal
-        ? { formula: `'${month}'!E${subtotal}-'${month}'!F${subtotal}`, result: balance }
+        ? { formula: `'${month}'!F${subtotal}-'${month}'!G${subtotal}`, result: balance }
         : 0;
       monthTotal += balance;
     });

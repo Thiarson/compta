@@ -16,7 +16,7 @@ import type {
 type TransactionService = ReturnType<typeof buildTransactionsService>;
 type TransactionRow = Omit<
   Awaited<ReturnType<TransactionService['getAllUserTransactions']>>[number],
-  'categoryName'
+  'categoryName' | 'activityName'
 >;
 
 export interface AllTransactionsRoute {
@@ -44,6 +44,7 @@ function toTransactionResponse(transaction: TransactionRow) {
     id: transaction.id,
     accountId: transaction.accountId,
     categoryId: transaction.categoryId,
+    activityId: transaction.activityId,
     type: transaction.type,
     amount: transaction.amount,
     description: transaction.description,
@@ -69,11 +70,12 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<AddTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, categoryId, type, amount, description, date } = request.body;
+      const { accountId, categoryId, activityId, type, amount, description, date } = request.body;
 
       const transaction = await transactionsService.createTransaction(userId, {
         accountId,
         categoryId,
+        activityId,
         type,
         amount,
         description,
@@ -88,11 +90,12 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<UpdateTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, categoryId, type, amount, description, date } = request.body;
+      const { accountId, categoryId, activityId, type, amount, description, date } = request.body;
 
       const transaction = await transactionsService.updateTransaction(userId, request.params.id, {
         accountId,
         categoryId,
+        activityId,
         type,
         amount,
         description,
