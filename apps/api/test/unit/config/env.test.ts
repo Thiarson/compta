@@ -16,7 +16,14 @@ const REQUIRED_WITHOUT_DEFAULT = {
   EMAIL_API_KEY: 're_test_dummy',
 };
 
-const WITH_DEFAULT = ['NODE_ENV', 'HOST', 'PORT', 'ACCESS_TOKEN_TTL', 'REFRESH_TOKEN_TTL_DAYS'];
+const WITH_DEFAULT = [
+  'NODE_ENV',
+  'HOST',
+  'PORT',
+  'ACCESS_TOKEN_TTL',
+  'REFRESH_TOKEN_TTL_DAYS',
+  'RATE_LIMIT_MAX',
+];
 
 const ALL_VARIABLES = [...Object.keys(REQUIRED_WITHOUT_DEFAULT), ...WITH_DEFAULT];
 
@@ -75,6 +82,7 @@ describe('env config', () => {
         PORT: '8000',
         ACCESS_TOKEN_TTL: '15m',
         REFRESH_TOKEN_TTL_DAYS: 30,
+        RATE_LIMIT_MAX: 100,
       });
     });
 

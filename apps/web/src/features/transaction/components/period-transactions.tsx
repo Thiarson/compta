@@ -2,11 +2,18 @@ import { ReceiptTextIcon } from 'lucide-react';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ActivitySelect } from '@/features/activity/components/activity-select';
 import { CategorySelect } from '@/features/category/components/category-select';
 import { TransactionTable } from '@/features/transaction/components/transaction-table';
-import { describeCount, groupTransactions } from '@/features/transaction/transaction.utils';
+import {
+  describeCount,
+  groupTransactions,
+  summarizeTransactions,
+} from '@/features/transaction/transaction.utils';
+import { formatCurrency } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
+import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 import type { Period, TypeFilter } from '@/features/transaction/transaction.utils';
@@ -25,6 +32,10 @@ export function PeriodTransactions({
   categories,
   categoryId,
   onCategoryChange,
+  activities,
+  activityId,
+  onActivityChange,
+  showTotals,
   transactions,
   emptyMessage,
   onUpdate,
@@ -37,17 +48,31 @@ export function PeriodTransactions({
   categories: Category[];
   categoryId: string | null;
   onCategoryChange: (categoryId: string | null) => void;
+  activities: Activity[];
+  activityId: string | null;
+  onActivityChange: (activityId: string | null) => void;
+  showTotals: boolean;
   transactions: Transaction[];
   emptyMessage: string;
   onUpdate: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
 }) {
+  const { income, expense, balance } = summarizeTransactions(transactions);
+  const totals = [
+    income > 0 && `${m.type_income()} ${formatCurrency(income)}`,
+    expense > 0 && `${m.type_expense()} ${formatCurrency(expense)}`,
+    income > 0 && expense > 0 && `${m.net()} ${formatCurrency(balance)}`,
+  ].filter(Boolean);
+
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <CardTitle>{title}</CardTitle>
           <CardDescription>{describeCount(transactions.length, type)}</CardDescription>
+          {showTotals && totals.length > 0 && (
+            <p className="text-sm font-medium">{totals.join(' · ')}</p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <CategorySelect
@@ -58,6 +83,16 @@ export function PeriodTransactions({
             value={categoryId}
             onValueChange={onCategoryChange}
           />
+          {activities.length > 0 && (
+            <ActivitySelect
+              withAll
+              size="sm"
+              aria-label={m.activity()}
+              activities={activities}
+              value={activityId}
+              onValueChange={onActivityChange}
+            />
+          )}
           <SegmentedControl
             label={m.transaction_type()}
             options={types.map(({ value, label }) => ({ value, label: label() }))}
@@ -71,6 +106,7 @@ export function PeriodTransactions({
           <TransactionTable
             groups={groupTransactions(transactions, period)}
             categories={categories}
+            activities={activities}
             // a month's heading doesn't say which day a row is from
             showDates={period === 'year' || period === 'all'}
             onUpdate={onUpdate}

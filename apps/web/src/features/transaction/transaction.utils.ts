@@ -24,8 +24,12 @@ const monthFormatter = new Intl.DateTimeFormat(getLocale(), { year: 'numeric', m
 
 const isoPrefixLength: Record<Period, number> = { day: 10, month: 7, year: 4, all: 0 };
 
+export function toIsoPeriod(period: Period, date: Date) {
+  return toIsoDate(date).slice(0, isoPrefixLength[period]);
+}
+
 export function isInPeriod(isoDate: string, period: Period, date: Date) {
-  return isoDate.startsWith(toIsoDate(date).slice(0, isoPrefixLength[period]));
+  return isoDate.startsWith(toIsoPeriod(period, date));
 }
 
 export function shiftDate(date: Date, period: Exclude<Period, 'all'>, step: 1 | -1) {
@@ -33,7 +37,7 @@ export function shiftDate(date: Date, period: Exclude<Period, 'all'>, step: 1 | 
   return add(date, step);
 }
 
-export function summarizeTransactions(transactions: Transaction[]) {
+export function summarizeTransactions(transactions: Pick<Transaction, 'type' | 'amount'>[]) {
   let income = 0;
   let expense = 0;
   for (const transaction of transactions) {

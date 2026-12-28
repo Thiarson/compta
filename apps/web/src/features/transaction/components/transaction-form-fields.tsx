@@ -1,5 +1,6 @@
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { ActivitySelect } from '@/features/activity/components/activity-select';
 import { CategorySelect } from '@/features/category/components/category-select';
 import { TypeSelect } from '@/features/transaction/components/type-select';
 import { m } from '@/paraglide/messages';
@@ -12,6 +13,9 @@ export function TransactionFormFields({
   categories,
   categoryId,
   setCategoryId,
+  activities,
+  activityId,
+  setActivityId,
   amount,
   setAmount,
   description,
@@ -36,6 +40,19 @@ export function TransactionFormFields({
           onValueChange={setCategoryId}
         />
       </Field>
+
+      {activities.length > 0 && (
+        <Field>
+          <FieldLabel htmlFor="transaction-activity">{m.activity()}</FieldLabel>
+          <ActivitySelect
+            id="transaction-activity"
+            className="w-full"
+            activities={activities}
+            value={activityId}
+            onValueChange={setActivityId}
+          />
+        </Field>
+      )}
 
       <Field>
         <FieldLabel htmlFor="transaction-amount">{m.amount_ar()}</FieldLabel>

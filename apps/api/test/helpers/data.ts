@@ -1,6 +1,6 @@
 import { API, call } from './api.js';
 
-import type { AllCategoriesResponse } from '@compta/contracts';
+import type { AllActivitiesResponse, AllCategoriesResponse } from '@compta/contracts';
 import type { TestApp } from './app.js';
 
 type Headers = Record<string, string>;
@@ -40,6 +40,23 @@ export async function createCategory(
   return res.json() as AllCategoriesResponse[number];
 }
 
+export async function createActivity(
+  app: TestApp,
+  headers: Headers,
+  overrides: { name?: string; parentId?: string | null } = {},
+) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/activities`,
+    headers,
+    payload: { name: 'Garden', parentId: null, ...overrides },
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createActivity failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllActivitiesResponse[number];
+}
+
 export function buildTransactionPayload(
   accountId: string,
   overrides: Record<string, unknown> = {},
@@ -47,6 +64,7 @@ export function buildTransactionPayload(
   return {
     accountId,
     categoryId: null,
+    activityId: null,
     type: 'expense',
     amount: 1500,
     description: 'Groceries',
@@ -74,6 +92,7 @@ export async function createTransaction(
     id: string;
     accountId: string;
     categoryId: string | null;
+    activityId: string | null;
     amount: number;
     date: string;
   };

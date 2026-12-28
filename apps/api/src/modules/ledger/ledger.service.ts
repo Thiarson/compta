@@ -34,11 +34,26 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     return category;
   }
 
+  async function checkActivity(
+    userId: string,
+    entryId: string,
+    { activityId }: AddTransactionBody,
+    tx: DbTransaction,
+  ) {
+    if (activityId === null) return;
+
+    const activity = await ledgerRepository.findActivity(activityId, userId, entryId, tx);
+
+    if (!activity) {
+      throw new NotFoundError('Activity not found', 'ACTIVITY_NOT_FOUND');
+    }
+  }
+
   async function createLines(
     userId: string,
     entryId: string,
     categoryAccountId: string,
-    { accountId, type, amount }: AddTransactionBody,
+    { accountId, activityId, type, amount }: AddTransactionBody,
     tx: DbTransaction,
   ) {
     const walletAmount = type === 'income' ? amount : -amount;
@@ -46,7 +61,7 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     await ledgerRepository.createLines(
       [
         { userId, entryId, accountId, amount: walletAmount },
-        { userId, entryId, accountId: categoryAccountId, amount: -walletAmount },
+        { userId, entryId, accountId: categoryAccountId, activityId, amount: -walletAmount },
       ],
       tx,
     );
@@ -61,6 +76,7 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
 
         const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
         const category = await findCategoryAccount(userId, entry.id, data, tx);
+        await checkActivity(userId, entry.id, data, tx);
         await createLines(userId, entry.id, category.id, data, tx);
 
         return entry;
@@ -85,8 +101,9 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
           throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
         }
 
-        // Before its lines go: the entry may keep an archived category it already has
+        // Before its lines go: the entry may keep an archived category or activity it already has
         const category = await findCategoryAccount(userId, entry.id, data, tx);
+        await checkActivity(userId, entry.id, data, tx);
         await ledgerRepository.deleteLines(entry.id, tx);
         await createLines(userId, entry.id, category.id, data, tx);
 
@@ -100,10 +117,6 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
       if (!deleted) {
         throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
       }
-    },
-
-    async deleteWalletEntries(walletId: string, deletedAt: Date, tx: DbTransaction) {
-      await ledgerRepository.softDeleteWalletEntries(walletId, deletedAt, tx);
     },
   };
 }

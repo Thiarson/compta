@@ -11,6 +11,10 @@ const categories = [
   { id: 'c2', name: 'Fares', type: 'income' as const, isArchived: false },
 ];
 
+const activities = [
+  { id: 'v1', parentId: null, name: 'Garden', fullName: 'Garden', isArchived: false },
+];
+
 function setup(props: Partial<React.ComponentProps<typeof AddTransactionDialog>> = {}) {
   const onSubmit = vi.fn();
   const onOpenChange = vi.fn();
@@ -22,6 +26,7 @@ function setup(props: Partial<React.ComponentProps<typeof AddTransactionDialog>>
       onSubmit={onSubmit}
       defaultDate="2025-06-15"
       categories={categories}
+      activities={activities}
       {...props}
     />
   );
@@ -52,6 +57,7 @@ describe('AddTransactionDialog', () => {
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
       accountId: 'a1',
       categoryId: null,
+      activityId: null,
       type: 'expense',
       amount: 2500,
       description: 'Groceries',
@@ -88,6 +94,21 @@ describe('AddTransactionDialog', () => {
     await user.click(submit());
     expect(onSubmit).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: 'income', categoryId: null }),
+    );
+  });
+
+  it('records the chosen activity, keeping it when the type changes', async () => {
+    const { user, onSubmit } = setup();
+    await user.type(amountField(), '100');
+    await user.click(screen.getByLabelText('Activity'));
+    await user.click(await screen.findByRole('option', { name: 'Garden' }));
+    await user.click(screen.getByLabelText('Type'));
+    await user.click(await screen.findByRole('option', { name: 'Income' }));
+
+    await user.click(submit());
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'income', activityId: 'v1' }),
     );
   });
 

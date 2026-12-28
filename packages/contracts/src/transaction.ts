@@ -9,6 +9,7 @@ export const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
   categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
+  activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
   type: Type.Union(transactionTypes.map((type) => Type.Literal(type))),
   amount: Type.Number(),
   description: Type.Union([Type.String(), Type.Null()]),
@@ -21,6 +22,9 @@ export const addTransactionBodySchema = Type.Object(
     accountId: Type.String({ format: 'uuid', errorMessage: { format: 'Invalid account id' } }),
     categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()], {
       errorMessage: 'Invalid category id',
+    }),
+    activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()], {
+      errorMessage: 'Invalid activity id',
     }),
     type: Type.Union(
       transactionTypes.map((type) => Type.Literal(type)),
@@ -50,6 +54,7 @@ export const addTransactionBodySchema = Type.Object(
       required: {
         accountId: 'Account id is required',
         categoryId: 'Category id is required',
+        activityId: 'Activity id is required',
         type: 'Type is required',
         amount: 'Amount is required',
         description: 'Description is required',

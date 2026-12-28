@@ -30,6 +30,7 @@ describe('French', () => {
       id: 't1',
       accountId: 'a1',
       categoryId: null,
+      activityId: null,
       type: 'income' as const,
       amount: 5000,
       description: 'Salaire',

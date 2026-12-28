@@ -8,4 +8,5 @@ export type ErrorCode =
   | 'LAST_ACCOUNT'
   | 'ACCOUNT_NOT_FOUND'
   | 'CATEGORY_NOT_FOUND'
+  | 'ACTIVITY_NOT_FOUND'
   | 'TRANSACTION_NOT_FOUND';

@@ -1,17 +1,11 @@
 import { NotFoundError, ConflictError } from '../../utils/http-error.js';
 
 import type { Database } from '@compta/db';
-import type { buildLedgerService } from '../ledger/ledger.service.js';
 import type { buildAccountsRepository } from './accounts.repository.js';
 
-type LedgerService = ReturnType<typeof buildLedgerService>;
 type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
 
-export function buildAccountsService(
-  db: Database['db'],
-  accountsRepository: AccountsRepository,
-  ledgerService: LedgerService,
-) {
+export function buildAccountsService(db: Database['db'], accountsRepository: AccountsRepository) {
   return {
     async getAllUserAccounts(userId: string) {
       return await accountsRepository.getAllAccountByUserId(userId);
@@ -43,9 +37,7 @@ export function buildAccountsService(
           throw new ConflictError('Cannot delete your only account', 'LAST_ACCOUNT');
         }
 
-        const now = new Date();
-        await ledgerService.deleteWalletEntries(accountId, now, tx);
-        await accountsRepository.softDelete(accountId, now, tx);
+        await accountsRepository.softDelete(accountId, new Date(), tx);
       });
     },
   };

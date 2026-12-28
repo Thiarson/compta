@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
-import { createAccount, createCategory, createTransaction, listAccounts } from '../helpers/data.js';
+import {
+  createAccount,
+  createActivity,
+  createCategory,
+  createTransaction,
+  listAccounts,
+} from '../helpers/data.js';
 
 describe('export', () => {
   const ctx = setupTestApp();
@@ -79,6 +85,22 @@ describe('export', () => {
       'Category',
       'Food',
       'Uncategorized',
+    ]);
+  });
+
+  it('names the activity of each transaction', async () => {
+    const alice = await registerUser(ctx.app, { username: 'alice' });
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const { id: activityId } = await createActivity(ctx.app, alice.headers, { name: 'Garden' });
+    await createTransaction(ctx.app, alice.headers, personal.id, { activityId });
+    await createTransaction(ctx.app, alice.headers, personal.id);
+
+    const sheet = (await load(await download(alice.headers))).getWorksheet('2026-01')!;
+
+    expect(['D1', 'D2', 'D3'].map((cell) => sheet.getCell(cell).value)).toEqual([
+      'Activity',
+      'Garden',
+      null,
     ]);
   });
 

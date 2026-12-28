@@ -15,6 +15,7 @@ interface ConfigSchema {
   EMAIL_FROM: string;
   EMAIL_API_KEY: string;
   REDIS_URL: string;
+  RATE_LIMIT_MAX: number;
 }
 
 declare module 'fastify' {
@@ -52,6 +53,7 @@ const schema = {
     REFRESH_TOKEN_TTL_DAYS: { type: 'number', default: 30 },
     EMAIL_FROM: { type: 'string' },
     EMAIL_API_KEY: { type: 'string' },
+    RATE_LIMIT_MAX: { type: 'number', default: 100 },
   },
 };
 

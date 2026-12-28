@@ -23,6 +23,11 @@ const PROTECTED_ROUTES = [
   { method: 'POST', url: `${API}/categories`, payload: { name: 'Food', type: 'expense' } },
   { method: 'PUT', url: `${API}/categories/${SOME_ID}`, payload: { name: 'Food' } },
   { method: 'DELETE', url: `${API}/categories/${SOME_ID}` },
+  { method: 'GET', url: `${API}/activities` },
+  { method: 'POST', url: `${API}/activities`, payload: { name: 'Garden', parentId: null } },
+  { method: 'PUT', url: `${API}/activities/${SOME_ID}`, payload: { name: 'Garden' } },
+  { method: 'DELETE', url: `${API}/activities/${SOME_ID}` },
+  { method: 'GET', url: `${API}/activities/report` },
   { method: 'GET', url: `${API}/transactions` },
   { method: 'POST', url: `${API}/transactions`, payload: buildTransactionPayload(SOME_ID) },
   {

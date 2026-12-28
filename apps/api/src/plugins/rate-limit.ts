@@ -31,7 +31,7 @@ export default fp(async function rateLimitPlugin(app) {
   });
 
   await app.register(rateLimit, {
-    max: 100,
+    max: app.config.RATE_LIMIT_MAX,
     timeWindow: '1 minute',
     redis,
     // If the store is down, skip limiting and keep serving requests.

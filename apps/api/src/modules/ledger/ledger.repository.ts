@@ -1,5 +1,5 @@
-import { and, eq, exists, inArray, isNull, or } from 'drizzle-orm';
-import { accounts, entryLines, journalEntries } from '@compta/db';
+import { and, eq, exists, isNull, or } from 'drizzle-orm';
+import { accounts, activities, entryLines, journalEntries } from '@compta/db';
 
 import type { TransactionType } from '@compta/contracts';
 import type { BuiltInAccountKey } from '../../constants/account.js';
@@ -68,6 +68,29 @@ export function buildLedgerRepository(db: Database['db']) {
       return category as typeof category | undefined;
     },
 
+    /** An archived activity is only found for an entry that already uses it. */
+    async findActivity(id: string, userId: string, entryId: string, tx: DbTransaction) {
+      const isUsedByEntry = exists(
+        tx
+          .select({ id: entryLines.id })
+          .from(entryLines)
+          .where(and(eq(entryLines.entryId, entryId), eq(entryLines.activityId, activities.id))),
+      );
+
+      const [activity] = await tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(
+          and(
+            eq(activities.id, id),
+            eq(activities.userId, userId),
+            or(isNull(activities.archivedAt), isUsedByEntry),
+          ),
+        );
+
+      return activity as typeof activity | undefined;
+    },
+
     async createEntry(data: NewJournalEntry, tx: DbTransaction) {
       const [entry] = await tx.insert(journalEntries).values(data).returning();
 
@@ -115,6 +138,7 @@ export function buildLedgerRepository(db: Database['db']) {
       return entry as typeof entry | undefined;
     },
 
+    /** The entries of a deleted wallet are kept, so they can't be deleted any more. */
     async softDeleteEntry(id: string, userId: string) {
       const deleted = await db
         .update(journalEntries)
@@ -124,29 +148,24 @@ export function buildLedgerRepository(db: Database['db']) {
             eq(journalEntries.id, id),
             eq(journalEntries.userId, userId),
             isNull(journalEntries.deletedAt),
+            exists(
+              db
+                .select({ id: entryLines.id })
+                .from(entryLines)
+                .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
+                .where(
+                  and(
+                    eq(entryLines.entryId, journalEntries.id),
+                    eq(accounts.purpose, 'wallet'),
+                    eq(accounts.isActive, true),
+                  ),
+                ),
+            ),
           ),
         )
         .returning({ id: journalEntries.id });
 
       return deleted.length > 0;
-    },
-
-    async softDeleteWalletEntries(walletId: string, deletedAt: Date, tx: DbTransaction) {
-      await tx
-        .update(journalEntries)
-        .set({ deletedAt })
-        .where(
-          and(
-            isNull(journalEntries.deletedAt),
-            inArray(
-              journalEntries.id,
-              tx
-                .select({ id: entryLines.entryId })
-                .from(entryLines)
-                .where(eq(entryLines.accountId, walletId)),
-            ),
-          ),
-        );
     },
   };
 }

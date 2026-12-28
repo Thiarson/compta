@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { LoadError } from '@/components/errors/load-error';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
-import { ALL_CATEGORIES } from '@/features/category/category.utils';
 import { DashboardHeader } from '@/features/dashboard/components/dashboard-header';
 import { DashboardSkeleton } from '@/features/dashboard/components/dashboard-skeleton';
 import { NoAccounts } from '@/features/dashboard/components/no-accounts';
@@ -44,6 +43,11 @@ export function DashboardPage() {
     categories,
     categoryId,
     setCategoryId,
+    activities,
+    activityId,
+    setActivityId,
+    isFiltered,
+    clearFilters,
     listedTransactions,
     entryIsoDate,
     addTransaction,
@@ -89,11 +93,13 @@ export function DashboardPage() {
                 categories={categories}
                 categoryId={categoryId}
                 onCategoryChange={setCategoryId}
+                activities={activities}
+                activityId={activityId}
+                onActivityChange={setActivityId}
+                showTotals={isFiltered}
                 transactions={listedTransactions}
                 emptyMessage={
-                  categoryId === ALL_CATEGORIES
-                    ? emptyMessage(period, selectedDate, type)
-                    : m.search_empty()
+                  isFiltered ? m.search_empty() : emptyMessage(period, selectedDate, type)
                 }
                 onUpdate={setUpdateTarget}
                 onDelete={setDeleteTarget}
@@ -113,7 +119,7 @@ export function DashboardPage() {
           transactions={transactions}
           onSelect={(transaction) => {
             selectDay(fromIsoDate(transaction.date));
-            setType('all');
+            clearFilters();
           }}
         />
       )}
@@ -126,6 +132,7 @@ export function DashboardPage() {
           onSubmit={addTransaction}
           defaultDate={entryIsoDate}
           categories={categories}
+          activities={activities}
         />
       )}
 
@@ -134,6 +141,7 @@ export function DashboardPage() {
         transaction={updateTarget}
         onOpenChange={(open) => !open && setUpdateTarget(null)}
         categories={categories}
+        activities={activities}
       />
 
       <DeleteTransactionDialog

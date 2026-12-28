@@ -12,11 +12,13 @@ const USER_ID = 'user-1';
 const WALLET_ID = 'wallet-1';
 const UNCATEGORIZED_ID = 'uncategorized-1';
 const CATEGORY_ID = 'category-1';
+const ACTIVITY_ID = 'activity-1';
 const ENTRY_ID = 'entry-1';
 
 const transaction: AddTransactionBody = {
   accountId: WALLET_ID,
   categoryId: null,
+  activityId: null,
   type: 'expense',
   amount: 1000,
   description: 'Groceries',
@@ -24,9 +26,19 @@ const transaction: AddTransactionBody = {
 };
 const details = { date: transaction.date, description: transaction.description };
 
-const lines = (walletAmount: number, categoryAccountId = UNCATEGORIZED_ID) => [
+const lines = (
+  walletAmount: number,
+  categoryAccountId = UNCATEGORIZED_ID,
+  activityId: string | null = null,
+) => [
   { userId: USER_ID, entryId: ENTRY_ID, accountId: WALLET_ID, amount: walletAmount },
-  { userId: USER_ID, entryId: ENTRY_ID, accountId: categoryAccountId, amount: -walletAmount },
+  {
+    userId: USER_ID,
+    entryId: ENTRY_ID,
+    accountId: categoryAccountId,
+    activityId,
+    amount: -walletAmount,
+  },
 ];
 
 describe('ledger.service', () => {
@@ -36,6 +48,7 @@ describe('ledger.service', () => {
     lockActiveWallet: vi.fn(),
     getBuiltInAccount: vi.fn(),
     findCategory: vi.fn(),
+    findActivity: vi.fn(),
     createEntry: vi.fn(),
     createLines: vi.fn(),
     deleteLines: vi.fn(),
@@ -98,6 +111,29 @@ describe('ledger.service', () => {
       await expect(
         service.createTransaction(USER_ID, { ...transaction, categoryId: CATEGORY_ID }),
       ).rejects.toThrow(new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND'));
+      expect(repository.createLines).not.toHaveBeenCalled();
+    });
+
+    it('sets the chosen activity on the category line only', async () => {
+      repository.createEntry.mockResolvedValue(entry);
+      repository.findActivity.mockResolvedValue({ id: ACTIVITY_ID });
+
+      await service.createTransaction(USER_ID, { ...transaction, activityId: ACTIVITY_ID });
+
+      expect(repository.findActivity).toHaveBeenCalledWith(ACTIVITY_ID, USER_ID, ENTRY_ID, tx);
+      expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(
+        lines(-1000, UNCATEGORIZED_ID, ACTIVITY_ID),
+        tx,
+      );
+    });
+
+    it('throws NotFoundError when the activity cannot be used', async () => {
+      repository.createEntry.mockResolvedValue(entry);
+      repository.findActivity.mockResolvedValue(undefined);
+
+      await expect(
+        service.createTransaction(USER_ID, { ...transaction, activityId: ACTIVITY_ID }),
+      ).rejects.toThrow(new NotFoundError('Activity not found', 'ACTIVITY_NOT_FOUND'));
       expect(repository.createLines).not.toHaveBeenCalled();
     });
 

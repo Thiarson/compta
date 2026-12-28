@@ -4,6 +4,7 @@ import { server } from './server';
 
 import type {
   AllAccountsResponse,
+  AllActivitiesResponse,
   AllCategoriesResponse,
   AllTransactionResponse,
   MeResponse,
@@ -47,6 +48,10 @@ export function mockCategories(categories: AllCategoriesResponse = []) {
   server.use(http.get(apiUrl('/categories'), () => HttpResponse.json(categories)));
 }
 
+export function mockActivities(activities: AllActivitiesResponse = []) {
+  server.use(http.get(apiUrl('/activities'), () => HttpResponse.json(activities)));
+}
+
 // 400 VALIDATION_ERROR in the shape apps/api sends, from a { field: message } map.
 export function validationError(fields: Record<string, string>) {
   const details = Object.entries(fields).map(([field, message]) => ({
@@ -74,13 +79,16 @@ export function mockDashboardApi({
   accounts = [],
   transactions = [],
   categories = [],
+  activities = [],
 }: {
   accounts?: AllAccountsResponse;
   transactions?: AllTransactionResponse;
   categories?: AllCategoriesResponse;
+  activities?: AllActivitiesResponse;
 } = {}) {
   mockSession(verifiedUser);
   mockAccounts(accounts);
   mockTransactions(transactions);
   mockCategories(categories);
+  mockActivities(activities);
 }

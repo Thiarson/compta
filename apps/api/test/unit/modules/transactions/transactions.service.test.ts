@@ -15,6 +15,7 @@ const TRANSACTION_ID = 'transaction-1';
 const newTransaction: AddTransactionBody = {
   accountId: 'account-1',
   categoryId: null,
+  activityId: null,
   type: 'expense',
   amount: 1000,
   description: 'Groceries',

@@ -27,6 +27,16 @@ test('accounts keep their own transactions, and users never see each other’s d
 
   await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
 
+  // --- an activity follows money across accounts
+  await page.getByRole('link', { name: 'Activities' }).click();
+  await page.getByRole('button', { name: 'Add activity' }).click();
+  await page.getByLabel('Activity name').fill('Garden');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add activity' }).click();
+  await expect(page.getByRole('list', { name: 'Your activities' })).toContainText('Garden');
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await addTransaction(page, { amount: 700, description: 'Seeds', activity: 'Garden' });
+  await expect(page.getByRole('row', { name: /Seeds/ })).toContainText('Garden');
+
   // --- renaming an account keeps its transactions
   await page.getByRole('button', { name: 'Personal' }).click();
   await page.getByRole('button', { name: 'Edit Personal' }).click();
@@ -43,6 +53,14 @@ test('accounts keep their own transactions, and users never see each other’s d
 
   await expect(page).toHaveURL(new RegExp(`/accounts/${bankId}$`));
   await expect(page.getByRole('cell', { name: 'Salary' })).toBeVisible();
+
+  // --- the deleted account still counts in the activity report
+  await page.getByRole('link', { name: 'Activities' }).click();
+  await page.getByRole('button', { name: 'Garden', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Uncategorized/ })).toContainText(ar(700));
+  await page.getByRole('button', { name: 'All time' }).click();
+  await expect(page.getByRole('row', { name: /Uncategorized/ })).toContainText(ar(700));
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
 
   await logOut(page);
 

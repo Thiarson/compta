@@ -8,6 +8,7 @@ import {
   apiUrl,
   createGate,
   mockAccounts,
+  mockActivities,
   mockCategories,
   mockSession,
   verifiedUser,
@@ -15,7 +16,7 @@ import {
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
-import type { AllTransactionResponse } from '@compta/contracts';
+import type { AllActivitiesResponse, AllTransactionResponse } from '@compta/contracts';
 
 const accounts = [
   { id: 'a1', name: 'Cash' },
@@ -26,6 +27,12 @@ const categories = [
   { id: 'c1', name: 'Food', type: 'expense' as const, isArchived: false },
   { id: 'c2', name: 'Salary bonus', type: 'income' as const, isArchived: false },
   { id: 'c3', name: 'Old bills', type: 'expense' as const, isArchived: true },
+];
+
+const activities = [
+  { id: 'v1', parentId: null, name: 'Garden', isArchived: false },
+  { id: 'v2', parentId: 'v1', name: 'Orchard', isArchived: false },
+  { id: 'v3', parentId: null, name: 'Old shed', isArchived: true },
 ];
 
 const tx = (
@@ -39,6 +46,7 @@ const tx = (
   id,
   accountId,
   categoryId: null,
+  activityId: null,
   type,
   amount,
   description,
@@ -53,8 +61,12 @@ const transactions = [
   tx('t4', 'a2', 'income', 99999, 'Other account', '2025-06-15'),
 ];
 
-function mockTransactionStore(initial: AllTransactionResponse) {
+function mockTransactionStore(
+  initial: AllTransactionResponse,
+  activities: AllActivitiesResponse = [],
+) {
   mockCategories(categories);
+  mockActivities(activities);
   const store = {
     list: initial,
     posted: [] as unknown[],
@@ -89,10 +101,14 @@ function mockTransactionStore(initial: AllTransactionResponse) {
   return store;
 }
 
-async function renderDashboard(initial = transactions, path = '/accounts/a1') {
+async function renderDashboard(
+  initial = transactions,
+  path = '/accounts/a1',
+  activities: AllActivitiesResponse = [],
+) {
   mockSession(verifiedUser);
   mockAccounts(accounts);
-  const store = mockTransactionStore(initial);
+  const store = mockTransactionStore(initial, activities);
   const app = await renderApp(path);
   return { ...app, store, user: userEvent.setup() };
 }
@@ -176,6 +192,7 @@ describe('Dashboard loading and errors', () => {
     mockSession(verifiedUser);
     mockAccounts(accounts);
     mockCategories();
+    mockActivities();
     server.use(
       http.get(apiUrl('/transactions'), async () => {
         await gate.opened;
@@ -194,6 +211,7 @@ describe('Dashboard loading and errors', () => {
     mockSession(verifiedUser);
     mockAccounts(accounts);
     mockCategories();
+    mockActivities();
     server.use(http.get(apiUrl('/transactions'), () => apiError(500, 'INTERNAL', 'Database down')));
     const user = userEvent.setup();
     await renderApp('/accounts/a1');
@@ -219,10 +237,10 @@ describe('Dashboard month view', () => {
 
     expect(listRows()).toEqual([
       'Sunday, June 15',
-      expect.stringContaining('UncategorizedSalary+10 000 Ar'),
-      expect.stringContaining('UncategorizedGroceries-2 500 Ar'),
+      expect.stringContaining('Salary–Uncategorized+10 000 Ar'),
+      expect.stringContaining('Groceries–Uncategorized-2 500 Ar'),
       'Tuesday, June 10',
-      expect.stringContaining('UncategorizedBus-1 000 Ar'),
+      expect.stringContaining('Bus–Uncategorized-1 000 Ar'),
     ]);
     expect(screen.getByText('3 transactions')).toBeInTheDocument();
   });
@@ -393,7 +411,7 @@ describe('Dashboard other periods', () => {
     await choose(user, 'Period', 'Day');
 
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
-    expect(rows.map((row) => within(row).getAllByRole('cell')[2]?.textContent)).toEqual([
+    expect(rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
       'Refund',
       'Bonus',
       'Bread',
@@ -437,6 +455,7 @@ describe('Adding a transaction', () => {
       {
         accountId: 'a1',
         categoryId: null,
+        activityId: null,
         type: 'expense',
         amount: 700,
         description: 'Taxi',
@@ -541,6 +560,7 @@ describe('Editing a transaction', () => {
         body: {
           accountId: 'a1',
           categoryId: null,
+          activityId: null,
           type: 'income',
           amount: 1200,
           description: 'Refund',
@@ -740,6 +760,128 @@ describe('Transaction categories', () => {
     await user.click(dialog.getByLabelText('Category'));
 
     expect(await optionNames()).toEqual(['Uncategorized', 'Food']);
+  });
+});
+
+describe('Transaction activities', () => {
+  const assigned = [
+    { ...tx('t1', 'a1', 'expense', 100, 'Seeds', '2025-06-15'), activityId: 'v1' },
+    { ...tx('t2', 'a1', 'expense', 200, 'Ladder', '2025-06-15'), activityId: 'v2' },
+    { ...tx('t3', 'a1', 'expense', 300, 'Paint', '2025-06-15'), activityId: 'v3' },
+    tx('t4', 'a1', 'expense', 400, 'Lunch', '2025-06-15'),
+  ];
+  const rowOf = (description: string) => screen.getByText(description).closest('tr')!;
+  const optionNames = async () =>
+    within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+
+  async function renderAssigned() {
+    const app = await renderDashboard(assigned, undefined, activities);
+    await screen.findByText('Seeds');
+    return app;
+  }
+
+  async function openEditDialog(user: User, description: string) {
+    await user.click(within(rowOf(description)).getByRole('button', { name: 'Edit transaction' }));
+    return within(await screen.findByRole('dialog', { name: 'Edit transaction' }));
+  }
+
+  it('stay hidden until an activity exists', async () => {
+    const { user } = await renderDashboard();
+    await screen.findByText('Salary');
+
+    expect(screen.queryByRole('columnheader', { name: 'Activity' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Activity' })).toBeNull();
+    const dialog = await openEditDialog(user, 'Salary');
+    expect(dialog.queryByLabelText('Activity')).toBeNull();
+  });
+
+  it('names the activity of each transaction, archived or not', async () => {
+    await renderAssigned();
+
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(
+      expect.arrayContaining(['Description', 'Activity', 'Category', 'Amount', 'Actions']),
+    );
+    expect(rowOf('Ladder')).toHaveTextContent('Garden / Orchard');
+    expect(rowOf('Paint')).toHaveTextContent('Old shed');
+  });
+
+  it('filters the list by activity, a parent including its children', async () => {
+    const { user } = await renderAssigned();
+    const pick = async (name: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Activity' }));
+      await user.click(await screen.findByRole('option', { name }));
+      return listRows().slice(1);
+    };
+
+    expect(await pick('Garden')).toEqual([
+      expect.stringContaining('Seeds'),
+      expect.stringContaining('Ladder'),
+    ]);
+    expect(await pick('Garden / Orchard')).toEqual([expect.stringContaining('Ladder')]);
+    expect(await pick('No activity')).toEqual([expect.stringContaining('Lunch')]);
+    expect(await pick('All activities')).toHaveLength(4);
+  });
+
+  it('totals the filtered transactions, without changing the account totals', async () => {
+    const { user } = await renderDashboard(
+      [
+        { ...tx('t1', 'a1', 'income', 1000, 'Harvest', '2025-06-15'), activityId: 'v1' },
+        { ...tx('t2', 'a1', 'expense', 300, 'Seeds', '2025-06-15'), activityId: 'v1' },
+        tx('t3', 'a1', 'expense', 400, 'Lunch', '2025-06-15'),
+      ],
+      undefined,
+      activities,
+    );
+    await screen.findByText('Harvest');
+    const pick = async (name: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Activity' }));
+      await user.click(await screen.findByRole('option', { name }));
+    };
+    expect(screen.queryByText(/^Income .* Net/)).toBeNull();
+
+    await pick('Garden');
+    expect(screen.getByText('Income 1 000 Ar · Expense 300 Ar · Net 700 Ar')).toBeInTheDocument();
+    expect(screen.getByText('700 Ar')).toBeInTheDocument();
+
+    await pick('No activity');
+    expect(screen.getByText('Expense 400 Ar')).toBeInTheDocument();
+  });
+
+  it('shows a search result even if its activity was filtered out', async () => {
+    const { user } = await renderAssigned();
+    await user.click(screen.getByRole('combobox', { name: 'Activity' }));
+    await user.click(await screen.findByRole('option', { name: 'No activity' }));
+
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.type(await screen.findByLabelText('Search transactions'), 'seeds{Enter}');
+
+    expect(await screen.findByRole('cell', { name: 'Seeds' })).toBeInTheDocument();
+  });
+
+  it('can be changed, without offering an archived one', async () => {
+    const { user, store } = await renderAssigned();
+
+    const dialog = await openEditDialog(user, 'Lunch');
+    await user.click(dialog.getByLabelText('Activity'));
+    expect(await optionNames()).toEqual(['No activity', 'Garden', 'Garden / Orchard']);
+    await user.click(screen.getByRole('option', { name: 'Garden / Orchard' }));
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(store.put).toHaveLength(1));
+    expect(store.put).toEqual([{ id: 't4', body: expect.objectContaining({ activityId: 'v2' }) }]);
+  });
+
+  it('keeps an archived activity when another field is edited', async () => {
+    const { user, store } = await renderAssigned();
+
+    const dialog = await openEditDialog(user, 'Paint');
+    expect(dialog.getByLabelText('Activity')).toHaveTextContent('Old shed (archived)');
+    await user.click(dialog.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(store.put).toHaveLength(1));
+    expect(store.put).toEqual([{ id: 't3', body: expect.objectContaining({ activityId: 'v3' }) }]);
   });
 });
 

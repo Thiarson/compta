@@ -74,10 +74,6 @@ export function useForgotPassword() {
   return useMutation({ mutationFn: authApi.forgotPassword });
 }
 
-export function useVerifyPasswordReset() {
-  return useMutation({ mutationFn: authApi.verifyPasswordReset });
-}
-
 export function useResetPassword() {
   return useMutation({ mutationFn: authApi.resetPassword });
 }

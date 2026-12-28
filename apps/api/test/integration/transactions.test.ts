@@ -7,6 +7,7 @@ import { registerUser } from '../helpers/auth.js';
 import {
   buildTransactionPayload,
   createAccount,
+  createActivity,
   createCategory,
   createTransaction,
   listAccounts,
@@ -60,6 +61,7 @@ describe('transactions', () => {
         id: expect.any(String),
         accountId: alice.account.id,
         categoryId: null,
+        activityId: null,
         type,
         amount: payload.amount,
         description: payload.description,
@@ -88,8 +90,8 @@ describe('transactions', () => {
       const res = await create(alice.headers, buildTransactionPayload(alice.account.id, { type }));
 
       expect(await findLines(ctx.app, res.json().id)).toEqual([
-        { key: null, accountId: alice.account.id, amount: walletAmount },
-        { key, accountId: expect.any(String), amount: -walletAmount },
+        { key: null, accountId: alice.account.id, activityId: null, amount: walletAmount },
+        { key, accountId: expect.any(String), activityId: null, amount: -walletAmount },
       ]);
     });
 
@@ -104,7 +106,7 @@ describe('transactions', () => {
     });
 
     describe('validation', () => {
-      it.each(['accountId', 'categoryId', 'type', 'amount', 'description', 'date'])(
+      it.each(['accountId', 'categoryId', 'activityId', 'type', 'amount', 'description', 'date'])(
         'rejects a missing %s',
         async (field) => {
           const alice = await aUser();
@@ -127,6 +129,7 @@ describe('transactions', () => {
         { name: 'a 201-character description', overrides: { description: 'a'.repeat(201) } },
         { name: 'a non-uuid accountId', overrides: { accountId: 'abc' } },
         { name: 'a non-uuid categoryId', overrides: { categoryId: 'abc' } },
+        { name: 'a non-uuid activityId', overrides: { activityId: 'abc' } },
         { name: 'a malformed date', overrides: { date: '15/01/2026' } },
         { name: 'a datetime instead of a date', overrides: { date: '2026-01-15T10:00:00Z' } },
         { name: 'an impossible date', overrides: { date: '2026-02-30' } },
@@ -254,6 +257,7 @@ describe('transactions', () => {
       expect(Object.keys(transaction).sort()).toEqual(
         [
           'accountId',
+          'activityId',
           'amount',
           'categoryId',
           'createdAt',
@@ -355,8 +359,13 @@ describe('transactions', () => {
       await update(alice.headers, transaction.id, payload);
 
       expect(await findLines(ctx.app, transaction.id)).toEqual([
-        { key: null, accountId: alice.account.id, amount: 2000 },
-        { key: 'uncategorized_income', accountId: expect.any(String), amount: -2000 },
+        { key: null, accountId: alice.account.id, activityId: null, amount: 2000 },
+        {
+          key: 'uncategorized_income',
+          accountId: expect.any(String),
+          activityId: null,
+          amount: -2000,
+        },
       ]);
     });
 
@@ -532,8 +541,8 @@ describe('transactions', () => {
       expect(await list(alice.headers)).toEqual([res.json()]);
       expect(await findLines(ctx.app, res.json().id)).toEqual(
         expect.arrayContaining([
-          { key: null, accountId: alice.account.id, amount: walletAmount },
-          { key: null, accountId: categoryId, amount: -walletAmount },
+          { key: null, accountId: alice.account.id, activityId: null, amount: walletAmount },
+          { key: null, accountId: categoryId, activityId: null, amount: -walletAmount },
         ]),
       );
     });
@@ -603,7 +612,91 @@ describe('transactions', () => {
     });
   });
 
+  describe('activities', () => {
+    const archive = (headers: Headers, id: string) =>
+      call(ctx.app, { method: 'DELETE', url: `${API}/activities/${id}`, headers });
+
+    async function anActivityTransaction() {
+      const alice = await aUser();
+      const activity = await createActivity(ctx.app, alice.headers);
+      const transaction = await createTransaction(ctx.app, alice.headers, alice.account.id, {
+        activityId: activity.id,
+      });
+      const payload = (overrides: object = {}) =>
+        buildTransactionPayload(alice.account.id, { activityId: activity.id, ...overrides });
+      return { alice, activity, transaction, payload };
+    }
+
+    it('saves the activity on the category line, never on the wallet line', async () => {
+      const { alice, activity, transaction } = await anActivityTransaction();
+
+      expect(transaction.activityId).toBe(activity.id);
+      expect(await list(alice.headers)).toEqual([transaction]);
+      expect(await findLines(ctx.app, transaction.id)).toMatchObject([
+        { accountId: alice.account.id, activityId: null },
+        { key: 'uncategorized_expense', activityId: activity.id },
+      ]);
+    });
+
+    it('can change the activity, then remove it', async () => {
+      const { alice, activity, transaction, payload } = await anActivityTransaction();
+      const { id: activityId } = await createActivity(ctx.app, alice.headers, {
+        name: 'Orchard',
+        parentId: activity.id,
+      });
+
+      await update(alice.headers, transaction.id, payload({ activityId }));
+      expect(await list(alice.headers)).toMatchObject([{ activityId }]);
+
+      await update(alice.headers, transaction.id, payload({ activityId: null }));
+      expect(await list(alice.headers)).toMatchObject([{ activityId: null }]);
+    });
+
+    it("refuses an archived, unknown or another user's activity", async () => {
+      const { alice, transaction, payload } = await anActivityTransaction();
+      const bob = await aUser('bob');
+      const archived = await createActivity(ctx.app, alice.headers);
+      await archive(alice.headers, archived.id);
+      const bobActivity = await createActivity(ctx.app, bob.headers);
+
+      for (const activityId of [archived.id, bobActivity.id, NON_EXISTENT_ID]) {
+        for (const res of [
+          await create(alice.headers, payload({ activityId })),
+          await update(alice.headers, transaction.id, payload({ activityId })),
+        ]) {
+          expect(res.statusCode).toBe(404);
+          expect(res.json().code).toBe('ACTIVITY_NOT_FOUND');
+        }
+      }
+      expect(await list(alice.headers)).toEqual([transaction]);
+    });
+
+    it('keeps an archived activity on the transactions that already have it', async () => {
+      const { alice, activity, transaction, payload } = await anActivityTransaction();
+      await archive(alice.headers, activity.id);
+
+      const res = await update(alice.headers, transaction.id, payload({ amount: 2000 }));
+
+      expect(res.statusCode).toBe(200);
+      expect(await list(alice.headers)).toEqual([{ ...transaction, amount: 2000 }]);
+    });
+  });
+
   describe('DELETE /transactions/:id', () => {
+    it('answers 404 once the account is deleted, and keeps the entry', async () => {
+      const alice = await aUser();
+      const savings = await createAccount(ctx.app, alice.headers);
+      const transaction = await createTransaction(ctx.app, alice.headers, savings.id);
+      await call(ctx.app, {
+        method: 'DELETE',
+        url: `${API}/accounts/${savings.id}`,
+        headers: alice.headers,
+      });
+
+      expect((await remove(alice.headers, transaction.id)).statusCode).toBe(404);
+      expect((await findEntry(ctx.app, transaction.id)).deletedAt).toBeNull();
+    });
+
     it('soft-deletes the transaction', async () => {
       const alice = await aUser();
       const transaction = await createTransaction(ctx.app, alice.headers, alice.account.id);
