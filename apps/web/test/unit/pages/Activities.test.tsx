@@ -214,6 +214,30 @@ describe('Activity report', () => {
     ]);
   });
 
+  it('shows debts below the categories, without changing the result', async () => {
+    const { user } = await renderActivities();
+    server.use(
+      http.get(apiUrl('/activities/report'), () =>
+        HttpResponse.json([
+          { activityId: 'v1', categoryId: null, type: 'income', amount: 1000 },
+          { activityId: 'v1', categoryId: null, type: 'debt', amount: -300 },
+        ]),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+
+    await waitFor(async () =>
+      expect((await reportRows()).at(-1)).toEqual(['Workshop', '1 000 Ar', '0 Ar', '1 000 Ar']),
+    );
+    await user.click(screen.getByRole('button', { name: 'Workshop' }));
+
+    expect((await reportRows()).slice(-3)).toEqual([
+      ['Uncategorized', '1 000 Ar', '', ''],
+      ['Debts and repayments', '-300 Ar'],
+      ['Left after debts', '700 Ar'],
+    ]);
+  });
+
   it('moves from month to month', async () => {
     const { user } = await renderActivities();
     await screen.findByRole('table');

@@ -8,6 +8,7 @@ import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
 import type {
+  AllDebtsResponse,
   AllScheduledPaymentsResponse,
   CreateScheduledPaymentBody,
   PayScheduledPaymentBody,
@@ -46,7 +47,7 @@ const payments: AllScheduledPaymentsResponse = [
   },
 ];
 
-async function renderUpcoming(initial = payments) {
+async function renderUpcoming(initial = payments, debts: AllDebtsResponse = []) {
   const store = {
     list: initial,
     saved: [] as CreateScheduledPaymentBody[],
@@ -76,6 +77,7 @@ async function renderUpcoming(initial = payments) {
       { id: 'c3', name: 'Sales', type: 'income', isArchived: false },
     ],
     activities: [{ id: 'v1', parentId: null, name: 'Garden', isArchived: false }],
+    debts,
   });
   server.use(
     http.get(apiUrl('/scheduled-payments'), () => HttpResponse.json(store.list)),
@@ -158,6 +160,43 @@ describe('Upcoming page', () => {
       { accountId: 'a2', amount: 97_500, date: '2025-06-15', dueDate: '2025-06-10' },
     ]);
     expect(screen.queryByRole('list', { name: 'Late' })).toBeNull();
+  });
+
+  it('lists a debt I owe, which is repaid from here', async () => {
+    const { user } = await renderUpcoming(payments, [
+      {
+        id: 'd1',
+        kind: 'borrowed',
+        name: 'Rakoto',
+        amount: 30_000,
+        date: '2025-05-01',
+        accountId: null,
+        activityId: null,
+        dueDate: '2025-06-20',
+        note: null,
+        repayments: [],
+      },
+    ]);
+    const repaid: unknown[] = [];
+    server.use(
+      http.post(apiUrl('/debts/d1/repayments'), async ({ request }) => {
+        repaid.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    expect(listed('Next 30 days')).toEqual(['Electricity', 'Rakoto', 'Internet']);
+    expect(figure('To pay in the next 30 days')).toBe('~ about 300 000 Ar');
+    expect(screen.getByRole('link', { name: 'See Rakoto in your debts' })).toHaveAttribute(
+      'href',
+      '/debts',
+    );
+    await user.click(screen.getByRole('button', { name: 'Pay Rakoto, Jun 20' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Repayment: Rakoto' }));
+    await user.click(dialog.getByRole('button', { name: 'Record repayment' }));
+
+    await dialogClosed();
+    expect(repaid).toMatchObject([{ accountId: 'a1', amount: 30_000, interest: 0 }]);
   });
 
   it('explains that a payment was already made elsewhere', async () => {

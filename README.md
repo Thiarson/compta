@@ -84,4 +84,4 @@ Migrations are not run automatically. Run the migration step from the Developmen
 
 ## API
 
-Routes live under `/api/v1`: `auth` (register, login, verify email, password reset, refresh, me, logout), `accounts`, `categories`, `activities`, `transactions`, `scheduled-payments` and `export` (Excel workbook). Schemas are in `packages/contracts`. Health checks: `/healthz` and `/readyz`.
+Routes live under `/api/v1`: `auth` (register, login, verify email, password reset, refresh, me, logout), `accounts`, `categories`, `activities`, `transactions`, `scheduled-payments`, `debts` and `export` (Excel workbook). Schemas are in `packages/contracts`. Health checks: `/healthz` and `/readyz`.

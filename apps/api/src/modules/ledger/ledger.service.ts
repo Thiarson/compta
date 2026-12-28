@@ -1,11 +1,15 @@
 import { BadRequestError, NotFoundError } from '../../utils/http-error.js';
 
 import type { Database, DbTransaction } from '@compta/db';
+import type { DebtRow } from '../debts/debts.repository.js';
 import type { buildLedgerRepository } from './ledger.repository.js';
 import type {
   AddTransactionBody,
   AddTransferBody,
+  CreateLoanBody,
+  CreatePaidForMeBody,
   OpeningBalance,
+  RepayDebtBody,
   UpdateTransactionBody,
   UpdateTransferBody,
 } from '@compta/contracts';
@@ -44,7 +48,7 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
   async function checkActivity(
     userId: string,
     usedById: string | null,
-    { activityId }: Labels,
+    { activityId }: Pick<Labels, 'activityId'>,
     tx: DbTransaction,
   ) {
     if (activityId === null) return;
@@ -233,6 +237,101 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
         ],
         tx,
       );
+    },
+
+    async createLoan(
+      userId: string,
+      debtId: string,
+      { kind, accountId, activityId, amount, date }: CreateLoanBody,
+      tx: DbTransaction,
+    ) {
+      if (accountId !== null) await lockWallets(userId, [accountId], tx);
+      const sourceId =
+        accountId ?? (await ledgerRepository.getBuiltInAccount('opening_balance', userId, tx)).id;
+      await checkActivity(userId, null, { activityId }, tx);
+
+      const entryId = (await ledgerRepository.createEntry({ userId, date }, tx)).id;
+      const debtAmount = kind === 'lent' ? amount : -amount;
+      await ledgerRepository.createLines(
+        [
+          { userId, entryId, accountId: sourceId, amount: -debtAmount },
+          { userId, entryId, accountId: debtId, activityId, amount: debtAmount },
+        ],
+        tx,
+      );
+    },
+
+    /** No wallet changes: the expense counts now, and its repayments won't. */
+    async createExpensePaidForMe(
+      userId: string,
+      debtId: string,
+      { categoryId, activityId, amount, date }: CreatePaidForMeBody,
+      tx: DbTransaction,
+    ) {
+      const labels = { type: 'expense', categoryId, activityId } as const;
+      const category = await findCategoryAccount(userId, null, labels, tx);
+      await checkActivity(userId, null, labels, tx);
+
+      const entryId = (await ledgerRepository.createEntry({ userId, date }, tx)).id;
+      await ledgerRepository.createLines(
+        [
+          { userId, entryId, accountId: category.id, activityId, amount },
+          { userId, entryId, accountId: debtId, activityId, amount: -amount },
+        ],
+        tx,
+      );
+    },
+
+    /** The caller must have locked the debt. */
+    async changeDebtAmount(userId: string, debt: DebtRow, amount: number, tx: DbTransaction) {
+      if (debt.accountId !== null) await lockWallets(userId, [debt.accountId], tx);
+
+      await ledgerRepository.resizeEntry(debt.entryId, amount, tx);
+    },
+
+    /** The caller must have locked the debt, so that it is never repaid beyond what is left. */
+    async createRepayment(
+      userId: string,
+      debt: DebtRow,
+      { accountId, categoryId, activityId, amount, interest, date }: RepayDebtBody,
+      tx: DbTransaction,
+    ) {
+      await lockWallets(userId, [accountId], tx);
+      await checkActivity(userId, debt.entryId, { activityId }, tx);
+
+      const entryId = (await ledgerRepository.createEntry({ userId, date }, tx)).id;
+      const sign = debt.kind === 'lent' ? -1 : 1;
+      const lines = [
+        { userId, entryId, accountId, amount: -sign * amount },
+        { userId, entryId, accountId: debt.id, activityId, amount: sign * (amount - interest) },
+      ];
+
+      if (interest > 0) {
+        const type = debt.kind === 'lent' ? 'income' : 'expense';
+        const labels = { type, categoryId, activityId } as const;
+        const category = await findCategoryAccount(userId, null, labels, tx);
+        lines.push({
+          userId,
+          entryId,
+          accountId: category.id,
+          activityId,
+          amount: sign * interest,
+        });
+      }
+
+      await ledgerRepository.createLines(lines, tx);
+    },
+
+    async deleteRepayment(userId: string, debtId: string, repaymentId: string) {
+      const deleted = await ledgerRepository.softDeleteRepayment(repaymentId, debtId, userId);
+
+      if (!deleted) {
+        throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
+      }
+    },
+
+    async deleteDebtEntries(userId: string, debtId: string, tx: DbTransaction) {
+      await ledgerRepository.softDeleteDebtEntries(debtId, userId, tx);
     },
 
     async deleteTransaction(userId: string, transactionId: string) {

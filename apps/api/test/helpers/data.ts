@@ -7,8 +7,12 @@ import type {
   AllCategoriesResponse,
   AllScheduledPaymentsResponse,
   AllTransactionResponse,
+  AllDebtsResponse,
+  CreateLoanBody,
+  CreatePaidForMeBody,
   CreateScheduledPaymentBody,
   OpeningBalance,
+  RepayDebtBody,
 } from '@compta/contracts';
 import type { TestApp } from './app.js';
 
@@ -177,3 +181,76 @@ export async function createScheduledPayment(
   }
   return res.json() as AllScheduledPaymentsResponse[number];
 }
+
+export function buildLoanPayload(
+  accountId: string | null,
+  overrides: Partial<CreateLoanBody> = {},
+): CreateLoanBody {
+  return {
+    kind: 'borrowed',
+    name: 'Rakoto',
+    accountId,
+    activityId: null,
+    amount: 1000,
+    date: '2026-01-15',
+    dueDate: null,
+    note: null,
+    ...overrides,
+  };
+}
+
+export function buildPaidForMePayload(
+  overrides: Partial<CreatePaidForMeBody> = {},
+): CreatePaidForMeBody {
+  return {
+    name: 'Rakoto',
+    categoryId: null,
+    activityId: null,
+    amount: 1000,
+    date: '2026-01-15',
+    dueDate: null,
+    note: null,
+    ...overrides,
+  };
+}
+
+export function buildRepaymentPayload(
+  accountId: string,
+  overrides: Partial<RepayDebtBody> = {},
+): RepayDebtBody {
+  return {
+    accountId,
+    categoryId: null,
+    activityId: null,
+    amount: 400,
+    interest: 0,
+    date: '2026-02-15',
+    ...overrides,
+  };
+}
+
+async function createDebt(app: TestApp, headers: Headers, path: string, payload: object) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/debts/${path}`,
+    headers,
+    payload,
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createDebt failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllDebtsResponse[number];
+}
+
+export const createLoan = (
+  app: TestApp,
+  headers: Headers,
+  accountId: string | null,
+  overrides: Partial<CreateLoanBody> = {},
+) => createDebt(app, headers, 'loans', buildLoanPayload(accountId, overrides));
+
+export const createPaidForMe = (
+  app: TestApp,
+  headers: Headers,
+  overrides: Partial<CreatePaidForMeBody> = {},
+) => createDebt(app, headers, 'paid-for-me', buildPaidForMePayload(overrides));

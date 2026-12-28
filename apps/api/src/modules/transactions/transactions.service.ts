@@ -10,6 +10,14 @@ import type {
 type LedgerService = ReturnType<typeof buildLedgerService>;
 type TransactionsRepository = ReturnType<typeof buildTransactionsRepository>;
 
+type TransactionRow = Awaited<
+  ReturnType<TransactionsRepository['getAllTransactionsByUserId']>
+>[number];
+
+function isInAccount(row: TransactionRow): row is TransactionRow & { accountId: string } {
+  return row.accountId !== null;
+}
+
 const transferFields = { type: 'transfer', categoryId: null, activityId: null } as const;
 
 export function buildTransactionsService(
@@ -18,7 +26,9 @@ export function buildTransactionsService(
 ) {
   return {
     async getAllUserTransactions(userId: string) {
-      return await transactionsRepository.getAllTransactionsByUserId(userId);
+      const rows = await transactionsRepository.getAllTransactionsByUserId(userId);
+
+      return rows.filter(isInAccount);
     },
 
     async createTransaction(userId: string, data: AddTransactionBody) {

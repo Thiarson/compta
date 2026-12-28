@@ -18,12 +18,12 @@ function isIncomeOrExpense(row: TransactionRow): row is TransactionRow & ExportT
 function toMovement(row: TransactionRow): ExportMovement {
   const { type, amount, date, accountName, otherAccountName } = row;
 
-  if (type === 'opening') {
+  if (type === 'opening' || type === 'debt') {
     return {
-      kind: 'Opening balance',
+      kind: type === 'opening' ? 'Opening balance' : 'Debt',
       moneyIn: Math.max(amount, 0),
       moneyOut: Math.max(-amount, 0),
-      description: accountName,
+      description: (type === 'opening' ? accountName : row.description) ?? '',
       date,
     };
   }

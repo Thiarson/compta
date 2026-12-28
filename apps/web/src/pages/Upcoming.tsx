@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { DotCalendar } from '@/components/ui/dot-calendar';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RepayDialog } from '@/features/debt/components/repay-dialog';
 import { DeletePaymentDialog } from '@/features/scheduled-payment/components/delete-payment-dialog';
 import { DueAmount } from '@/features/scheduled-payment/components/due-amount';
 import { DueLists } from '@/features/scheduled-payment/components/due-lists';
@@ -22,23 +23,25 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { formatCurrency, toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
+import type { Debt } from '@/features/debt/debt.hooks';
 import type { ScheduledPayment } from '@/features/scheduled-payment/scheduled-payment.hooks';
 
 type View = 'days' | 'months';
 
 export function UpcomingPage() {
-  const { isPending, isError, retry, payments, accounts, balance, categories, activities } =
+  const { isPending, isError, retry, payments, debts, accounts, balance, categories, activities } =
     useUpcoming();
   const [view, setView] = useState<View>('days');
   const [selectedDay, setSelectedDay] = useState<string>();
   const formDialog = useFormDialog<ScheduledPayment>();
   const payDialog = useFormDialog<ScheduledPayment>();
+  const repayDialog = useFormDialog<Debt>();
   const [deleteTarget, setDeleteTarget] = useState<ScheduledPayment | null>(null);
   const isMobile = useIsMobile();
 
   const today = new Date();
   const isoToday = toIsoDate(today);
-  const dues = groupDues(payments, today);
+  const dues = groupDues(payments, debts, today);
 
   function changeView(next: View) {
     setView(next);
@@ -52,8 +55,8 @@ export function UpcomingPage() {
 
   const calendar = (
     <DotCalendar
-      dots={dues.all.map(({ payment, date }) => {
-        const label = { name: payment.name, amount: formatCurrency(payment.amount) };
+      dots={dues.all.map(({ name, amount, date }) => {
+        const label = { name, amount: formatCurrency(amount) };
         const isLate = date < isoToday;
         return { date, isLate, label: isLate ? m.payment_late(label) : m.payment_due(label) };
       })}
@@ -78,7 +81,7 @@ export function UpcomingPage() {
         <Skeleton className="h-40 rounded-xl" />
       ) : isError ? (
         <LoadError onRetry={retry} />
-      ) : payments.length === 0 ? (
+      ) : dues.all.length === 0 ? (
         <p className="text-muted-foreground">{m.upcoming_empty()}</p>
       ) : (
         <>
@@ -113,6 +116,7 @@ export function UpcomingPage() {
                 onPay={payDialog.show}
                 onEdit={formDialog.show}
                 onDelete={setDeleteTarget}
+                onRepay={repayDialog.show}
               />
             </>
           )}
@@ -135,6 +139,17 @@ export function UpcomingPage() {
           accounts={accounts}
           open={payDialog.open}
           onOpenChange={payDialog.setOpen}
+        />
+      )}
+      {repayDialog.item && (
+        <RepayDialog
+          key={`repay-${repayDialog.key}`}
+          debt={repayDialog.item}
+          accounts={accounts}
+          categories={categories}
+          activities={activities}
+          open={repayDialog.open}
+          onOpenChange={repayDialog.setOpen}
         />
       )}
       <DeletePaymentDialog

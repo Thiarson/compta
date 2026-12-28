@@ -3,7 +3,7 @@ import { ChevronRightIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { summarizeTransactions } from '@/features/transaction/transaction.utils';
+import { isIncomeOrExpense, summarizeTransactions } from '@/features/transaction/transaction.utils';
 import { cn, formatCurrency } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
@@ -23,12 +23,16 @@ export function ActivityReportRows({
 }) {
   const [open, setOpen] = useState(false);
   const { income, expense, balance } = summarizeTransactions(totals);
+  const detailClassName = activity.parentId === null ? 'pl-12' : 'pl-18';
   const name = activity.isArchived
     ? m.activity_archived_named({ name: activity.name })
     : activity.name;
-  const details = totals.toSorted(
-    (a, b) => Number(b.type === 'income') - Number(a.type === 'income') || b.amount - a.amount,
-  );
+  const debt = totals.find(({ type }) => type === 'debt');
+  const details = totals
+    .filter(isIncomeOrExpense)
+    .toSorted(
+      (a, b) => Number(b.type === 'income') - Number(a.type === 'income') || b.amount - a.amount,
+    );
 
   return (
     <>
@@ -56,7 +60,7 @@ export function ActivityReportRows({
       {open &&
         details.map(({ categoryId, type, amount }) => (
           <TableRow key={`${type}-${categoryId}`} className="text-muted-foreground">
-            <TableCell className={activity.parentId === null ? 'pl-12' : 'pl-18'}>
+            <TableCell className={detailClassName}>
               {categoryId === null ? m.category_uncategorized() : categoryNames.get(categoryId)}
             </TableCell>
             <TableCell className={amountClassName}>
@@ -66,6 +70,19 @@ export function ActivityReportRows({
               {type === 'expense' && formatCurrency(amount)}
             </TableCell>
             <TableCell />
+          </TableRow>
+        ))}
+      {open &&
+        debt &&
+        [
+          { label: m.activity_report_debts(), amount: debt.amount },
+          { label: m.activity_report_left(), amount: balance + debt.amount },
+        ].map(({ label, amount }) => (
+          <TableRow key={label} className="text-muted-foreground">
+            <TableCell colSpan={3} className={detailClassName}>
+              {label}
+            </TableCell>
+            <TableCell className={amountClassName}>{formatCurrency(amount)}</TableCell>
           </TableRow>
         ))}
     </>

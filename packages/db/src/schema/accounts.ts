@@ -32,7 +32,7 @@ export const accounts = pgTable(
       enum: ['opening_balance', 'uncategorized_income', 'uncategorized_expense'],
     }),
     type: accountTypeEnum('type').notNull(),
-    purpose: text('purpose', { enum: ['wallet', 'category', 'opening'] }).notNull(),
+    purpose: text('purpose', { enum: ['wallet', 'category', 'opening', 'debt'] }).notNull(),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -50,7 +50,8 @@ export const accounts = pgTable(
       'accounts_type_fits_purpose',
       sql`(${table.purpose} = 'wallet' AND ${table.type} = 'asset')
         OR (${table.purpose} = 'category' AND ${table.type} IN ('income', 'expense'))
-        OR (${table.purpose} = 'opening' AND ${table.type} = 'equity')`,
+        OR (${table.purpose} = 'opening' AND ${table.type} = 'equity')
+        OR (${table.purpose} = 'debt' AND ${table.type} IN ('asset', 'liability'))`,
     ),
   ],
 );

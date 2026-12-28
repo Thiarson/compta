@@ -99,6 +99,29 @@ const pages: [string, string, () => void, string][] = [
     },
     'To pay in the next 30 days',
   ],
+  [
+    'debts',
+    '/debts',
+    () =>
+      mockDashboardApi({
+        accounts,
+        debts: [
+          {
+            id: 'd1',
+            kind: 'borrowed',
+            name: 'Rakoto',
+            amount: 1000,
+            date: '2025-06-01',
+            accountId: null,
+            activityId: null,
+            dueDate: '2025-06-10',
+            note: null,
+            repayments: [],
+          },
+        ],
+      }),
+    'Rakoto',
+  ],
   ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
 ];
 

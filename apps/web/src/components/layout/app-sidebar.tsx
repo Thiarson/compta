@@ -12,7 +12,13 @@ import {
   SidebarRail,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { CalendarClockIcon, LayersIcon, LayoutDashboardIcon, TagsIcon } from 'lucide-react';
+import {
+  CalendarClockIcon,
+  HandCoinsIcon,
+  LayersIcon,
+  LayoutDashboardIcon,
+  TagsIcon,
+} from 'lucide-react';
 import { m } from '@/paraglide/messages';
 
 import type { ReactNode } from 'react';
@@ -28,6 +34,7 @@ export function AppSidebar({ calendar = <SidebarCalendar /> }: { calendar?: Reac
           items={[
             { title: m.dashboard(), url: '/', icon: <LayoutDashboardIcon /> },
             { title: m.upcoming(), url: '/upcoming', icon: <CalendarClockIcon /> },
+            { title: m.debts(), url: '/debts', icon: <HandCoinsIcon /> },
             { title: m.categories(), url: '/categories', icon: <TagsIcon /> },
             { title: m.activities(), url: '/activities', icon: <LayersIcon /> },
           ]}

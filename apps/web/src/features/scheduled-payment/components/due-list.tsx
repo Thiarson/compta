@@ -1,6 +1,8 @@
-import { EllipsisIcon } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ChevronRightIcon, EllipsisIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card } from '@/components/ui/card';
 import {
   DropdownMenu,
@@ -9,10 +11,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { DueAmount } from '@/features/scheduled-payment/components/due-amount';
-import { repeatLabels, shortDate } from '@/features/scheduled-payment/scheduled-payment.utils';
+import {
+  dueKey,
+  repeatLabels,
+  shortDate,
+} from '@/features/scheduled-payment/scheduled-payment.utils';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
+import type { Debt } from '@/features/debt/debt.hooks';
 import type { ScheduledPayment } from '@/features/scheduled-payment/scheduled-payment.hooks';
 import type { Due } from '@/features/scheduled-payment/scheduled-payment.utils';
 
@@ -20,6 +27,7 @@ export type DueActions = {
   onPay: (payment: ScheduledPayment) => void;
   onEdit: (payment: ScheduledPayment) => void;
   onDelete: (payment: ScheduledPayment) => void;
+  onRepay: (debt: Debt) => void;
 };
 
 export function DueList({
@@ -29,6 +37,7 @@ export function DueList({
   onPay,
   onEdit,
   onDelete,
+  onRepay,
 }: {
   title: string;
   dues: Due[];
@@ -45,19 +54,20 @@ export function DueList({
       </h2>
       <Card className="py-0">
         <ul aria-label={title} className="divide-y">
-          {dues.map(({ payment, date, isNext }) => {
-            const labels = { name: payment.name, date: shortDate(date) };
+          {dues.map((due) => {
+            const { payment, debt, name, amount, isApproximate, isNext } = due;
+            const labels = { name, date: shortDate(due.date) };
 
             return (
-              <li key={`${payment.id}-${date}`} className="flex items-center gap-2 p-3">
+              <li key={dueKey(due)} className="flex items-center gap-2 p-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{payment.name}</p>
+                  <p className="truncate font-medium">{name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {labels.date} · {repeatLabels[payment.repeat]()}
+                    {labels.date} · {payment ? repeatLabels[payment.repeat]() : m.debt()}
                   </p>
                 </div>
                 <span className="font-medium">
-                  <DueAmount {...payment} />
+                  <DueAmount amount={amount} isApproximate={isApproximate} />
                 </span>
                 <Button
                   variant="outline"
@@ -65,25 +75,41 @@ export function DueList({
                   aria-label={m.payment_pay_named(labels)}
                   // the earlier ones come first
                   disabled={!isNext}
-                  onClick={() => onPay(payment)}
+                  onClick={() => (payment ? onPay(payment) : onRepay(debt))}
                 >
                   {m.payment_pay()}
                 </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button variant="ghost" size="icon-sm" aria-label={m.payment_more(labels)} />
-                    }
+                {payment ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={m.payment_more(labels)}
+                        />
+                      }
+                    >
+                      <EllipsisIcon />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-fit">
+                      <DropdownMenuItem onClick={() => onEdit(payment)}>
+                        {m.edit()}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem variant="destructive" onClick={() => onDelete(payment)}>
+                        {m.delete()}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <Link
+                    to="/debts"
+                    className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+                    aria-label={m.debt_open_named({ name })}
                   >
-                    <EllipsisIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-fit">
-                    <DropdownMenuItem onClick={() => onEdit(payment)}>{m.edit()}</DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onClick={() => onDelete(payment)}>
-                      {m.delete()}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                    <ChevronRightIcon />
+                  </Link>
+                )}
               </li>
             );
           })}

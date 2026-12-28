@@ -5,6 +5,7 @@ import { DueAmount } from '@/features/scheduled-payment/components/due-amount';
 import { FigureCard } from '@/features/scheduled-payment/components/figure-card';
 import {
   ESTIMATED_MONTHS,
+  dueKey,
   shortDate,
   totalOf,
 } from '@/features/scheduled-payment/scheduled-payment.utils';
@@ -82,12 +83,12 @@ function EstimatedMonth({ month, dues, highest }: { month: string; dues: Due[]; 
         </span>
       </summary>
       <ul className="flex flex-col gap-1 pb-3 pl-6 text-muted-foreground">
-        {dues.map(({ payment, date }) => (
-          <li key={`${payment.id}-${date}`} className="flex justify-between gap-2">
+        {dues.map((due) => (
+          <li key={dueKey(due)} className="flex justify-between gap-2">
             <span className="min-w-0 truncate">
-              {shortDate(date)} · {payment.name}
+              {shortDate(due.date)} · {due.name}
             </span>
-            <DueAmount {...payment} />
+            <DueAmount amount={due.amount} isApproximate={due.isApproximate} />
           </li>
         ))}
       </ul>

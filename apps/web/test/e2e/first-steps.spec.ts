@@ -5,7 +5,7 @@ import { KNOWN_ISSUES, expectNoA11yViolations } from './support/a11y';
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, and pays a planned payment', async ({
+test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, pays a planned payment, and repays a debt', async ({
   page,
 }) => {
   const email = newEmail();
@@ -91,4 +91,23 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await expect(payDialog).toBeHidden();
   await page.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('row', { name: /Internet/ })).toContainText(ar(97000));
+
+  await page.getByRole('link', { name: 'Debts' }).click();
+  await page.getByRole('button', { name: 'Add debt' }).click();
+  const debtDialog = page.getByRole('dialog', { name: 'Add debt' });
+  await debtDialog.getByRole('button', { name: 'I borrowed' }).click();
+  await debtDialog.getByLabel('Amount (Ar)').fill('50000');
+  await debtDialog.getByLabel('Person or bank').fill('Rakoto');
+  await debtDialog.getByRole('button', { name: 'Add debt' }).click();
+  await expect(debtDialog).toBeHidden();
+  await page.getByRole('button', { name: 'Repayment: Rakoto' }).click();
+  const repayDialog = page.getByRole('dialog', { name: 'Repayment: Rakoto' });
+  await repayDialog.getByLabel('Amount paid (Ar)').fill('22000');
+  await repayDialog.getByLabel('Including interest (Ar, optional)').fill('2000');
+  await repayDialog.getByRole('button', { name: 'Record repayment' }).click();
+  await expect(repayDialog).toBeHidden();
+  await expect(page.getByRole('list', { name: 'Debts' })).toContainText(ar(30000));
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByRole('row', { name: /Rakoto.*Debt/ }).first()).toBeVisible();
 });
