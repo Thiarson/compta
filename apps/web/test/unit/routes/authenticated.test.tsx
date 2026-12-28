@@ -18,8 +18,8 @@ import { server } from '@test/helpers/server';
 import { silenceExpectedErrors } from '@test/helpers/console';
 
 const accounts = [
-  { id: 'a1', name: 'Cash' },
-  { id: 'a2', name: 'Bank' },
+  { id: 'a1', name: 'Cash', openingBalance: null },
+  { id: 'a2', name: 'Bank', openingBalance: null },
 ];
 
 describe('_authenticated guard', () => {

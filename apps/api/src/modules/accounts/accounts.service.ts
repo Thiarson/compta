@@ -1,28 +1,49 @@
 import { NotFoundError, ConflictError } from '../../utils/http-error.js';
 
 import type { Database } from '@compta/db';
+import type { CreateAccountBody, UpdateAccountBody } from '@compta/contracts';
+import type { buildLedgerService } from '../ledger/ledger.service.js';
 import type { buildAccountsRepository } from './accounts.repository.js';
 
+type LedgerService = ReturnType<typeof buildLedgerService>;
 type AccountsRepository = ReturnType<typeof buildAccountsRepository>;
 
-export function buildAccountsService(db: Database['db'], accountsRepository: AccountsRepository) {
+export function buildAccountsService(
+  db: Database['db'],
+  accountsRepository: AccountsRepository,
+  ledgerService: LedgerService,
+) {
   return {
     async getAllUserAccounts(userId: string) {
       return await accountsRepository.getAllAccountByUserId(userId);
     },
 
-    async createNewAccount(userId: string, name: string) {
-      return await accountsRepository.createNewAccountByUserId(userId, name);
+    async createNewAccount(userId: string, { name, openingBalance }: CreateAccountBody) {
+      return await db.transaction(async (tx) => {
+        const account = await accountsRepository.createNewAccountByUserId(userId, name, tx);
+        await ledgerService.setOpeningBalance(userId, account.id, openingBalance, tx);
+
+        return { ...account, openingBalance };
+      });
     },
 
-    async renameAccount(userId: string, accountId: string, name: string) {
-      const account = await accountsRepository.rename(accountId, userId, name);
+    async updateAccount(
+      userId: string,
+      accountId: string,
+      { name, openingBalance }: UpdateAccountBody,
+    ) {
+      return await db.transaction(async (tx) => {
+        // Before the opening balance: this locks the account, so concurrent edits wait
+        const account = await accountsRepository.rename(accountId, userId, name, tx);
 
-      if (!account) {
-        throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
-      }
+        if (!account) {
+          throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
+        }
 
-      return account;
+        await ledgerService.setOpeningBalance(userId, accountId, openingBalance, tx);
+
+        return { ...account, openingBalance };
+      });
     },
 
     async deleteAccount(userId: string, accountId: string) {

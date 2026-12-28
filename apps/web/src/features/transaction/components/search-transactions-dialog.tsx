@@ -9,11 +9,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { searchTransactions } from '@/features/transaction/transaction.utils';
-import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
+import {
+  searchTransactions,
+  signedAmount,
+  transactionTitle,
+} from '@/features/transaction/transaction.utils';
+import { cn, formatSignedCurrency, fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
 // Drawing thousands of rows would make typing lag.
@@ -28,13 +33,13 @@ const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
 export function SearchTransactionsDialog({
   open,
   onOpenChange,
-  accountName,
+  account,
   transactions,
   onSelect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  accountName: string;
+  account: Account;
   transactions: Transaction[];
   onSelect: (transaction: Transaction) => void;
 }) {
@@ -44,12 +49,13 @@ export function SearchTransactionsDialog({
       <DialogContent className="top-[10%] translate-y-0 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="truncate pr-8">
-            {m.search_title({ account: accountName })}
+            {m.search_title({ account: account.name })}
           </DialogTitle>
           <DialogDescription>{m.search_description()}</DialogDescription>
         </DialogHeader>
         {/* mounted with the dialog, so the query starts empty every time */}
         <SearchResults
+          accountId={account.id}
           transactions={transactions}
           onSelect={(transaction) => {
             onSelect(transaction);
@@ -62,9 +68,11 @@ export function SearchTransactionsDialog({
 }
 
 function SearchResults({
+  accountId,
   transactions,
   onSelect,
 }: {
+  accountId: string;
   transactions: Transaction[];
   onSelect: (transaction: Transaction) => void;
 }) {
@@ -106,7 +114,7 @@ function SearchResults({
             className="group/result flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
           >
             <div className="min-w-0 flex-1">
-              <div className="truncate">{transaction.description}</div>
+              <div className="truncate">{transactionTitle(transaction)}</div>
               <div className="text-xs text-muted-foreground group-data-highlighted/result:text-accent-foreground">
                 {dateFormatter.format(fromIsoDate(transaction.date))}
               </div>
@@ -114,13 +122,11 @@ function SearchResults({
             <span
               className={cn(
                 'font-medium whitespace-nowrap',
-                transaction.type === 'income'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-red-700 dark:text-destructive',
+                transaction.type === 'income' && 'text-emerald-700 dark:text-emerald-400',
+                transaction.type === 'expense' && 'text-red-700 dark:text-destructive',
               )}
             >
-              {transaction.type === 'income' ? '+' : '-'}
-              {formatCurrency(transaction.amount)}
+              {formatSignedCurrency(signedAmount(transaction, accountId))}
             </span>
           </Autocomplete.Item>
         )}

@@ -1,3 +1,5 @@
+import { MAX_AMOUNT } from '@compta/contracts';
+
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { m } from '@/paraglide/messages';
@@ -23,7 +25,7 @@ export function AmountField({
         type="number"
         inputMode="decimal"
         min={1}
-        max={2_147_483_647}
+        max={MAX_AMOUNT}
         step={1}
         placeholder="0"
         value={value}

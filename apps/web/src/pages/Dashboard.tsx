@@ -20,13 +20,14 @@ import { emptyMessage, periodLabel } from '@/features/transaction/transaction.ut
 import { fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
-import type { Transaction } from '@/features/transaction/transaction.hooks';
+import type { EditableTransaction } from '@/features/transaction/transaction.hooks';
 
 export function DashboardPage() {
   const {
     isPending,
     isError,
     retry,
+    accounts,
     activeAccount,
     transactions,
     summary,
@@ -53,8 +54,8 @@ export function DashboardPage() {
     addTransaction,
   } = useDashboard();
   const [addTransactionOpen, setAddTransactionOpen] = useState(false);
-  const [updateTarget, setUpdateTarget] = useState<Transaction | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
+  const [updateTarget, setUpdateTarget] = useState<EditableTransaction | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EditableTransaction | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   useSearchShortcut(() => setSearchOpen(true), activeAccount !== undefined);
   const label = periodLabel(period, selectedDate);
@@ -86,6 +87,8 @@ export function DashboardPage() {
               />
               <SummaryCards {...summary} totalBalance={totalBalance} showNet={period !== 'all'} />
               <PeriodTransactions
+                accountId={activeAccount.id}
+                accounts={accounts}
                 title={label}
                 period={period}
                 type={type}
@@ -115,7 +118,7 @@ export function DashboardPage() {
         <SearchTransactionsDialog
           open={searchOpen}
           onOpenChange={setSearchOpen}
-          accountName={activeAccount.name}
+          account={activeAccount}
           transactions={transactions}
           onSelect={(transaction) => {
             selectDay(fromIsoDate(transaction.date));
@@ -128,6 +131,7 @@ export function DashboardPage() {
         <AddTransactionDialog
           open={addTransactionOpen}
           onOpenChange={setAddTransactionOpen}
+          accounts={accounts}
           defaultAccountId={activeAccount.id}
           onSubmit={addTransaction}
           defaultDate={entryIsoDate}
@@ -140,6 +144,7 @@ export function DashboardPage() {
         key={updateTarget?.id}
         transaction={updateTarget}
         onOpenChange={(open) => !open && setUpdateTarget(null)}
+        accounts={accounts}
         categories={categories}
         activities={activities}
       />

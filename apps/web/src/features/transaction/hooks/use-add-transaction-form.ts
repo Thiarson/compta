@@ -3,14 +3,16 @@ import { useState } from 'react';
 import { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
 import { toIsoDate } from '@/lib/utils';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
-import type { AddTransactionBody } from '@compta/contracts';
+import type { TransactionInput } from '@/features/transaction/transaction.hooks';
 import type { SubmitEvent } from 'react';
 
 export function useAddTransactionForm({
   open,
   onOpenChange,
+  accounts,
   defaultAccountId,
   onSubmit,
   defaultDate,
@@ -19,13 +21,19 @@ export function useAddTransactionForm({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  accounts: Account[];
   defaultAccountId: string;
-  onSubmit: (input: AddTransactionBody) => void;
+  onSubmit: (input: TransactionInput) => void;
   defaultDate?: string;
   categories: Category[];
   activities: Activity[];
 }) {
-  const { fields, hasErrors, validate, reset } = useTransactionFields({ categories, activities });
+  const { fields, hasErrors, validate, reset } = useTransactionFields({
+    accounts,
+    defaultAccountId,
+    categories,
+    activities,
+  });
   const [date, setDate] = useState(defaultDate ?? toIsoDate(new Date()));
   const [prevOpen, setPrevOpen] = useState(open);
 

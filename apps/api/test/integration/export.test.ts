@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { setupTestApp } from '../helpers/app.js';
 import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
-import { createAccount, createActivity, createTransaction, listAccounts } from '../helpers/data.js';
+import {
+  createAccount,
+  createActivity,
+  createTransaction,
+  createTransfer,
+  listAccounts,
+} from '../helpers/data.js';
 
 function summaryHeader(workbook: ExcelJS.Workbook) {
   return (workbook.getWorksheet('Summary')!.getRow(1).values as ExcelJS.CellValue[]).slice(1);
@@ -136,5 +142,37 @@ describe('export', () => {
     const workbook = await load(await download(alice.headers));
 
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Summary', '2026-01']);
+  });
+
+  it('has opening balances and transfers, which only change the closing balance', async () => {
+    const alice = await registerUser(ctx.app, { username: 'alice' });
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const savings = await createAccount(ctx.app, alice.headers, 'Savings', {
+      amount: 5000,
+      date: '2026-01-01',
+    });
+    const closed = await createAccount(ctx.app, alice.headers, 'Closed');
+    await createTransaction(ctx.app, alice.headers, personal.id, { amount: 300 });
+    await createTransfer(ctx.app, alice.headers, savings.id, personal.id, { amount: 1000 });
+    await createTransfer(ctx.app, alice.headers, savings.id, closed.id, { amount: 200 });
+    await call(ctx.app, {
+      method: 'DELETE',
+      url: `${API}/accounts/${closed.id}`,
+      headers: alice.headers,
+    });
+
+    const workbook = await load(await download(alice.headers));
+
+    const sheet = workbook.getWorksheet('2026-01')!;
+    const cells = (row: number) =>
+      ['B', 'C', 'D', 'E'].map((column) => sheet.getCell(`${column}${row}`).value);
+    expect(sheet.getCell('E5').value).toMatchObject({ result: 300 });
+    expect([7, 8, 9].map(cells)).toEqual([
+      ['Opening balance', 'Savings', 5000, null],
+      ['Transfer', 'Savings → Personal: Savings', 1000, 1000],
+      ['Transfer', 'Savings → Closed: Savings', null, 200],
+    ]);
+    // -300 spent, 5 000 to start with, 200 gone to a deleted account
+    expect(workbook.getWorksheet('Summary')!.getCell('D2').value).toMatchObject({ result: 4500 });
   });
 });

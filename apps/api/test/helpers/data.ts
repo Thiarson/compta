@@ -1,10 +1,14 @@
 import { API, call } from './api.js';
 
 import type {
+  AddTransferBody,
+  AllAccountsResponse,
   AllActivitiesResponse,
   AllCategoriesResponse,
   AllScheduledPaymentsResponse,
+  AllTransactionResponse,
   CreateScheduledPaymentBody,
+  OpeningBalance,
 } from '@compta/contracts';
 import type { TestApp } from './app.js';
 
@@ -12,20 +16,25 @@ type Headers = Record<string, string>;
 
 export async function listAccounts(app: TestApp, headers: Headers) {
   const res = await call(app, { method: 'GET', url: `${API}/accounts`, headers });
-  return res.json() as { id: string; name: string }[];
+  return res.json() as AllAccountsResponse;
 }
 
-export async function createAccount(app: TestApp, headers: Headers, name = 'Savings') {
+export async function createAccount(
+  app: TestApp,
+  headers: Headers,
+  name = 'Savings',
+  openingBalance: OpeningBalance = null,
+) {
   const res = await call(app, {
     method: 'POST',
     url: `${API}/accounts`,
     headers,
-    payload: { name },
+    payload: { name, openingBalance },
   });
   if (res.statusCode !== 201) {
     throw new Error(`createAccount failed: ${res.statusCode} ${res.body}`);
   }
-  return res.json() as { id: string; name: string };
+  return res.json() as AllAccountsResponse[number];
 }
 
 export async function createCategory(
@@ -101,6 +110,40 @@ export async function createTransaction(
     amount: number;
     date: string;
   };
+}
+
+export function buildTransferPayload(
+  accountId: string,
+  toAccountId: string,
+  overrides: Partial<AddTransferBody> = {},
+): AddTransferBody {
+  return {
+    accountId,
+    toAccountId,
+    amount: 1500,
+    description: 'Savings',
+    date: '2026-01-15',
+    ...overrides,
+  };
+}
+
+export async function createTransfer(
+  app: TestApp,
+  headers: Headers,
+  accountId: string,
+  toAccountId: string,
+  overrides: Partial<AddTransferBody> = {},
+) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/transactions/transfers`,
+    headers,
+    payload: buildTransferPayload(accountId, toAccountId, overrides),
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createTransfer failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllTransactionResponse[number];
 }
 
 export function buildScheduledPaymentPayload(

@@ -9,13 +9,21 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { cn, formatCurrency, fromIsoDate } from '@/lib/utils';
+import {
+  isEditable,
+  isIncomeOrExpense,
+  signedAmount,
+  transactionTitle,
+  transferLabel,
+} from '@/features/transaction/transaction.utils';
+import { cn, formatSignedCurrency, fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
-import type { Transaction } from '@/features/transaction/transaction.hooks';
+import type { EditableTransaction, Transaction } from '@/features/transaction/transaction.hooks';
 import type { TransactionGroup } from '@/features/transaction/transaction.utils';
 
 const dateFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric' });
@@ -28,6 +36,8 @@ const rowActionClassName =
 const categoryColumnClassName = 'max-sm:hidden';
 
 export function TransactionTable({
+  accountId,
+  accounts,
   groups,
   categories,
   activities,
@@ -35,16 +45,23 @@ export function TransactionTable({
   onUpdate,
   onDelete,
 }: {
+  accountId: string;
+  accounts: Account[];
   groups: TransactionGroup[];
   categories: Category[];
   activities: Activity[];
   showDates: boolean;
-  onUpdate: (transaction: Transaction) => void;
-  onDelete: (transaction: Transaction) => void;
+  onUpdate: (transaction: EditableTransaction) => void;
+  onDelete: (transaction: EditableTransaction) => void;
 }) {
   const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
   const activityNames = new Map(activities.map(({ id, fullName }) => [id, fullName]));
   const showActivities = activities.length > 0;
+
+  function categoryLabel(transaction: Transaction) {
+    if (transaction.type === 'transfer') return transferLabel(transaction, accountId, accounts);
+    return transaction.categoryId && categoryNames.get(transaction.categoryId);
+  }
 
   return (
     <Table>
@@ -75,15 +92,15 @@ export function TransactionTable({
           {group.transactions.map((transaction) => (
             <TableRow key={transaction.id} className="group/transaction-row">
               <TableCell className="max-sm:whitespace-normal">
-                {transaction.description}
+                {transactionTitle(transaction)}
                 {showDates && (
                   <div className="text-xs text-muted-foreground">
                     {dateFormatter.format(fromIsoDate(transaction.date))}
                   </div>
                 )}
-                {transaction.categoryId && (
+                {categoryLabel(transaction) && (
                   <div className="text-xs text-muted-foreground sm:hidden">
-                    {categoryNames.get(transaction.categoryId)}
+                    {categoryLabel(transaction)}
                   </div>
                 )}
               </TableCell>
@@ -93,47 +110,46 @@ export function TransactionTable({
                 </TableCell>
               )}
               <TableCell className={cn('text-muted-foreground', categoryColumnClassName)}>
-                {transaction.categoryId === null ? (
+                {categoryLabel(transaction)}
+                {isIncomeOrExpense(transaction) && transaction.categoryId === null && (
                   <>
                     <span aria-hidden>–</span>
                     <span className="sr-only">{m.category_uncategorized()}</span>
                   </>
-                ) : (
-                  categoryNames.get(transaction.categoryId)
                 )}
               </TableCell>
               <TableCell
                 className={cn(
                   'text-right font-medium',
-                  transaction.type === 'income'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-destructive',
+                  transaction.type === 'income' && 'text-emerald-600 dark:text-emerald-400',
+                  transaction.type === 'expense' && 'text-destructive',
                 )}
               >
-                {transaction.type === 'income' ? '+' : '-'}
-                {formatCurrency(transaction.amount)}
+                {formatSignedCurrency(signedAmount(transaction, accountId))}
               </TableCell>
               <TableCell>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className={cn(rowActionClassName, 'hover:text-foreground')}
-                    aria-label={m.transaction_edit()}
-                    onClick={() => onUpdate(transaction)}
-                  >
-                    <PencilIcon />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className={cn(rowActionClassName, 'hover:text-destructive')}
-                    aria-label={m.transaction_delete()}
-                    onClick={() => onDelete(transaction)}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </div>
+                {isEditable(transaction, accounts) && (
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className={cn(rowActionClassName, 'hover:text-foreground')}
+                      aria-label={m.transaction_edit()}
+                      onClick={() => onUpdate(transaction)}
+                    >
+                      <PencilIcon />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      className={cn(rowActionClassName, 'hover:text-destructive')}
+                      aria-label={m.transaction_delete()}
+                      onClick={() => onDelete(transaction)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  </div>
+                )}
               </TableCell>
             </TableRow>
           ))}

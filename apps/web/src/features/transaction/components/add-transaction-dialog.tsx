@@ -3,13 +3,15 @@ import { TransactionFormFields } from '@/features/transaction/components/transac
 import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
 import { m } from '@/paraglide/messages';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
-import type { AddTransactionBody } from '@compta/contracts';
+import type { TransactionInput } from '@/features/transaction/transaction.hooks';
 
 export function AddTransactionDialog({
   open,
   onOpenChange,
+  accounts,
   defaultAccountId,
   onSubmit,
   defaultDate,
@@ -18,8 +20,9 @@ export function AddTransactionDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  accounts: Account[];
   defaultAccountId: string;
-  onSubmit: (input: AddTransactionBody) => void;
+  onSubmit: (input: TransactionInput) => void;
   defaultDate?: string;
   categories: Category[];
   activities: Activity[];
@@ -27,6 +30,7 @@ export function AddTransactionDialog({
   const { fields, isSubmitDisabled, handleSubmit } = useAddTransactionForm({
     open,
     onOpenChange,
+    accounts,
     defaultAccountId,
     onSubmit,
     defaultDate,

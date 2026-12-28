@@ -19,8 +19,8 @@ import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
 const accounts = [
-  { id: 'a1', name: 'Cash' },
-  { id: 'a2', name: 'Bank' },
+  { id: 'a1', name: 'Cash', openingBalance: null },
+  { id: 'a2', name: 'Bank', openingBalance: null },
 ];
 
 const transactions = [

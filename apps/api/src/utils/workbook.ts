@@ -15,6 +15,15 @@ export interface ExportTransaction {
   date: string; // YYYY-MM-DD
 }
 
+/** Money that is neither income nor expense: an opening balance or a transfer. */
+export interface ExportMovement {
+  kind: string;
+  moneyIn: number;
+  moneyOut: number;
+  description: string;
+  date: string; // YYYY-MM-DD
+}
+
 const MONEY_FORMAT = '#,##0';
 const DATE_FORMAT = 'yyyy-mm-dd';
 const TOTAL_FILL: ExcelJS.Fill = {
@@ -23,26 +32,31 @@ const TOTAL_FILL: ExcelJS.Fill = {
   fgColor: { argb: 'FFF2F2F2' },
 };
 
-// Row of each activity's subtotal in a month sheet, so the Summary can point at it
-type SubtotalRows = Map<string | null, number>;
+// Rows of the subtotals in a month sheet, so the Summary can point at them
+interface SubtotalRows {
+  activities: Map<string | null, number>;
+  movements?: number;
+}
 
 /**
  * A "Summary" sheet (balance per month and activity) followed by one sheet per month (oldest first).
  * A month sheet has one section per activity, with its transactions by date and a subtotal row.
+ * Opening balances and transfers come below its grand total: they only count in the closing balance.
  */
 export async function buildWorkbook(
   activities: ExportActivity[],
   transactions: ExportTransaction[],
+  movements: ExportMovement[],
 ) {
-  const months = groupByMonth(transactions);
+  const months = groupByMonth(transactions, movements);
   const workbook = new ExcelJS.Workbook();
 
   // Created first so it is the first tab. Its formulas point at the month sheets below.
   const summary = workbook.addWorksheet('Summary');
 
   const subtotalRows = new Map<string, SubtotalRows>();
-  for (const [month, rows] of months) {
-    subtotalRows.set(month, addMonthSheet(workbook, month, rows, activities));
+  for (const [month, content] of months) {
+    subtotalRows.set(month, addMonthSheet(workbook, month, content, activities));
   }
 
   fillSummary(summary, activities, months, subtotalRows);
@@ -53,7 +67,7 @@ export async function buildWorkbook(
 function addMonthSheet(
   workbook: ExcelJS.Workbook,
   month: string,
-  rows: ExportTransaction[],
+  { transactions: rows, movements }: MonthContent,
   activities: ExportActivity[],
 ) {
   const sheet = workbook.addWorksheet(month);
@@ -63,7 +77,7 @@ function addMonthSheet(
   };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
 
-  const subtotalRows: SubtotalRows = new Map();
+  const subtotalRows: SubtotalRows = { activities: new Map() };
   let row = 1;
   let rules = 0; // conditional-format priorities must be unique within a sheet
 
@@ -75,7 +89,7 @@ function addMonthSheet(
     for (const t of own) {
       row += 1;
       writeRow(sheet, row, [
-        new Date(`${t.date}T00:00:00Z`),
+        toCellDate(t.date),
         activity.name,
         t.description ?? '',
         t.type === 'income' ? t.amount : null,
@@ -85,8 +99,8 @@ function addMonthSheet(
 
     // The activity name stays in the row so a filter on Activity keeps the subtotal
     row += 1;
-    writeTotalRow(sheet, row, activity.name, 'Total', first, row - 1, own);
-    subtotalRows.set(activity.id, row);
+    writeTotalRow(sheet, row, activity.name, 'Total', first, row - 1, totalsOf(own));
+    subtotalRows.activities.set(activity.id, row);
 
     // Show each date and the activity name once; the values stay in the cells for filters
     hideRepeats(sheet, 'A', first, row - 1, (rules += 1));
@@ -97,9 +111,36 @@ function addMonthSheet(
   sheet.autoFilter = `A1:E${lastRow}`;
 
   // SUBTOTAL skips other SUBTOTALs, so the sections aren't counted twice
-  writeTotalRow(sheet, lastRow + 2, null, 'Grand total', 2, lastRow, rows);
+  const grandTotalRow = lastRow + 2;
+  writeTotalRow(sheet, grandTotalRow, null, 'Grand total', 2, lastRow, totalsOf(rows));
+
+  if (movements.length > 0) {
+    subtotalRows.movements = writeMovements(sheet, grandTotalRow + 2, movements);
+  }
 
   return subtotalRows;
+}
+
+function writeMovements(sheet: ExcelJS.Worksheet, first: number, movements: ExportMovement[]) {
+  movements.forEach((movement, i) => {
+    writeRow(sheet, first + i, [
+      toCellDate(movement.date),
+      movement.kind,
+      movement.description,
+      movement.moneyIn || null,
+      movement.moneyOut || null,
+    ]);
+  });
+
+  const totalRow = first + movements.length;
+  const label = 'Total, not income or expense';
+  writeTotalRow(sheet, totalRow, null, label, first, totalRow - 1, movementTotals(movements));
+
+  return totalRow;
+}
+
+function toCellDate(date: string) {
+  return new Date(`${date}T00:00:00Z`);
 }
 
 function writeTotalRow(
@@ -109,15 +150,15 @@ function writeTotalRow(
   label: string,
   first: number,
   last: number,
-  rows: ExportTransaction[],
+  { moneyIn, moneyOut }: Totals,
 ) {
   // SUBTOTAL ignores rows hidden by the filter, so totals follow it
   const total = writeRow(sheet, row, [
     null,
     activity,
     label,
-    { formula: `SUBTOTAL(109,D${first}:D${last})`, result: sum(rows, 'income') },
-    { formula: `SUBTOTAL(109,E${first}:E${last})`, result: sum(rows, 'expense') },
+    { formula: `SUBTOTAL(109,D${first}:D${last})`, result: moneyIn },
+    { formula: `SUBTOTAL(109,E${first}:E${last})`, result: moneyOut },
   ]);
 
   total.font = { bold: true };
@@ -158,7 +199,7 @@ function hideRepeats(
 function fillSummary(
   sheet: ExcelJS.Worksheet,
   activities: ExportActivity[],
-  months: Map<string, ExportTransaction[]>,
+  months: Map<string, MonthContent>,
   subtotalRows: Map<string, SubtotalRows>,
 ) {
   const firstActivityCol = 2;
@@ -178,59 +219,95 @@ function fillSummary(
   let closing = 0;
   let row = 1;
 
-  for (const [month, rows] of months) {
+  for (const [month, { transactions, movements }] of months) {
     row += 1;
     let monthTotal = 0;
 
     sheet.getCell(row, 1).value = month;
 
     activities.forEach((activity, i) => {
-      const own = rows.filter((t) => t.activityId === activity.id);
-      const balance = sum(own, 'income') - sum(own, 'expense');
-      const subtotal = subtotalRows.get(month)?.get(activity.id);
+      const own = transactions.filter((t) => t.activityId === activity.id);
+      const balance = netOf(totalsOf(own));
+      const subtotal = subtotalRows.get(month)?.activities.get(activity.id);
 
       sheet.getCell(row, firstActivityCol + i).value = subtotal
-        ? { formula: `'${month}'!D${subtotal}-'${month}'!E${subtotal}`, result: balance }
+        ? { formula: netFormula(month, subtotal), result: balance }
         : 0;
       monthTotal += balance;
     });
 
-    closing += monthTotal;
-    sheet.getCell(row, totalCol).value = {
-      formula: `SUM(${letter(firstActivityCol)}${row}:${letter(totalCol - 1)}${row})`,
-      result: monthTotal,
-    };
+    const movementsRow = subtotalRows.get(month)?.movements;
+    const movementsTerm = movementsRow ? `+${netFormula(month, movementsRow)}` : '';
+    closing += monthTotal + netOf(movementTotals(movements));
+    sheet.getCell(row, totalCol).value =
+      activities.length > 0
+        ? {
+            formula: `SUM(${letter(firstActivityCol)}${row}:${letter(totalCol - 1)}${row})`,
+            result: monthTotal,
+          }
+        : 0;
     sheet.getCell(row, closingCol).value = {
       formula:
-        row === 2
-          ? `${letter(totalCol)}2`
-          : `${letter(closingCol)}${row - 1}+${letter(totalCol)}${row}`,
+        (row === 2 ? '' : `${letter(closingCol)}${row - 1}+`) +
+        `${letter(totalCol)}${row}${movementsTerm}`,
       result: closing,
     };
   }
 }
 
-function groupByMonth(transactions: ExportTransaction[]) {
-  const months = new Map<string, ExportTransaction[]>();
+interface MonthContent {
+  transactions: ExportTransaction[];
+  movements: ExportMovement[];
+}
+
+function groupByMonth(transactions: ExportTransaction[], movements: ExportMovement[]) {
+  const monthOf = ({ date }: { date: string }) => date.slice(0, 7);
+  const names = [...new Set([...transactions, ...movements].map(monthOf))].sort();
+
   // Same-day income comes before expenses; otherwise the order they came in is kept
-  const sorted = [...transactions].sort(
+  const sortedTransactions = transactions.toSorted(
     (a, b) => a.date.localeCompare(b.date) || kindOrder(a) - kindOrder(b),
   );
+  const sortedMovements = movements.toSorted((a, b) => a.date.localeCompare(b.date));
 
-  for (const t of sorted) {
-    const month = t.date.slice(0, 7);
-    const rows = months.get(month);
-    if (rows) rows.push(t);
-    else months.set(month, [t]);
-  }
-
-  return months;
+  return new Map<string, MonthContent>(
+    names.map((name) => [
+      name,
+      {
+        transactions: sortedTransactions.filter((t) => monthOf(t) === name),
+        movements: sortedMovements.filter((movement) => monthOf(movement) === name),
+      },
+    ]),
+  );
 }
 
 function kindOrder(t: ExportTransaction) {
   return t.type === 'income' ? 0 : 1;
 }
 
-function sum(rows: ExportTransaction[], type: ExportTransaction['type']) {
-  return rows.filter((t) => t.type === type).reduce((total, t) => total + t.amount, 0);
+interface Totals {
+  moneyIn: number;
+  moneyOut: number;
+}
+
+function totalsOf(transactions: ExportTransaction[]): Totals {
+  const sum = (type: ExportTransaction['type']) =>
+    transactions.filter((t) => t.type === type).reduce((total, t) => total + t.amount, 0);
+
+  return { moneyIn: sum('income'), moneyOut: sum('expense') };
+}
+
+function movementTotals(movements: ExportMovement[]): Totals {
+  return {
+    moneyIn: movements.reduce((total, movement) => total + movement.moneyIn, 0),
+    moneyOut: movements.reduce((total, movement) => total + movement.moneyOut, 0),
+  };
+}
+
+function netOf({ moneyIn, moneyOut }: Totals) {
+  return moneyIn - moneyOut;
+}
+
+function netFormula(month: string, row: number) {
+  return `'${month}'!D${row}-'${month}'!E${row}`;
 }

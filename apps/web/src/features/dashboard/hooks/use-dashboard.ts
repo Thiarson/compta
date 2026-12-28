@@ -9,14 +9,16 @@ import { useDashboardPeriod } from '@/features/dashboard/hooks/use-dashboard-per
 import { useCreateTransaction, useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   balanceOf,
+  isInAccount,
   isInPeriod,
+  isIncomeOrExpense,
   summarizeTransactions,
 } from '@/features/transaction/transaction.utils';
 import { toastApiError } from '@/lib/api-error';
 import { toIsoDate } from '@/lib/utils';
 
+import type { TransactionInput } from '@/features/transaction/transaction.hooks';
 import type { TypeFilter } from '@/features/transaction/transaction.utils';
-import type { AddTransactionBody } from '@compta/contracts';
 
 export function useDashboard() {
   const { accountsQuery, activeAccount: currentAccount } = useActiveAccount();
@@ -35,8 +37,8 @@ export function useDashboard() {
   const activeAccount = isPending || isError ? undefined : currentAccount;
 
   const transactions = activeAccount
-    ? (transactionsQuery.data ?? []).filter(
-        (transaction) => transaction.accountId === activeAccount.id,
+    ? (transactionsQuery.data ?? []).filter((transaction) =>
+        isInAccount(transaction, activeAccount.id),
       )
     : [];
 
@@ -51,7 +53,10 @@ export function useDashboard() {
   const periodTransactions = transactions.filter((transaction) =>
     isInPeriod(transaction.date, period, selectedDate),
   );
+  const isFiltered = categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES;
   const listedTransactions = periodTransactions
+    // the others have no category or activity to filter by
+    .filter((transaction) => !isFiltered || isIncomeOrExpense(transaction))
     .filter((transaction) => type === 'all' || transaction.type === type)
     .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
     .filter(activityFilter(activities, activityId))
@@ -80,7 +85,7 @@ export function useDashboard() {
   }
 
   // The dialog closes on submit, so a failure can only be reported as a toast.
-  function addTransaction(body: AddTransactionBody) {
+  function addTransaction(body: TransactionInput) {
     createTransaction(body, { onError: toastApiError });
   }
 
@@ -90,10 +95,15 @@ export function useDashboard() {
     isPending,
     isError,
     retry,
+    accounts,
     activeAccount,
     transactions,
     // the balance is what the account holds, so it ignores the period
-    summary: { balance: summarizeTransactions(transactions).balance, income, expense },
+    summary: {
+      balance: activeAccount ? balanceOf([activeAccount], transactions) : 0,
+      income,
+      expense,
+    },
     totalBalance,
     selectedDate,
     period,
@@ -107,7 +117,7 @@ export function useDashboard() {
     activities,
     activityId,
     setActivityId,
-    isFiltered: categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES,
+    isFiltered,
     clearFilters,
     listedTransactions,
     entryIsoDate: toIsoDate(entryDate),

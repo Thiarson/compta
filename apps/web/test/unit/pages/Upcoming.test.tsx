@@ -54,8 +54,8 @@ async function renderUpcoming(initial = payments) {
   };
   mockDashboardApi({
     accounts: [
-      { id: 'a1', name: 'Cash' },
-      { id: 'a2', name: 'Bank' },
+      { id: 'a1', name: 'Cash', openingBalance: null },
+      { id: 'a2', name: 'Bank', openingBalance: null },
     ],
     transactions: [
       {

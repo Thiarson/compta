@@ -1,6 +1,7 @@
-import { and, eq, exists, isNull, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, ne, not, or } from 'drizzle-orm';
 import { accounts, activities, entryLines, journalEntries, scheduledPayments } from '@compta/db';
 
+import type { SQL } from 'drizzle-orm';
 import type { TransactionType } from '@compta/contracts';
 import type { BuiltInAccountKey } from '../../constants/account.js';
 import type { Database, DbTransaction, NewEntryLine, NewJournalEntry } from '@compta/db';
@@ -8,23 +9,67 @@ import type { Database, DbTransaction, NewEntryLine, NewJournalEntry } from '@co
 type EntryDetails = Pick<NewJournalEntry, 'date' | 'description'>;
 
 export function buildLedgerRepository(db: Database['db']) {
+  function hasLineOn(account: SQL | undefined, executor: Database['db'] | DbTransaction) {
+    return exists(
+      executor
+        .select({ id: entryLines.id })
+        .from(entryLines)
+        .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
+        .where(and(eq(entryLines.entryId, journalEntries.id), account)),
+    );
+  }
+
+  function isOpeningOf(walletId: string, userId: string, tx: DbTransaction) {
+    return and(
+      eq(journalEntries.userId, userId),
+      isNull(journalEntries.deletedAt),
+      hasLineOn(eq(accounts.id, walletId), tx),
+      hasLineOn(eq(accounts.purpose, 'opening'), tx),
+    );
+  }
+
+  async function updateEntry(
+    id: string,
+    userId: string,
+    data: EntryDetails,
+    condition: SQL | undefined,
+    tx: DbTransaction,
+  ) {
+    const [entry] = await tx
+      .update(journalEntries)
+      .set(data)
+      .where(
+        and(
+          eq(journalEntries.id, id),
+          eq(journalEntries.userId, userId),
+          isNull(journalEntries.deletedAt),
+          condition,
+        ),
+      )
+      .returning();
+
+    return entry as typeof entry | undefined;
+  }
+
   return {
-    /** Locks the wallet so that it can't be deleted before the entry is saved. */
-    async lockActiveWallet(id: string, userId: string, tx: DbTransaction) {
-      const [wallet] = await tx
+    /**
+     * Locks the wallets so that they can't be deleted before the entry is saved. In id order, like
+     * the deletion of a wallet, so that the two never wait for each other.
+     */
+    async lockActiveWallets(ids: string[], userId: string, tx: DbTransaction) {
+      return tx
         .select({ id: accounts.id })
         .from(accounts)
         .where(
           and(
-            eq(accounts.id, id),
+            inArray(accounts.id, ids),
             eq(accounts.userId, userId),
             eq(accounts.purpose, 'wallet'),
             eq(accounts.isActive, true),
           ),
         )
+        .orderBy(accounts.id)
         .for('share');
-
-      return wallet as typeof wallet | undefined;
     },
 
     async getBuiltInAccount(key: BuiltInAccountKey, userId: string, tx: DbTransaction) {
@@ -148,34 +193,52 @@ export function buildLedgerRepository(db: Database['db']) {
       data: EntryDetails,
       tx: DbTransaction,
     ) {
+      const isInWallet = and(
+        hasLineOn(eq(accounts.id, walletId), tx),
+        hasLineOn(eq(accounts.purpose, 'category'), tx),
+      );
+
+      return updateEntry(id, userId, data, isInWallet, tx);
+    },
+
+    async updateTransferEntry(id: string, userId: string, data: EntryDetails, tx: DbTransaction) {
+      const isBetweenActiveWallets = not(
+        hasLineOn(or(ne(accounts.purpose, 'wallet'), eq(accounts.isActive, false)), tx),
+      );
+
+      return updateEntry(id, userId, data, isBetweenActiveWallets, tx);
+    },
+
+    async updateOpeningEntry(walletId: string, userId: string, date: string, tx: DbTransaction) {
       const [entry] = await tx
         .update(journalEntries)
-        .set(data)
-        .where(
-          and(
-            eq(journalEntries.id, id),
-            eq(journalEntries.userId, userId),
-            isNull(journalEntries.deletedAt),
-            exists(
-              tx
-                .select({ id: entryLines.id })
-                .from(entryLines)
-                .where(
-                  and(
-                    eq(entryLines.entryId, journalEntries.id),
-                    eq(entryLines.accountId, walletId),
-                  ),
-                ),
-            ),
-          ),
-        )
+        .set({ date })
+        .where(isOpeningOf(walletId, userId, tx))
         .returning();
 
       return entry as typeof entry | undefined;
     },
 
-    /** The entries of a deleted wallet are kept, so they can't be deleted any more. */
+    async softDeleteOpeningEntry(walletId: string, userId: string, tx: DbTransaction) {
+      await tx
+        .update(journalEntries)
+        .set({ deletedAt: new Date() })
+        .where(isOpeningOf(walletId, userId, tx));
+    },
+
+    /**
+     * The entries of a deleted wallet are kept, so they can't be deleted any more. An opening
+     * balance is only changed with its wallet.
+     */
     async softDeleteEntry(id: string, userId: string) {
+      const isLocked = hasLineOn(
+        or(
+          eq(accounts.purpose, 'opening'),
+          and(eq(accounts.purpose, 'wallet'), eq(accounts.isActive, false)),
+        ),
+        db,
+      );
+
       const deleted = await db
         .update(journalEntries)
         .set({ deletedAt: new Date() })
@@ -184,19 +247,7 @@ export function buildLedgerRepository(db: Database['db']) {
             eq(journalEntries.id, id),
             eq(journalEntries.userId, userId),
             isNull(journalEntries.deletedAt),
-            exists(
-              db
-                .select({ id: entryLines.id })
-                .from(entryLines)
-                .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
-                .where(
-                  and(
-                    eq(entryLines.entryId, journalEntries.id),
-                    eq(accounts.purpose, 'wallet'),
-                    eq(accounts.isActive, true),
-                  ),
-                ),
-            ),
+            not(isLocked),
           ),
         )
         .returning({ id: journalEntries.id });

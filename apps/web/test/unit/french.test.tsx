@@ -109,7 +109,7 @@ describe('French', () => {
   });
 
   it('shows the dashboard and calendar in French, with the language in the user menu', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
     await renderApp('/accounts/a1');
 
     expect(await screen.findByText('Solde actuel')).toBeInTheDocument();

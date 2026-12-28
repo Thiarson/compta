@@ -41,7 +41,7 @@ describe('LoginForm', () => {
         return HttpResponse.json(authPayload(verifiedUser));
       }),
     );
-    mockAccounts([{ id: 'a1', name: 'Cash' }]);
+    mockAccounts([{ id: 'a1', name: 'Cash', openingBalance: null }]);
     mockTransactions();
     mockCategories();
     const { router } = await renderApp('/login?redirect=/accounts/a1');

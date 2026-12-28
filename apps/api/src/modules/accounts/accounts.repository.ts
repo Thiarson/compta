@@ -1,5 +1,6 @@
-import { accounts } from '@compta/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { accounts, entryLines, journalEntries } from '@compta/db';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { BUILT_IN_ACCOUNTS } from '../../constants/account.js';
 
 import type { Database, DbTransaction } from '@compta/db';
@@ -24,15 +25,37 @@ export function buildAccountsRepository(db: Database['db']) {
     },
 
     async getAllAccountByUserId(userId: string) {
+      const walletLine = alias(entryLines, 'wallet_line');
+      const openingAccount = alias(accounts, 'opening_account');
+      const opening = db
+        .select({
+          walletId: walletLine.accountId,
+          amount: walletLine.amount,
+          date: journalEntries.date,
+        })
+        .from(journalEntries)
+        .innerJoin(entryLines, eq(entryLines.entryId, journalEntries.id))
+        .innerJoin(
+          openingAccount,
+          and(eq(openingAccount.id, entryLines.accountId), eq(openingAccount.purpose, 'opening')),
+        )
+        .innerJoin(walletLine, eq(walletLine.entryId, journalEntries.id))
+        .where(and(eq(journalEntries.userId, userId), isNull(journalEntries.deletedAt)))
+        .as('opening');
+
       return db
-        .select(walletColumns)
+        .select({
+          ...walletColumns,
+          openingBalance: { amount: opening.amount, date: opening.date },
+        })
         .from(accounts)
+        .leftJoin(opening, eq(opening.walletId, accounts.id))
         .where(isActiveWalletOf(userId))
         .orderBy(asc(accounts.createdAt), asc(accounts.id));
     },
 
-    async createNewAccountByUserId(userId: string, name: string) {
-      const [account] = await db
+    async createNewAccountByUserId(userId: string, name: string, tx: DbTransaction) {
+      const [account] = await tx
         .insert(accounts)
         .values({ userId, name, type: 'asset', purpose: 'wallet' })
         .returning(walletColumns);
@@ -40,8 +63,8 @@ export function buildAccountsRepository(db: Database['db']) {
       return account;
     },
 
-    async rename(id: string, userId: string, name: string) {
-      const [account] = await db
+    async rename(id: string, userId: string, name: string, tx: DbTransaction) {
+      const [account] = await tx
         .update(accounts)
         .set({ name })
         .where(and(eq(accounts.id, id), isActiveWalletOf(userId)))

@@ -1,6 +1,10 @@
 import { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
-import { useUpdateTransaction, type Transaction } from '@/features/transaction/transaction.hooks';
+import {
+  useUpdateTransaction,
+  type EditableTransaction,
+} from '@/features/transaction/transaction.hooks';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
 import type { SubmitEvent } from 'react';
@@ -8,15 +12,19 @@ import type { SubmitEvent } from 'react';
 export function useUpdateTransactionForm({
   transaction,
   onOpenChange,
+  accounts,
   categories,
   activities,
 }: {
-  transaction: Transaction | null;
+  transaction: EditableTransaction | null;
   onOpenChange: (open: boolean) => void;
+  accounts: Account[];
   categories: Category[];
   activities: Activity[];
 }) {
   const { fields, hasErrors, validate } = useTransactionFields({
+    accounts,
+    defaultAccountId: transaction?.accountId ?? '',
     categories,
     activities,
     transaction,

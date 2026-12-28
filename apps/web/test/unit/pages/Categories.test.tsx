@@ -19,7 +19,7 @@ const categories: AllCategoriesResponse = [
 
 async function renderCategories(initial = categories) {
   const store = { list: initial, posted: [] as CreateCategoryBody[] };
-  mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
+  mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
   server.use(
     http.get(apiUrl('/categories'), () => HttpResponse.json(store.list)),
     http.post(apiUrl('/categories'), async ({ request }) => {
@@ -131,7 +131,7 @@ describe('Categories page', () => {
   });
 
   it('offers a retry when the categories fail to load', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash' }] });
+    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
     server.use(http.get(apiUrl('/categories'), () => apiError(500, 'INTERNAL', 'Database down')));
     await renderApp('/categories');
 

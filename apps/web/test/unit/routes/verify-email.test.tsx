@@ -95,7 +95,7 @@ describe('/verify-email without a token', () => {
 
   it('sends an already verified user on to the redirect target', async () => {
     mockSession(verifiedUser);
-    mockAccounts([{ id: 'a1', name: 'Cash' }]);
+    mockAccounts([{ id: 'a1', name: 'Cash', openingBalance: null }]);
     mockTransactions();
     mockCategories();
 

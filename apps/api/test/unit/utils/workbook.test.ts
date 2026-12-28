@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { buildWorkbook } from '../../../src/utils/workbook.js';
 
-import type { ExportTransaction } from '../../../src/utils/workbook.js';
+import type { ExportMovement, ExportTransaction } from '../../../src/utils/workbook.js';
 
 async function read(buffer: Buffer) {
   const workbook = new ExcelJS.Workbook();
@@ -27,14 +27,25 @@ const tx = (overrides: Partial<ExportTransaction>): ExportTransaction => ({
   ...overrides,
 });
 
+const movement = (overrides: Partial<ExportMovement>): ExportMovement => ({
+  kind: 'Transfer',
+  moneyIn: 100,
+  moneyOut: 100,
+  description: 'Cash → Bank: Savings',
+  date: '2026-01-15',
+  ...overrides,
+});
+
 describe('buildWorkbook', () => {
   const activities = [
     { id: 'a1', name: 'Garden' },
     { id: null, name: 'No activity' },
   ];
+  const build = (transactions: ExportTransaction[], movements: ExportMovement[] = []) =>
+    buildWorkbook(activities, transactions, movements);
 
   it('has only a Summary sheet when there are no transactions', async () => {
-    const workbook = await read(await buildWorkbook(activities, []));
+    const workbook = await read(await build([]));
 
     expect(workbook.worksheets.map((s) => s.name)).toEqual(['Summary']);
     expect(row(workbook, 'Summary', 1)).toEqual([
@@ -48,7 +59,7 @@ describe('buildWorkbook', () => {
 
   it('puts income before expenses on the same date, keeping the order otherwise', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [
+      await build([
         tx({ description: 'Rent', date: '2026-01-03' }),
         tx({ description: 'Coffee', date: '2026-01-03' }),
         tx({ type: 'income', description: 'Salary', date: '2026-01-03' }),
@@ -62,7 +73,7 @@ describe('buildWorkbook', () => {
 
   it('creates one sheet per month, oldest first', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [
+      await build([
         tx({ date: '2026-02-10' }),
         tx({ date: '2026-01-31' }),
         tx({ date: '2026-03-01' }),
@@ -79,7 +90,7 @@ describe('buildWorkbook', () => {
 
   it('groups a month by activity, by date, with a subtotal after each activity', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [
+      await build([
         tx({
           activityId: null,
           type: 'income',
@@ -122,7 +133,7 @@ describe('buildWorkbook', () => {
 
   it('adds filter-aware subtotals and a grand total that does not count them twice', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [
+      await build([
         tx({ type: 'income', amount: 1000 }),
         tx({ amount: 300 }),
         tx({ activityId: null, type: 'income', amount: 500 }),
@@ -140,7 +151,7 @@ describe('buildWorkbook', () => {
 
   it('leaves out activities with no transactions that month', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [tx({}), tx({ activityId: null, date: '2026-02-01' })]),
+      await build([tx({}), tx({ activityId: null, date: '2026-02-01' })]),
     );
 
     // header, one transaction, one subtotal, blank, grand total
@@ -151,7 +162,7 @@ describe('buildWorkbook', () => {
 
   it('summarises each month and activity from the subtotals, with a running closing balance', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [
+      await build([
         tx({ type: 'income', amount: 1000, date: '2026-01-05' }),
         tx({ amount: 300, date: '2026-01-06' }),
         tx({ activityId: null, type: 'income', amount: 500, date: '2026-02-01' }),
@@ -169,9 +180,61 @@ describe('buildWorkbook', () => {
     });
   });
 
+  it('lists opening balances and transfers below the grand total, out of every total', async () => {
+    const workbook = await read(
+      await build(
+        [tx({ type: 'income', amount: 1000 })],
+        [
+          movement({}),
+          movement({
+            kind: 'Opening balance',
+            moneyIn: 5000,
+            moneyOut: 0,
+            description: 'Cash',
+            date: '2026-01-01',
+          }),
+        ],
+      ),
+    );
+    const sheet = workbook.getWorksheet('2026-01')!;
+    const d = (day: string) => new Date(`${day}T00:00:00Z`);
+
+    expect(row(workbook, '2026-01', 5).slice(2, 4)).toEqual(['Grand total', 1000]);
+    expect(sheet.getCell('D5').value).toMatchObject({ formula: 'SUBTOTAL(109,D2:D3)' });
+    expect(sheet.autoFilter).toBe('A1:E3');
+    expect([7, 8, 9].map((n) => row(workbook, '2026-01', n))).toEqual([
+      [d('2026-01-01'), 'Opening balance', 'Cash', 5000, null],
+      [d('2026-01-15'), 'Transfer', 'Cash → Bank: Savings', 100, 100],
+      [null, null, 'Total, not income or expense', 5100, 100],
+    ]);
+  });
+
+  it('counts opening balances in the closing balance only', async () => {
+    const workbook = await read(
+      await build(
+        [tx({ amount: 300, date: '2026-02-01' })],
+        [movement({ moneyIn: 5000, moneyOut: 0, date: '2026-01-01' })],
+      ),
+    );
+    const summary = workbook.getWorksheet('Summary')!;
+
+    expect(row(workbook, 'Summary', 2)).toEqual(['2026-01', 0, 0, expect.anything(), 5000]);
+    expect(row(workbook, 'Summary', 3)).toEqual(['2026-02', -300, 0, -300, 4700]);
+    expect(summary.getCell('E2').value).toMatchObject({
+      formula: "D2+'2026-01'!D6-'2026-01'!E6",
+    });
+    expect(summary.getCell('E3').value).toMatchObject({ formula: 'E2+D3' });
+  });
+
+  it('has no circular total when there is an opening balance but no activity', async () => {
+    const workbook = await read(await buildWorkbook([], [], [movement({ moneyOut: 0 })]));
+
+    expect(row(workbook, 'Summary', 2)).toEqual(['2026-01', 0, 100]);
+  });
+
   it('hides a repeated date and activity name within an activity, keeping the values', async () => {
     const workbook = await read(
-      await buildWorkbook(activities, [
+      await build([
         tx({ date: '2026-01-03' }),
         tx({ date: '2026-01-03' }),
         tx({ date: '2026-01-05' }),
@@ -197,7 +260,7 @@ describe('buildWorkbook', () => {
   });
 
   it('stores text starting with "=" as text, never as a formula', async () => {
-    const workbook = await read(await buildWorkbook(activities, [tx({ description: '=1+1' })]));
+    const workbook = await read(await build([tx({ description: '=1+1' })]));
 
     const cell = workbook.getWorksheet('2026-01')!.getCell('C2');
     expect(cell.type).toBe(ExcelJS.ValueType.String);
