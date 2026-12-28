@@ -41,6 +41,7 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await page.getByRole('button', { name: 'Edit transaction' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
   await dialog.getByLabel('Amount (Ar)').fill('1800');
+  await expect(dialog.getByLabel('Date')).not.toHaveValue('');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1800));

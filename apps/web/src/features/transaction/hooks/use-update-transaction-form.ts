@@ -25,6 +25,7 @@ export function useUpdateTransactionForm({
   const { fields, hasErrors, validate } = useTransactionFields({
     accounts,
     defaultAccountId: transaction?.accountId ?? '',
+    defaultDate: transaction?.date ?? '',
     categories,
     activities,
     transaction,
@@ -36,8 +37,8 @@ export function useUpdateTransactionForm({
     const values = validate();
     if (!transaction || !values) return;
 
-    const { id, accountId, date } = transaction;
-    mutate({ id, body: { accountId, date, ...values } }, { onSuccess: () => onOpenChange(false) });
+    const { id, accountId } = transaction;
+    mutate({ id, body: { accountId, ...values } }, { onSuccess: () => onOpenChange(false) });
   }
 
   return { fields, isSubmitDisabled: isPending || hasErrors, isPending, error, handleSubmit };

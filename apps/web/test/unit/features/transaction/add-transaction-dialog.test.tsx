@@ -54,6 +54,21 @@ const amountField = () => screen.getByLabelText('Amount (Ar)');
 const submit = () => screen.getByRole('button', { name: 'Add transaction' });
 
 describe('AddTransactionDialog', () => {
+  it('shows the default date, and records on the date chosen', async () => {
+    const { user, onSubmit } = setup();
+    const date = screen.getByLabelText('Date');
+    expect(date).toHaveValue('2025-06-15');
+
+    await user.type(amountField(), '2500');
+    await user.clear(date);
+    await user.type(date, '2025-06-02');
+    await user.click(submit());
+
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ date: '2025-06-02' }),
+    );
+  });
+
   it('submits an expense for the active account on the default date, then closes', async () => {
     const { user, onSubmit, onOpenChange } = setup();
 
