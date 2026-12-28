@@ -2,7 +2,6 @@ import { ReceiptTextIcon } from 'lucide-react';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { ActivitySelect } from '@/features/activity/components/activity-select';
 import { CategorySelect } from '@/features/category/components/category-select';
 import { TransactionTable } from '@/features/transaction/components/transaction-table';
 import {
@@ -36,8 +35,6 @@ export function PeriodTransactions({
   categoryId,
   onCategoryChange,
   activities,
-  activityId,
-  onActivityChange,
   showTotals,
   transactions,
   emptyMessage,
@@ -54,8 +51,6 @@ export function PeriodTransactions({
   categoryId: string | null;
   onCategoryChange: (categoryId: string | null) => void;
   activities: Activity[];
-  activityId: string | null;
-  onActivityChange: (activityId: string | null) => void;
   showTotals: boolean;
   transactions: Transaction[];
   emptyMessage: string;
@@ -88,16 +83,6 @@ export function PeriodTransactions({
             value={categoryId}
             onValueChange={onCategoryChange}
           />
-          {activities.length > 0 && (
-            <ActivitySelect
-              withAll
-              size="sm"
-              aria-label={m.activity()}
-              activities={activities}
-              value={activityId}
-              onValueChange={onActivityChange}
-            />
-          )}
           <SegmentedControl
             label={m.transaction_type()}
             options={types.map(({ value, label }) => ({ value, label: label() }))}

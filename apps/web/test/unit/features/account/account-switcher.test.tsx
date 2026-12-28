@@ -7,6 +7,7 @@ import {
   apiError,
   apiUrl,
   mockActivities,
+  mockPlan,
   mockCategories,
   mockSession,
   mockTransactions,
@@ -45,6 +46,7 @@ const transaction = (
 function mockAccountStore(initial: AllAccountsResponse) {
   mockCategories();
   mockActivities();
+  mockPlan();
   const store = {
     list: initial,
     posted: [] as unknown[],

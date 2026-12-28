@@ -16,7 +16,7 @@ import { ProjectCard } from '@/features/project/components/project-card';
 import { ProjectDialog } from '@/features/project/components/project-dialog';
 import { ProjectMovesSheet } from '@/features/project/components/project-moves-sheet';
 import { useProjectsPage } from '@/features/project/hooks/use-projects-page';
-import { isReached, savedOf } from '@/features/project/project.utils';
+import { isReached, totalSetAside } from '@/features/project/project.utils';
 import { FigureCard } from '@/features/scheduled-payment/components/figure-card';
 import { useFormDialog } from '@/hooks/use-form-dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -38,7 +38,7 @@ export function ProjectsPage() {
   const isoToday = toIsoDate(new Date());
   const openProjects = projects.filter(({ finishedOn }) => finishedOn === null);
   const finishedProjects = projects.filter(({ finishedOn }) => finishedOn !== null);
-  const setAside = openProjects.reduce((total, project) => total + savedOf(project), 0);
+  const setAside = totalSetAside(projects);
   const free = balance - setAside;
   const listedProjects = selectedDay
     ? openProjects.filter(({ targetDate }) => targetDate === selectedDay)

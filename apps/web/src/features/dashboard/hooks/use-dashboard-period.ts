@@ -26,6 +26,7 @@ export function useDashboardPeriod() {
     selectedDate,
     period,
     selectDay: (day: Date) => show({ date: toIsoDate(day), period: 'day' }),
+    openPeriod: (start: Date, next: Period) => show({ date: toIsoDate(start), period: next }),
     setPeriod: (next: Period) => show({ date, period: next }),
     // Only reachable from the arrows, which "All time" doesn't have.
     stepPeriod: (step: 1 | -1) => {

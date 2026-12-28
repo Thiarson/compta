@@ -6,6 +6,7 @@ import { ALL_ACTIVITIES, activityFilter } from '@/features/activity/activity.uti
 import { useCategories } from '@/features/category/category.hooks';
 import { ALL_CATEGORIES } from '@/features/category/category.utils';
 import { useDashboardPeriod } from '@/features/dashboard/hooks/use-dashboard-period';
+import { moneyFlow } from '@/features/transaction/money-flow';
 import { useCreateTransaction, useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   balanceOf,
@@ -26,7 +27,7 @@ export function useDashboard() {
   const categoriesQuery = useCategories();
   const activitiesQuery = useActivities();
   const { mutate: createTransaction } = useCreateTransaction();
-  const { selectedDate, period, ...periodActions } = useDashboardPeriod();
+  const { selectedDate, period, openPeriod, ...periodActions } = useDashboardPeriod();
   const [type, setType] = useState<TypeFilter>('all');
   const [categoryId, setCategoryId] = useState<string | null>(ALL_CATEGORIES);
   const [activityId, setActivityId] = useState<string | null>(ALL_ACTIVITIES);
@@ -50,21 +51,24 @@ export function useDashboard() {
       : undefined;
 
   const activities = activitiesQuery.data ?? [];
-  const periodTransactions = transactions.filter((transaction) =>
+  const isActivityFiltered = activityId !== ALL_ACTIVITIES;
+  const isCategoryFiltered = categoryId !== ALL_CATEGORIES;
+  // a debt may have an activity but no category, and the others have neither
+  const activityTransactions = isActivityFiltered
+    ? transactions
+        .filter((transaction) => isIncomeOrExpense(transaction) || transaction.type === 'debt')
+        .filter(activityFilter(activities, activityId))
+    : transactions;
+  const periodTransactions = activityTransactions.filter((transaction) =>
     isInPeriod(transaction.date, period, selectedDate),
   );
-  const isFiltered = categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES;
   const listedTransactions = periodTransactions
-    // a debt may have an activity but no category, and the others have neither
+    .filter((transaction) => type === 'all' || transaction.type === type)
     .filter(
       (transaction) =>
-        !isFiltered ||
-        isIncomeOrExpense(transaction) ||
-        (transaction.type === 'debt' && categoryId === ALL_CATEGORIES),
+        !isCategoryFiltered ||
+        (isIncomeOrExpense(transaction) && transaction.categoryId === categoryId),
     )
-    .filter((transaction) => type === 'all' || transaction.type === type)
-    .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
-    .filter(activityFilter(activities, activityId))
     .sort(
       (a, b) =>
         b.date.localeCompare(a.date) || Number(b.type === 'income') - Number(a.type === 'income'),
@@ -94,6 +98,11 @@ export function useDashboard() {
     createTransaction(body, { onError: toastApiError });
   }
 
+  // A column of the money flow: a month of the year, or a year of all time.
+  function openFlow(start: Date) {
+    openPeriod(start, period === 'year' ? 'month' : 'year');
+  }
+
   const { income, expense } = summarizeTransactions(periodTransactions);
 
   return {
@@ -103,13 +112,24 @@ export function useDashboard() {
     accounts,
     activeAccount,
     transactions,
-    // the balance is what the account holds, so it ignores the period
+    // the balance is what the account holds, so it ignores the period and the activity
     summary: {
       balance: activeAccount ? balanceOf([activeAccount], transactions) : 0,
       income,
       expense,
     },
     totalBalance,
+    flow: activeAccount
+      ? moneyFlow(
+          isActivityFiltered
+            ? activityTransactions.filter(isIncomeOrExpense)
+            : activityTransactions,
+          activeAccount.id,
+          period,
+          selectedDate,
+        )
+      : [],
+    openFlow: period === 'month' ? undefined : openFlow,
     selectedDate,
     period,
     ...periodActions,
@@ -122,7 +142,8 @@ export function useDashboard() {
     activities,
     activityId,
     setActivityId,
-    isFiltered,
+    isActivityFiltered,
+    isCategoryFiltered,
     clearFilters,
     listedTransactions,
     entryIsoDate: toIsoDate(entryDate),
