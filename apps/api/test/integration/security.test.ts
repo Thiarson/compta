@@ -5,6 +5,7 @@ import { registerUser } from '../helpers/auth.js';
 import {
   buildScheduledPaymentPayload,
   buildTransactionPayload,
+  buildTransferPayload,
   createAccount,
   createTransaction,
   listAccounts,
@@ -39,6 +40,16 @@ const PROTECTED_ROUTES = [
     payload: buildTransactionPayload(SOME_ID),
   },
   { method: 'DELETE', url: `${API}/transactions/${SOME_ID}` },
+  {
+    method: 'POST',
+    url: `${API}/transactions/transfers`,
+    payload: buildTransferPayload(SOME_ID, SOME_ID),
+  },
+  {
+    method: 'PUT',
+    url: `${API}/transactions/transfers/${SOME_ID}`,
+    payload: buildTransferPayload(SOME_ID, SOME_ID),
+  },
   { method: 'GET', url: `${API}/scheduled-payments` },
   {
     method: 'POST',

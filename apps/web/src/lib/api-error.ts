@@ -34,6 +34,7 @@ const codeMessages: Record<ErrorCode, () => string> & Record<string, (() => stri
   INVALID_PASSWORD_RESET_TOKEN: m.error_invalid_reset_token,
   LAST_ACCOUNT: m.error_last_account,
   ACCOUNT_NOT_FOUND: m.error_account_not_found,
+  SAME_ACCOUNT: m.error_same_account,
   CATEGORY_NOT_FOUND: m.error_category_not_found,
   ACTIVITY_NOT_FOUND: m.error_activity_not_found,
   TRANSACTION_NOT_FOUND: m.error_transaction_not_found,

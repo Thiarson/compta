@@ -13,6 +13,7 @@ import {
 import { formatCurrency } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
 import type { EditableTransaction, Transaction } from '@/features/transaction/transaction.hooks';
@@ -25,6 +26,8 @@ const types: { value: TypeFilter; label: () => string }[] = [
 ];
 
 export function PeriodTransactions({
+  accountId,
+  accounts,
   title,
   period,
   type,
@@ -41,6 +44,8 @@ export function PeriodTransactions({
   onUpdate,
   onDelete,
 }: {
+  accountId: string;
+  accounts: Account[];
   title: string;
   period: Period;
   type: TypeFilter;
@@ -104,6 +109,8 @@ export function PeriodTransactions({
       <CardContent>
         {transactions.length > 0 ? (
           <TransactionTable
+            accountId={accountId}
+            accounts={accounts}
             groups={groupTransactions(transactions, period)}
             categories={categories}
             activities={activities}

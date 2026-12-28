@@ -27,6 +27,7 @@ export function DashboardPage() {
     isPending,
     isError,
     retry,
+    accounts,
     activeAccount,
     transactions,
     summary,
@@ -86,6 +87,8 @@ export function DashboardPage() {
               />
               <SummaryCards {...summary} totalBalance={totalBalance} showNet={period !== 'all'} />
               <PeriodTransactions
+                accountId={activeAccount.id}
+                accounts={accounts}
                 title={label}
                 period={period}
                 type={type}
@@ -115,7 +118,7 @@ export function DashboardPage() {
         <SearchTransactionsDialog
           open={searchOpen}
           onOpenChange={setSearchOpen}
-          accountName={activeAccount.name}
+          account={activeAccount}
           transactions={transactions}
           onSelect={(transaction) => {
             selectDay(fromIsoDate(transaction.date));
@@ -128,6 +131,7 @@ export function DashboardPage() {
         <AddTransactionDialog
           open={addTransactionOpen}
           onOpenChange={setAddTransactionOpen}
+          accounts={accounts}
           defaultAccountId={activeAccount.id}
           onSubmit={addTransaction}
           defaultDate={entryIsoDate}
@@ -140,6 +144,7 @@ export function DashboardPage() {
         key={updateTarget?.id}
         transaction={updateTarget}
         onOpenChange={(open) => !open && setUpdateTarget(null)}
+        accounts={accounts}
         categories={categories}
         activities={activities}
       />

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { accounts, entryLines, journalEntries } from '@compta/db';
 
@@ -12,18 +12,26 @@ export function buildTransactionsRepository(db: Database['db']) {
   const other = alias(accounts, 'other');
 
   return {
+    /** A transfer is read once, from the wallet it leaves. */
     async getAllTransactionsByUserId(userId: string) {
       return db
         .select({
           id: journalEntries.id,
           accountId: walletLine.accountId,
           accountName: sql<string>`${wallet.name}`,
+          isAccountActive: wallet.isActive,
+          toAccountId: sql<
+            string | null
+          >`CASE WHEN ${other.purpose} = 'wallet' THEN ${other.id} END`,
+          otherAccountName: other.name,
+          isOtherAccountActive: other.isActive,
           // the built-in "uncategorized" accounts are never exposed
           categoryId: sql<
             string | null
           >`CASE WHEN ${other.purpose} = 'category' AND ${other.key} IS NULL THEN ${other.id} END`,
           activityId: otherLine.activityId,
           type: sql<AllTransactionResponse[number]['type']>`CASE ${other.purpose}
+            WHEN 'wallet' THEN 'transfer'
             WHEN 'opening' THEN 'opening'
             ELSE ${other.type}::text
           END`,
@@ -47,7 +55,11 @@ export function buildTransactionsRepository(db: Database['db']) {
           and(
             eq(journalEntries.userId, userId),
             isNull(journalEntries.deletedAt),
-            eq(wallet.isActive, true),
+            or(ne(other.purpose, 'wallet'), sql`${walletLine.amount} < 0`),
+            or(
+              eq(wallet.isActive, true),
+              and(eq(other.purpose, 'wallet'), eq(other.isActive, true)),
+            ),
           ),
         )
         .orderBy((t) => [desc(t.date), desc(t.createdAt)]);

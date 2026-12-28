@@ -28,10 +28,10 @@ const tx = (overrides: Partial<ExportTransaction>): ExportTransaction => ({
 });
 
 const movement = (overrides: Partial<ExportMovement>): ExportMovement => ({
-  kind: 'Opening balance',
-  moneyIn: 0,
+  kind: 'Transfer',
+  moneyIn: 100,
   moneyOut: 100,
-  description: 'Bank',
+  description: 'Cash → Bank: Savings',
   date: '2026-01-15',
   ...overrides,
 });
@@ -180,13 +180,14 @@ describe('buildWorkbook', () => {
     });
   });
 
-  it('lists opening balances below the grand total, out of every total', async () => {
+  it('lists opening balances and transfers below the grand total, out of every total', async () => {
     const workbook = await read(
       await build(
         [tx({ type: 'income', amount: 1000 })],
         [
           movement({}),
           movement({
+            kind: 'Opening balance',
             moneyIn: 5000,
             moneyOut: 0,
             description: 'Cash',
@@ -203,8 +204,8 @@ describe('buildWorkbook', () => {
     expect(sheet.autoFilter).toBe('A1:E3');
     expect([7, 8, 9].map((n) => row(workbook, '2026-01', n))).toEqual([
       [d('2026-01-01'), 'Opening balance', 'Cash', 5000, null],
-      [d('2026-01-15'), 'Opening balance', 'Bank', null, 100],
-      [null, null, 'Total, not income or expense', 5000, 100],
+      [d('2026-01-15'), 'Transfer', 'Cash → Bank: Savings', 100, 100],
+      [null, null, 'Total, not income or expense', 5100, 100],
     ]);
   });
 
@@ -226,9 +227,7 @@ describe('buildWorkbook', () => {
   });
 
   it('has no circular total when there is an opening balance but no activity', async () => {
-    const workbook = await read(
-      await buildWorkbook([], [], [movement({ moneyIn: 100, moneyOut: 0 })]),
-    );
+    const workbook = await read(await buildWorkbook([], [], [movement({ moneyOut: 0 })]));
 
     expect(row(workbook, 'Summary', 2)).toEqual(['2026-01', 0, 100]);
   });

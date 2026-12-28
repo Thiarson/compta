@@ -7,28 +7,25 @@ import {
 } from '@/components/ui/select';
 import { m } from '@/paraglide/messages';
 
-import type { TransactionType } from '@/features/transaction/transaction.hooks';
+import type { TransactionFormType } from '@/features/transaction/transaction.hooks';
 
-export function TypeSelect({
+const labels = { income: m.income, expense: m.expense, transfer: m.transfer };
+
+export function TypeSelect<Type extends TransactionFormType>({
   id,
+  types,
   value,
   onValueChange,
 }: {
   id: string;
-  value: TransactionType;
-  onValueChange: (type: TransactionType) => void;
+  types: readonly Type[];
+  value: Type;
+  onValueChange: (type: Type) => void;
 }) {
-  const items = [
-    { value: 'income', label: m.income() },
-    { value: 'expense', label: m.expense() },
-  ];
+  const items = types.map((type) => ({ value: type, label: labels[type]() }));
 
   return (
-    <Select
-      items={items}
-      value={value}
-      onValueChange={(type) => onValueChange(type as TransactionType)}
-    >
+    <Select items={items} value={value} onValueChange={(type) => onValueChange(type as Type)}>
       <SelectTrigger id={id} className="w-full">
         <SelectValue />
       </SelectTrigger>

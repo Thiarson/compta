@@ -5,16 +5,22 @@ import type { buildTransactionsService } from './transactions.service.js';
 import type {
   AddTransactionBody,
   AddTransactionResponse,
+  AddTransferBody,
   AllTransactionResponse,
   DeleteTransactionParams,
   DeleteTransactionResponse,
   UpdateTransactionBody,
   UpdateTransactionParams,
   UpdateTransactionResponse,
+  UpdateTransferBody,
+  UpdateTransferParams,
 } from '@compta/contracts';
 
 type TransactionService = ReturnType<typeof buildTransactionsService>;
-type TransactionRow = Omit<AllTransactionResponse[number], 'createdAt'> & { createdAt: Date };
+type TransactionRow = Omit<AllTransactionResponse[number], 'createdAt' | 'toAccountId'> & {
+  toAccountId?: string | null;
+  createdAt: Date;
+};
 
 export interface AllTransactionsRoute {
   Reply: AllTransactionResponse;
@@ -36,10 +42,22 @@ export interface DeleteTransactionRoute {
   Reply: DeleteTransactionResponse;
 }
 
+export interface AddTransferRoute {
+  Body: AddTransferBody;
+  Reply: AddTransactionResponse;
+}
+
+export interface UpdateTransferRoute {
+  Params: UpdateTransferParams;
+  Body: UpdateTransferBody;
+  Reply: UpdateTransactionResponse;
+}
+
 function toTransactionResponse(transaction: TransactionRow) {
   return {
     id: transaction.id,
     accountId: transaction.accountId,
+    toAccountId: transaction.toAccountId ?? undefined,
     categoryId: transaction.categoryId,
     activityId: transaction.activityId,
     type: transaction.type,
@@ -100,6 +118,42 @@ export function buildTransactionsController(transactionsService: TransactionServ
       });
 
       return reply.code(200).send(toTransactionResponse(transaction));
+    },
+
+    async addTransfer(
+      request: FastifyRequest<AddTransferRoute>,
+      reply: FastifyReply<AddTransferRoute>,
+    ) {
+      const userId = getUserId(request);
+      const { accountId, toAccountId, amount, description, date } = request.body;
+
+      const transfer = await transactionsService.createTransfer(userId, {
+        accountId,
+        toAccountId,
+        amount,
+        description,
+        date,
+      });
+
+      return reply.code(201).send(toTransactionResponse(transfer));
+    },
+
+    async updateTransfer(
+      request: FastifyRequest<UpdateTransferRoute>,
+      reply: FastifyReply<UpdateTransferRoute>,
+    ) {
+      const userId = getUserId(request);
+      const { accountId, toAccountId, amount, description, date } = request.body;
+
+      const transfer = await transactionsService.updateTransfer(userId, request.params.id, {
+        accountId,
+        toAccountId,
+        amount,
+        description,
+        date,
+      });
+
+      return reply.code(200).send(toTransactionResponse(transfer));
     },
 
     async deleteTransaction(

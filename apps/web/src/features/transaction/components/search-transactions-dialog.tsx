@@ -18,6 +18,7 @@ import { cn, formatSignedCurrency, fromIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Transaction } from '@/features/transaction/transaction.hooks';
 
 // Drawing thousands of rows would make typing lag.
@@ -32,13 +33,13 @@ const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
 export function SearchTransactionsDialog({
   open,
   onOpenChange,
-  accountName,
+  account,
   transactions,
   onSelect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  accountName: string;
+  account: Account;
   transactions: Transaction[];
   onSelect: (transaction: Transaction) => void;
 }) {
@@ -48,12 +49,13 @@ export function SearchTransactionsDialog({
       <DialogContent className="top-[10%] translate-y-0 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="truncate pr-8">
-            {m.search_title({ account: accountName })}
+            {m.search_title({ account: account.name })}
           </DialogTitle>
           <DialogDescription>{m.search_description()}</DialogDescription>
         </DialogHeader>
         {/* mounted with the dialog, so the query starts empty every time */}
         <SearchResults
+          accountId={account.id}
           transactions={transactions}
           onSelect={(transaction) => {
             onSelect(transaction);
@@ -66,9 +68,11 @@ export function SearchTransactionsDialog({
 }
 
 function SearchResults({
+  accountId,
   transactions,
   onSelect,
 }: {
+  accountId: string;
   transactions: Transaction[];
   onSelect: (transaction: Transaction) => void;
 }) {
@@ -122,7 +126,7 @@ function SearchResults({
                 transaction.type === 'expense' && 'text-red-700 dark:text-destructive',
               )}
             >
-              {formatSignedCurrency(signedAmount(transaction))}
+              {formatSignedCurrency(signedAmount(transaction, accountId))}
             </span>
           </Autocomplete.Item>
         )}

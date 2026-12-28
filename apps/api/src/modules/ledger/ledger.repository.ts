@@ -1,4 +1,4 @@
-import { and, eq, exists, isNull, not, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, ne, not, or } from 'drizzle-orm';
 import { accounts, activities, entryLines, journalEntries, scheduledPayments } from '@compta/db';
 
 import type { SQL } from 'drizzle-orm';
@@ -28,23 +28,48 @@ export function buildLedgerRepository(db: Database['db']) {
     );
   }
 
+  async function updateEntry(
+    id: string,
+    userId: string,
+    data: EntryDetails,
+    condition: SQL | undefined,
+    tx: DbTransaction,
+  ) {
+    const [entry] = await tx
+      .update(journalEntries)
+      .set(data)
+      .where(
+        and(
+          eq(journalEntries.id, id),
+          eq(journalEntries.userId, userId),
+          isNull(journalEntries.deletedAt),
+          condition,
+        ),
+      )
+      .returning();
+
+    return entry as typeof entry | undefined;
+  }
+
   return {
-    /** Locks the wallet so that it can't be deleted before the entry is saved. */
-    async lockActiveWallet(id: string, userId: string, tx: DbTransaction) {
-      const [wallet] = await tx
+    /**
+     * Locks the wallets so that they can't be deleted before the entry is saved. In id order, like
+     * the deletion of a wallet, so that the two never wait for each other.
+     */
+    async lockActiveWallets(ids: string[], userId: string, tx: DbTransaction) {
+      return tx
         .select({ id: accounts.id })
         .from(accounts)
         .where(
           and(
-            eq(accounts.id, id),
+            inArray(accounts.id, ids),
             eq(accounts.userId, userId),
             eq(accounts.purpose, 'wallet'),
             eq(accounts.isActive, true),
           ),
         )
+        .orderBy(accounts.id)
         .for('share');
-
-      return wallet as typeof wallet | undefined;
     },
 
     async getBuiltInAccount(key: BuiltInAccountKey, userId: string, tx: DbTransaction) {
@@ -168,21 +193,20 @@ export function buildLedgerRepository(db: Database['db']) {
       data: EntryDetails,
       tx: DbTransaction,
     ) {
-      const [entry] = await tx
-        .update(journalEntries)
-        .set(data)
-        .where(
-          and(
-            eq(journalEntries.id, id),
-            eq(journalEntries.userId, userId),
-            isNull(journalEntries.deletedAt),
-            hasLineOn(eq(accounts.id, walletId), tx),
-            hasLineOn(eq(accounts.purpose, 'category'), tx),
-          ),
-        )
-        .returning();
+      const isInWallet = and(
+        hasLineOn(eq(accounts.id, walletId), tx),
+        hasLineOn(eq(accounts.purpose, 'category'), tx),
+      );
 
-      return entry as typeof entry | undefined;
+      return updateEntry(id, userId, data, isInWallet, tx);
+    },
+
+    async updateTransferEntry(id: string, userId: string, data: EntryDetails, tx: DbTransaction) {
+      const isBetweenActiveWallets = not(
+        hasLineOn(or(ne(accounts.purpose, 'wallet'), eq(accounts.isActive, false)), tx),
+      );
+
+      return updateEntry(id, userId, data, isBetweenActiveWallets, tx);
     },
 
     async updateOpeningEntry(walletId: string, userId: string, date: string, tx: DbTransaction) {

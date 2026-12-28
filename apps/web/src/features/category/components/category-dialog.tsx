@@ -1,3 +1,5 @@
+import { transactionTypes } from '@compta/contracts';
+
 import { FormDialog } from '@/components/ui/form-dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -51,7 +53,12 @@ export function CategoryDialog({
       {!category && (
         <Field>
           <FieldLabel htmlFor="category-type">{m.type()}</FieldLabel>
-          <TypeSelect id="category-type" value={type} onValueChange={setType} />
+          <TypeSelect
+            id="category-type"
+            types={transactionTypes}
+            value={type}
+            onValueChange={setType}
+          />
         </Field>
       )}
     </FormDialog>

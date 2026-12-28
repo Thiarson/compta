@@ -1,24 +1,48 @@
 import { useState } from 'react';
+import { transactionTypes } from '@compta/contracts';
+
 import { parseAmount } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
+import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
 import type { Category } from '@/features/category/category.hooks';
 import type {
   EditableTransaction,
-  TransactionType,
+  TransactionFormType,
 } from '@/features/transaction/transaction.hooks';
 
+const defaultDescriptions = { income: m.income, expense: m.expense, transfer: m.transfer };
+
+function typesFor(accounts: Account[], transaction?: EditableTransaction | null) {
+  const canTransfer = accounts.length > 1;
+  const types: TransactionFormType[] = [...transactionTypes];
+
+  if (transaction) return transaction.type === 'transfer' ? [transaction.type] : types;
+  return canTransfer ? [...types, 'transfer' as const] : types;
+}
+
+const otherAccountId = (accounts: Account[], accountId: string) =>
+  accounts.find(({ id }) => id !== accountId)?.id ?? null;
+
 export function useTransactionFields({
+  accounts,
+  defaultAccountId,
   categories,
   activities,
   transaction,
 }: {
+  accounts: Account[];
+  defaultAccountId: string;
   categories: Category[];
   activities: Activity[];
   transaction?: EditableTransaction | null;
 }) {
-  const [type, setType] = useState<TransactionType>(transaction?.type ?? 'expense');
+  const [type, setType] = useState<TransactionFormType>(transaction?.type ?? 'expense');
+  const [accountId, setAccountId] = useState(transaction?.accountId ?? defaultAccountId);
+  const [toAccountId, setToAccountId] = useState(
+    transaction?.toAccountId ?? otherAccountId(accounts, defaultAccountId),
+  );
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? null);
   const [activityId, setActivityId] = useState(transaction?.activityId ?? null);
   const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '');
@@ -39,13 +63,26 @@ export function useTransactionFields({
     (activity) => !activity.isArchived || activity.id === transaction?.activityId,
   );
 
-  function changeType(next: TransactionType) {
+  function changeType(next: TransactionFormType) {
     setType(next);
     if (next !== type) setCategoryId(null);
   }
 
+  // Choosing the account already on the other side swaps the two.
+  function changeAccount(next: string) {
+    if (next === toAccountId) setToAccountId(accountId);
+    setAccountId(next);
+  }
+
+  function changeToAccount(next: string) {
+    if (next === accountId && toAccountId) setAccountId(toAccountId);
+    setToAccountId(next);
+  }
+
   function reset() {
     setType('expense');
+    setAccountId(defaultAccountId);
+    setToAccountId(otherAccountId(accounts, defaultAccountId));
     setCategoryId(null);
     setActivityId(null);
     setAmount('');
@@ -57,19 +94,24 @@ export function useTransactionFields({
     setTouched(true);
     if (parsedAmount === null || !isDescriptionValid) return null;
 
-    return {
-      type,
-      categoryId,
-      activityId,
+    const values = {
       amount: parsedAmount,
-      description: trimmedDescription || (type === 'income' ? m.income() : m.expense()),
+      description: trimmedDescription || defaultDescriptions[type](),
     };
+    if (type !== 'transfer') return { type, categoryId, activityId, ...values };
+    return toAccountId && { type, accountId, toAccountId, ...values };
   }
 
   return {
     fields: {
+      types: typesFor(accounts, transaction),
       type,
       setType: changeType,
+      accounts,
+      accountId,
+      setAccountId: changeAccount,
+      toAccountId,
+      setToAccountId: changeToAccount,
       categories: availableCategories,
       categoryId,
       setCategoryId,

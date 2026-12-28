@@ -1,17 +1,23 @@
-import { NotFoundError } from '../../utils/http-error.js';
+import { BadRequestError, NotFoundError } from '../../utils/http-error.js';
 
 import type { Database, DbTransaction } from '@compta/db';
 import type { buildLedgerRepository } from './ledger.repository.js';
-import type { AddTransactionBody, OpeningBalance, UpdateTransactionBody } from '@compta/contracts';
+import type {
+  AddTransactionBody,
+  AddTransferBody,
+  OpeningBalance,
+  UpdateTransactionBody,
+  UpdateTransferBody,
+} from '@compta/contracts';
 
 type LedgerRepository = ReturnType<typeof buildLedgerRepository>;
 type Labels = Pick<AddTransactionBody, 'type' | 'categoryId' | 'activityId'>;
 
 export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerRepository) {
-  async function lockWallet(userId: string, walletId: string, tx: DbTransaction) {
-    const wallet = await ledgerRepository.lockActiveWallet(walletId, userId, tx);
+  async function lockWallets(userId: string, walletIds: string[], tx: DbTransaction) {
+    const wallets = await ledgerRepository.lockActiveWallets(walletIds, userId, tx);
 
-    if (!wallet) {
+    if (wallets.length !== walletIds.length) {
       throw new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND');
     }
   }
@@ -68,6 +74,33 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     );
   }
 
+  async function createTransferLines(
+    userId: string,
+    entryId: string,
+    { accountId, toAccountId, amount }: AddTransferBody,
+    tx: DbTransaction,
+  ) {
+    await ledgerRepository.createLines(
+      [
+        { userId, entryId, accountId, amount: -amount },
+        { userId, entryId, accountId: toAccountId, amount },
+      ],
+      tx,
+    );
+  }
+
+  async function lockTransferWallets(
+    userId: string,
+    { accountId, toAccountId }: AddTransferBody,
+    tx: DbTransaction,
+  ) {
+    if (accountId === toAccountId) {
+      throw new BadRequestError('Cannot transfer to the same account', 'SAME_ACCOUNT');
+    }
+
+    await lockWallets(userId, [accountId, toAccountId], tx);
+  }
+
   async function createEntry(
     userId: string,
     data: AddTransactionBody,
@@ -75,7 +108,7 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     tx: DbTransaction,
   ) {
     const { accountId, date, description } = data;
-    await lockWallet(userId, accountId, tx);
+    await lockWallets(userId, [accountId], tx);
 
     const category = await findCategoryAccount(userId, scheduledPaymentId, data, tx);
     await checkActivity(userId, scheduledPaymentId, data, tx);
@@ -115,7 +148,7 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
       const { accountId, date, description } = data;
 
       return await db.transaction(async (tx) => {
-        await lockWallet(userId, accountId, tx);
+        await lockWallets(userId, [accountId], tx);
 
         // Before its lines: this locks the entry, so concurrent edits wait for each other
         const entry = await ledgerRepository.updateWalletEntry(
@@ -134,6 +167,42 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
         await checkActivity(userId, entry.id, data, tx);
         await ledgerRepository.deleteLines(entry.id, tx);
         await createLines(userId, entry.id, category.id, data, tx);
+
+        return entry;
+      });
+    },
+
+    async createTransfer(userId: string, data: AddTransferBody) {
+      const { date, description } = data;
+
+      return await db.transaction(async (tx) => {
+        await lockTransferWallets(userId, data, tx);
+
+        const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
+        await createTransferLines(userId, entry.id, data, tx);
+
+        return entry;
+      });
+    },
+
+    async updateTransfer(userId: string, transferId: string, data: UpdateTransferBody) {
+      const { date, description } = data;
+
+      return await db.transaction(async (tx) => {
+        await lockTransferWallets(userId, data, tx);
+
+        const entry = await ledgerRepository.updateTransferEntry(
+          transferId,
+          userId,
+          { date, description },
+          tx,
+        );
+        if (!entry) {
+          throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
+        }
+
+        await ledgerRepository.deleteLines(entry.id, tx);
+        await createTransferLines(userId, entry.id, data, tx);
 
         return entry;
       });

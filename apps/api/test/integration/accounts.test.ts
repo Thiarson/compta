@@ -6,6 +6,7 @@ import { API, call } from '../helpers/api.js';
 import { registerUser } from '../helpers/auth.js';
 import {
   buildTransactionPayload,
+  buildTransferPayload,
   createAccount,
   createCategory,
   createTransaction,
@@ -304,6 +305,7 @@ describe('accounts', () => {
     it('cannot be edited or deleted as a transaction', async () => {
       const alice = await registerUser(ctx.app);
       const savings = await createAccount(ctx.app, alice.headers, 'Savings', opening);
+      const [personal] = await listAccounts(ctx.app, alice.headers);
       const [entry] = await listTransactions(alice.headers);
       const request = (method: 'PUT' | 'DELETE', path: string, payload?: object) =>
         call(ctx.app, {
@@ -315,10 +317,15 @@ describe('accounts', () => {
 
       const responses = [
         await request('PUT', entry.id, buildTransactionPayload(savings.id)),
+        await request(
+          'PUT',
+          `transfers/${entry.id}`,
+          buildTransferPayload(savings.id, personal.id),
+        ),
         await request('DELETE', entry.id),
       ];
 
-      expect(responses.map((res) => res.statusCode)).toEqual([404, 404]);
+      expect(responses.map((res) => res.statusCode)).toEqual([404, 404, 404]);
       expect(await listTransactions(alice.headers)).toEqual([entry]);
     });
   });

@@ -27,6 +27,8 @@ describe('transactions.service', () => {
   const ledgerService = {
     createTransaction: vi.fn(),
     updateTransaction: vi.fn(),
+    createTransfer: vi.fn(),
+    updateTransfer: vi.fn(),
     deleteTransaction: vi.fn(),
   };
   const service = buildTransactionsService(
@@ -61,6 +63,29 @@ describe('transactions.service', () => {
       TRANSACTION_ID,
       newTransaction,
     );
+  });
+
+  it('returns a saved transfer as a transaction without category or activity', async () => {
+    const transfer = {
+      accountId: 'account-1',
+      toAccountId: 'account-2',
+      amount: 1000,
+      description: 'Savings',
+      date: '2026-01-15',
+    };
+    const saved = {
+      ...transfer,
+      type: 'transfer',
+      categoryId: null,
+      activityId: null,
+      id: TRANSACTION_ID,
+      createdAt: entry.createdAt,
+    };
+    ledgerService.createTransfer.mockResolvedValue(entry);
+    ledgerService.updateTransfer.mockResolvedValue(entry);
+
+    await expect(service.createTransfer(USER_ID, transfer)).resolves.toEqual(saved);
+    await expect(service.updateTransfer(USER_ID, TRANSACTION_ID, transfer)).resolves.toEqual(saved);
   });
 
   it('deletes a transaction', async () => {

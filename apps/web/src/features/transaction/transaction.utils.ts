@@ -4,6 +4,7 @@ import { fromIsoDate, isSameDay, toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 
+import type { Account } from '@/features/account/account.hooks';
 import type {
   EditableTransaction,
   Transaction,
@@ -41,7 +42,7 @@ export function shiftDate(date: Date, period: Exclude<Period, 'all'>, step: 1 | 
   return add(date, step);
 }
 
-// Opening balances are neither income nor expense.
+// Opening balances and transfers are neither income nor expense.
 export function isIncomeOrExpense({ type }: Pick<Transaction, 'type'>) {
   return type === 'income' || type === 'expense';
 }
@@ -58,23 +59,45 @@ export function summarizeTransactions(transactions: Pick<Transaction, 'type' | '
 
 // Only the given accounts count: the cache keeps a deleted account's transactions until a refetch.
 export function balanceOf(accounts: { id: string }[], transactions: Transaction[]) {
-  const ids = new Set(accounts.map((account) => account.id));
-  return transactions
-    .filter((t) => ids.has(t.accountId))
-    .reduce((total, t) => total + signedAmount(t), 0);
+  return accounts
+    .flatMap(({ id }) =>
+      transactions.filter((t) => isInAccount(t, id)).map((t) => signedAmount(t, id)),
+    )
+    .reduce((total, amount) => total + amount, 0);
 }
 
-export function signedAmount({ type, amount }: Transaction) {
-  return type === 'expense' ? -amount : amount;
+export function isInAccount({ accountId, toAccountId }: Transaction, id: string) {
+  return accountId === id || toAccountId === id;
+}
+
+// What the transaction changes in one of its accounts.
+export function signedAmount({ type, toAccountId, amount }: Transaction, accountId: string) {
+  const isMoneyOut = type === 'expense' || (type === 'transfer' && toAccountId !== accountId);
+  return isMoneyOut ? -amount : amount;
 }
 
 export function transactionTitle({ type, description }: Transaction) {
   return type === 'opening' ? m.opening_balance() : (description ?? '');
 }
 
-// An opening balance is changed with its account.
-export function isEditable(transaction: Transaction): transaction is EditableTransaction {
-  return isIncomeOrExpense(transaction);
+export function transferLabel(transfer: Transaction, accountId: string, accounts: Account[]) {
+  const isOutgoing = transfer.accountId === accountId;
+  const otherId = isOutgoing ? transfer.toAccountId : transfer.accountId;
+  const name = accounts.find(({ id }) => id === otherId)?.name ?? m.account_deleted();
+
+  return isOutgoing ? m.transfer_to_named({ name }) : m.transfer_from_named({ name });
+}
+
+// An opening balance is changed with its account, and a deleted account keeps its transfers.
+export function isEditable(
+  transaction: Transaction,
+  accounts: Account[],
+): transaction is EditableTransaction {
+  if (transaction.type === 'opening') return false;
+  if (transaction.type !== 'transfer') return true;
+
+  const isActive = (accountId?: string) => accounts.some(({ id }) => id === accountId);
+  return isActive(transaction.accountId) && isActive(transaction.toAccountId);
 }
 
 const normalize = (text: string) =>

@@ -6,6 +6,12 @@ import { AddTransactionDialog } from '@/features/transaction/components/add-tran
 
 afterEach(() => vi.useRealTimers());
 
+const accounts = [
+  { id: 'a1', name: 'Cash', openingBalance: null },
+  { id: 'a2', name: 'Bank', openingBalance: null },
+  { id: 'a3', name: 'Savings', openingBalance: null },
+];
+
 const categories = [
   { id: 'c1', name: 'Food', type: 'expense' as const, isArchived: false },
   { id: 'c2', name: 'Fares', type: 'income' as const, isArchived: false },
@@ -22,6 +28,7 @@ function setup(props: Partial<React.ComponentProps<typeof AddTransactionDialog>>
     <AddTransactionDialog
       open={open}
       onOpenChange={onOpenChange}
+      accounts={accounts}
       defaultAccountId="a1"
       onSubmit={onSubmit}
       defaultDate="2025-06-15"
@@ -206,5 +213,66 @@ describe('AddTransactionDialog', () => {
     // base-ui passes extra event details after the flag
     expect(onOpenChange.mock.calls[0][0]).toBe(false);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  describe('for a transfer', () => {
+    async function setupTransfer() {
+      const utils = setup();
+      await utils.user.click(screen.getByLabelText('Type'));
+      await utils.user.click(await screen.findByRole('option', { name: 'Transfer' }));
+      return utils;
+    }
+
+    async function chooseAccount(
+      user: ReturnType<typeof userEvent.setup>,
+      side: string,
+      name: string,
+    ) {
+      await user.click(screen.getByLabelText(side));
+      await user.click(await screen.findByRole('option', { name }));
+    }
+
+    it('moves money from the active account to the chosen one', async () => {
+      const { user, onSubmit } = await setupTransfer();
+      expect(screen.queryByLabelText('Category')).toBeNull();
+      expect(screen.queryByLabelText('Activity')).toBeNull();
+
+      await chooseAccount(user, 'To', 'Savings');
+      await user.type(amountField(), '2500');
+      await user.click(submit());
+
+      expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+        type: 'transfer',
+        accountId: 'a1',
+        toAccountId: 'a3',
+        amount: 2500,
+        description: 'Transfer',
+        date: '2025-06-15',
+      });
+    });
+
+    it.each([
+      ['From', 'Bank'],
+      ['To', 'Cash'],
+    ])('swaps the accounts when "%s" is set to the other one', async (side, name) => {
+      const { user, onSubmit } = await setupTransfer();
+
+      await chooseAccount(user, side, name);
+      await user.type(amountField(), '100');
+      await user.click(submit());
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: 'a2', toAccountId: 'a1' }),
+      );
+    });
+
+    it('is not offered with a single account', async () => {
+      const { user } = setup({ accounts: [accounts[0]] });
+
+      await user.click(screen.getByLabelText('Type'));
+
+      expect(await screen.findByRole('option', { name: 'Income' })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 'Transfer' })).toBeNull();
+    });
   });
 });

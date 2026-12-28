@@ -9,6 +9,7 @@ import { useDashboardPeriod } from '@/features/dashboard/hooks/use-dashboard-per
 import { useCreateTransaction, useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   balanceOf,
+  isInAccount,
   isInPeriod,
   isIncomeOrExpense,
   summarizeTransactions,
@@ -16,8 +17,8 @@ import {
 import { toastApiError } from '@/lib/api-error';
 import { toIsoDate } from '@/lib/utils';
 
+import type { TransactionInput } from '@/features/transaction/transaction.hooks';
 import type { TypeFilter } from '@/features/transaction/transaction.utils';
-import type { AddTransactionBody } from '@compta/contracts';
 
 export function useDashboard() {
   const { accountsQuery, activeAccount: currentAccount } = useActiveAccount();
@@ -36,8 +37,8 @@ export function useDashboard() {
   const activeAccount = isPending || isError ? undefined : currentAccount;
 
   const transactions = activeAccount
-    ? (transactionsQuery.data ?? []).filter(
-        (transaction) => transaction.accountId === activeAccount.id,
+    ? (transactionsQuery.data ?? []).filter((transaction) =>
+        isInAccount(transaction, activeAccount.id),
       )
     : [];
 
@@ -54,7 +55,7 @@ export function useDashboard() {
   );
   const isFiltered = categoryId !== ALL_CATEGORIES || activityId !== ALL_ACTIVITIES;
   const listedTransactions = periodTransactions
-    // an opening balance has no category or activity to filter by
+    // the others have no category or activity to filter by
     .filter((transaction) => !isFiltered || isIncomeOrExpense(transaction))
     .filter((transaction) => type === 'all' || transaction.type === type)
     .filter((transaction) => categoryId === ALL_CATEGORIES || transaction.categoryId === categoryId)
@@ -84,7 +85,7 @@ export function useDashboard() {
   }
 
   // The dialog closes on submit, so a failure can only be reported as a toast.
-  function addTransaction(body: AddTransactionBody) {
+  function addTransaction(body: TransactionInput) {
     createTransaction(body, { onError: toastApiError });
   }
 
@@ -94,6 +95,7 @@ export function useDashboard() {
     isPending,
     isError,
     retry,
+    accounts,
     activeAccount,
     transactions,
     // the balance is what the account holds, so it ignores the period

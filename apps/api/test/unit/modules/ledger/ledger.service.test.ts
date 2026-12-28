@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLedgerService } from '../../../../src/modules/ledger/ledger.service.js';
-import { NotFoundError } from '../../../../src/utils/http-error.js';
+import { BadRequestError, NotFoundError } from '../../../../src/utils/http-error.js';
 
-import type { AddTransactionBody } from '@compta/contracts';
+import type { AddTransactionBody, AddTransferBody } from '@compta/contracts';
 import type { buildLedgerRepository } from '../../../../src/modules/ledger/ledger.repository.js';
 
 type Db = Parameters<typeof buildLedgerService>[0];
@@ -45,7 +45,7 @@ describe('ledger.service', () => {
   const tx = Symbol('transaction');
   const db = { transaction: vi.fn() };
   const repository = {
-    lockActiveWallet: vi.fn(),
+    lockActiveWallets: vi.fn(),
     getBuiltInAccount: vi.fn(),
     findCategory: vi.fn(),
     findActivity: vi.fn(),
@@ -53,6 +53,9 @@ describe('ledger.service', () => {
     createLines: vi.fn(),
     deleteLines: vi.fn(),
     updateWalletEntry: vi.fn(),
+    updateTransferEntry: vi.fn(),
+    updateOpeningEntry: vi.fn(),
+    softDeleteOpeningEntry: vi.fn(),
     softDeleteEntry: vi.fn(),
   };
   const service = buildLedgerService(
@@ -64,7 +67,7 @@ describe('ledger.service', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     db.transaction.mockImplementation((callback: (tx: unknown) => unknown) => callback(tx));
-    repository.lockActiveWallet.mockResolvedValue({ id: WALLET_ID });
+    repository.lockActiveWallets.mockResolvedValue([{ id: WALLET_ID }]);
     repository.getBuiltInAccount.mockResolvedValue({ id: UNCATEGORIZED_ID });
   });
 
@@ -81,7 +84,7 @@ describe('ledger.service', () => {
           entry,
         );
 
-        expect(repository.lockActiveWallet).toHaveBeenCalledWith(WALLET_ID, USER_ID, tx);
+        expect(repository.lockActiveWallets).toHaveBeenCalledWith([WALLET_ID], USER_ID, tx);
         expect(repository.createEntry).toHaveBeenCalledWith({ userId: USER_ID, ...details }, tx);
         expect(repository.getBuiltInAccount).toHaveBeenCalledWith(key, USER_ID, tx);
         expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(lines(walletAmount), tx);
@@ -138,7 +141,7 @@ describe('ledger.service', () => {
     });
 
     it('throws NotFoundError and saves nothing when the wallet is not found for this user', async () => {
-      repository.lockActiveWallet.mockResolvedValue(undefined);
+      repository.lockActiveWallets.mockResolvedValue([]);
 
       await expect(service.createTransaction(USER_ID, transaction)).rejects.toThrow(
         new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
@@ -167,7 +170,7 @@ describe('ledger.service', () => {
     });
 
     it('throws NotFoundError and updates nothing when the wallet is not found for this user', async () => {
-      repository.lockActiveWallet.mockResolvedValue(undefined);
+      repository.lockActiveWallets.mockResolvedValue([]);
 
       await expect(update()).rejects.toThrow(
         new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
@@ -182,6 +185,62 @@ describe('ledger.service', () => {
         new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND'),
       );
       expect(repository.deleteLines).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('transfers', () => {
+    const transfer: AddTransferBody = {
+      accountId: WALLET_ID,
+      toAccountId: 'wallet-2',
+      amount: 1000,
+      ...details,
+    };
+    const transferLines = [
+      { userId: USER_ID, entryId: ENTRY_ID, accountId: WALLET_ID, amount: -1000 },
+      { userId: USER_ID, entryId: ENTRY_ID, accountId: 'wallet-2', amount: 1000 },
+    ];
+
+    beforeEach(() => {
+      repository.lockActiveWallets.mockResolvedValue([{ id: WALLET_ID }, { id: 'wallet-2' }]);
+    });
+
+    it('moves the amount from one wallet to the other', async () => {
+      repository.createEntry.mockResolvedValue(entry);
+
+      await expect(service.createTransfer(USER_ID, transfer)).resolves.toBe(entry);
+
+      expect(repository.lockActiveWallets).toHaveBeenCalledWith(
+        [WALLET_ID, 'wallet-2'],
+        USER_ID,
+        tx,
+      );
+      expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(transferLines, tx);
+    });
+
+    it('replaces the lines of an edited transfer', async () => {
+      repository.updateTransferEntry.mockResolvedValue(entry);
+
+      await expect(service.updateTransfer(USER_ID, ENTRY_ID, transfer)).resolves.toBe(entry);
+
+      expect(repository.updateTransferEntry).toHaveBeenCalledWith(ENTRY_ID, USER_ID, details, tx);
+      expect(repository.deleteLines).toHaveBeenCalledExactlyOnceWith(ENTRY_ID, tx);
+      expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(transferLines, tx);
+    });
+
+    it('throws NotFoundError when one of the wallets is not found for this user', async () => {
+      repository.lockActiveWallets.mockResolvedValue([{ id: WALLET_ID }]);
+
+      await expect(service.createTransfer(USER_ID, transfer)).rejects.toThrow(
+        new NotFoundError('Account not found', 'ACCOUNT_NOT_FOUND'),
+      );
+      expect(repository.createEntry).not.toHaveBeenCalled();
+    });
+
+    it('refuses a transfer to the same wallet', async () => {
+      await expect(
+        service.createTransfer(USER_ID, { ...transfer, toAccountId: WALLET_ID }),
+      ).rejects.toThrow(new BadRequestError('Cannot transfer to the same account', 'SAME_ACCOUNT'));
+      expect(repository.createEntry).not.toHaveBeenCalled();
     });
   });
 

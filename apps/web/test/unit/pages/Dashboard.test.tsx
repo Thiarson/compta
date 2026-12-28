@@ -16,7 +16,11 @@ import {
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
-import type { AllActivitiesResponse, AllTransactionResponse } from '@compta/contracts';
+import type {
+  AddTransferBody,
+  AllActivitiesResponse,
+  AllTransactionResponse,
+} from '@compta/contracts';
 
 const accounts = [
   { id: 'a1', name: 'Cash', openingBalance: null },
@@ -54,6 +58,17 @@ const tx = (
   createdAt: '2025-06-01T00:00:00.000Z',
 });
 
+const transfer = (
+  id: string,
+  accountId: string,
+  toAccountId: string,
+  amount: number,
+): AllTransactionResponse[number] => ({
+  ...tx(id, accountId, 'expense', amount, 'Transfer', '2025-06-15'),
+  type: 'transfer',
+  toAccountId,
+});
+
 const transactions = [
   tx('t1', 'a1', 'income', 10000, 'Salary', '2025-06-15'),
   tx('t2', 'a1', 'expense', 2500, 'Groceries', '2025-06-15'),
@@ -87,6 +102,20 @@ function mockTransactionStore(
     }),
     http.put(apiUrl('/transactions/:id'), async ({ params, request }) => {
       const body = (await request.json()) as Partial<AllTransactionResponse[number]>;
+      store.put.push({ id: params.id, body });
+      const updated = { ...store.list.find(({ id }) => id === params.id)!, ...body };
+      store.list = store.list.map((item) => (item.id === params.id ? updated : item));
+      return HttpResponse.json(updated);
+    }),
+    http.post(apiUrl('/transactions/transfers'), async ({ request }) => {
+      const body = (await request.json()) as AddTransferBody;
+      store.posted.push(body);
+      const created = transfer('t-new', body.accountId, body.toAccountId, body.amount);
+      store.list = [...store.list, created];
+      return HttpResponse.json(created, { status: 201 });
+    }),
+    http.put(apiUrl('/transactions/transfers/:id'), async ({ params, request }) => {
+      const body = (await request.json()) as AddTransferBody;
       store.put.push({ id: params.id, body });
       const updated = { ...store.list.find(({ id }) => id === params.id)!, ...body };
       store.list = store.list.map((item) => (item.id === params.id ? updated : item));
@@ -885,44 +914,117 @@ describe('Transaction activities', () => {
   });
 });
 
-describe('Opening balances', () => {
+describe('Transfers and opening balances', () => {
   const opening: AllTransactionResponse[number] = {
     ...tx('o1', 'a1', 'income', -2000, '', '2025-06-01'),
     type: 'opening',
     description: null,
   };
+  const row = (name: RegExp) => screen.getByRole('row', { name });
 
   it('change the balances, but are neither income nor expense', async () => {
-    await renderDashboard([...transactions, opening]);
+    await renderDashboard([...transactions, opening, transfer('m1', 'a1', 'a2', 500)]);
     await screen.findByText('Salary');
 
-    // 6 500 without it
-    expect(balances()).toHaveTextContent('Current balance4 500 Ar');
+    // 6 500 without them; the transfer leaves the total alone
+    expect(balances()).toHaveTextContent('Current balance4 000 Ar');
     expect(balances()).toHaveTextContent('All accounts104 499 Ar');
     expect(figure('Income')).toHaveTextContent('10 000 Ar');
     expect(figure('Expense')).toHaveTextContent('3 500 Ar');
   });
 
-  it('are listed with their sign, without edit or delete buttons', async () => {
-    await renderDashboard([opening]);
+  it('are listed with their sign and the other account', async () => {
+    await renderDashboard([
+      opening,
+      transfer('m1', 'a1', 'a2', 500),
+      transfer('m2', 'a2', 'a1', 300),
+      transfer('m3', 'a1', 'gone', 100),
+    ]);
+    await screen.findByText('Opening balance');
 
-    const row = await screen.findByRole('row', { name: /Opening balance/ });
-    expect(row).toHaveTextContent('-2 000 Ar');
-    expect(within(row).queryAllByRole('button')).toEqual([]);
+    expect(row(/Opening balance/)).toHaveTextContent('-2 000 Ar');
+    expect(row(/To Bank/)).toHaveTextContent('-500 Ar');
+    expect(row(/From Bank/)).toHaveTextContent('+300 Ar');
+    expect(row(/To deleted account/)).toHaveTextContent('-100 Ar');
+  });
+
+  it('can only be edited or deleted when it is a transfer between existing accounts', async () => {
+    await renderDashboard([
+      opening,
+      transfer('m1', 'a1', 'a2', 500),
+      transfer('m3', 'a1', 'gone', 100),
+    ]);
+    await screen.findByText('Opening balance');
+
+    const actions = (name: RegExp) => within(row(name)).queryAllByRole('button').length;
+    expect(actions(/To Bank/)).toBe(2);
+    expect(actions(/Opening balance/)).toBe(0);
+    expect(actions(/To deleted account/)).toBe(0);
   });
 
   it('are left out when a type or "uncategorized" is chosen', async () => {
-    const { user } = await renderDashboard([...transactions, opening]);
+    const { user } = await renderDashboard([
+      ...transactions,
+      opening,
+      transfer('m1', 'a1', 'a2', 500),
+    ]);
     await screen.findByText('Opening balance');
 
     await choose(user, 'Transaction type', 'Expense');
     expect(screen.queryByText('Opening balance')).toBeNull();
+    expect(screen.queryByText('Transfer')).toBeNull();
 
     await choose(user, 'Transaction type', 'All');
     await user.click(screen.getByRole('combobox', { name: 'Category' }));
     await user.click(await screen.findByRole('option', { name: 'Uncategorized' }));
     expect(screen.getByText('Salary')).toBeInTheDocument();
     expect(screen.queryByText('Opening balance')).toBeNull();
+    expect(screen.queryByText('Transfer')).toBeNull();
+  });
+
+  it('records a transfer from the active account', async () => {
+    const { user, store } = await renderDashboard([]);
+    await user.click(await screen.findByRole('button', { name: 'Add transaction' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByLabelText('Type'));
+    await user.click(await screen.findByRole('option', { name: 'Transfer' }));
+    await user.type(within(dialog).getByLabelText('Amount (Ar)'), '800');
+    await user.click(within(dialog).getByRole('button', { name: 'Add transaction' }));
+
+    expect(await screen.findByRole('row', { name: /To Bank/ })).toHaveTextContent('-800 Ar');
+    expect(store.posted).toEqual([
+      expect.objectContaining({ accountId: 'a1', toAccountId: 'a2', amount: 800 }),
+    ]);
+  });
+
+  it('edits a transfer, which cannot become an income or expense', async () => {
+    const { user, store } = await renderDashboard([transfer('m1', 'a2', 'a1', 500)]);
+    await screen.findByText('Transfer');
+    await user.click(within(row(/From Bank/)).getByRole('button', { name: 'Edit transaction' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText('Type')).toBeNull();
+    expect(within(dialog).getByLabelText('From')).toHaveTextContent('Bank');
+
+    const amount = within(dialog).getByLabelText('Amount (Ar)');
+    await user.clear(amount);
+    await user.type(amount, '650');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(store.put).toEqual([
+      {
+        id: 'm1',
+        body: {
+          type: 'transfer',
+          accountId: 'a2',
+          toAccountId: 'a1',
+          amount: 650,
+          description: 'Transfer',
+          date: '2025-06-15',
+        },
+      },
+    ]);
+    expect(row(/From Bank/)).toHaveTextContent('+650 Ar');
   });
 });
 

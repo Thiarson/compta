@@ -5,11 +5,12 @@ export const transactionTypes = ['income', 'expense'] as const;
 
 export type TransactionType = (typeof transactionTypes)[number];
 
-const listedTypes = [...transactionTypes, 'opening'] as const;
+const listedTypes = [...transactionTypes, 'opening', 'transfer'] as const;
 
 export const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
+  toAccountId: Type.Optional(Type.String({ format: 'uuid' })), // transfers only
   categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
   activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
   type: Type.Union(listedTypes.map((type) => Type.Literal(type))),
@@ -18,6 +19,14 @@ export const transactionSchema = Type.Object({
   date: Type.String({ format: 'date' }),
   createdAt: Type.String({ format: 'date-time' }),
 });
+
+const descriptionSchema = Type.String({
+  minLength: 2,
+  maxLength: 200,
+  errorMessage: { minLength: 'Description must be at least 2 characters' },
+});
+
+const dateSchema = Type.String({ format: 'date', errorMessage: { format: 'Invalid date' } });
 
 export const addTransactionBodySchema = Type.Object(
   {
@@ -33,15 +42,8 @@ export const addTransactionBodySchema = Type.Object(
       { errorMessage: 'Type must be either income or expense' },
     ),
     amount: amountSchema,
-    description: Type.String({
-      minLength: 2,
-      maxLength: 200,
-      errorMessage: { minLength: 'Description must be at least 2 characters' },
-    }),
-    date: Type.String({
-      format: 'date',
-      errorMessage: { format: 'Invalid date' },
-    }),
+    description: descriptionSchema,
+    date: dateSchema,
   },
   {
     errorMessage: {
@@ -79,6 +81,40 @@ export const updateTransactionResponseSchema = {
 };
 
 export type UpdateTransactionResponse = Static<(typeof updateTransactionResponseSchema)[200]>;
+
+export const addTransferBodySchema = Type.Object(
+  {
+    accountId: Type.String({ format: 'uuid', errorMessage: { format: 'Invalid account id' } }),
+    toAccountId: Type.String({
+      format: 'uuid',
+      errorMessage: { format: 'Invalid destination account id' },
+    }),
+    amount: amountSchema,
+    description: descriptionSchema,
+    date: dateSchema,
+  },
+  {
+    errorMessage: {
+      required: {
+        accountId: 'Account id is required',
+        toAccountId: 'Destination account id is required',
+        amount: 'Amount is required',
+        description: 'Description is required',
+        date: 'Date is required',
+      },
+    },
+  },
+);
+
+export type AddTransferBody = Static<typeof addTransferBodySchema>;
+
+export const updateTransferParamsSchema = idParamsSchema;
+
+export type UpdateTransferParams = Static<typeof updateTransferParamsSchema>;
+
+export const updateTransferBodySchema = addTransferBodySchema;
+
+export type UpdateTransferBody = Static<typeof updateTransferBodySchema>;
 
 export const allTransactionResponseSchema = {
   200: Type.Array(transactionSchema),

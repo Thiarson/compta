@@ -1,10 +1,12 @@
 import { API, call } from './api.js';
 
 import type {
+  AddTransferBody,
   AllAccountsResponse,
   AllActivitiesResponse,
   AllCategoriesResponse,
   AllScheduledPaymentsResponse,
+  AllTransactionResponse,
   CreateScheduledPaymentBody,
   OpeningBalance,
 } from '@compta/contracts';
@@ -108,6 +110,40 @@ export async function createTransaction(
     amount: number;
     date: string;
   };
+}
+
+export function buildTransferPayload(
+  accountId: string,
+  toAccountId: string,
+  overrides: Partial<AddTransferBody> = {},
+): AddTransferBody {
+  return {
+    accountId,
+    toAccountId,
+    amount: 1500,
+    description: 'Savings',
+    date: '2026-01-15',
+    ...overrides,
+  };
+}
+
+export async function createTransfer(
+  app: TestApp,
+  headers: Headers,
+  accountId: string,
+  toAccountId: string,
+  overrides: Partial<AddTransferBody> = {},
+) {
+  const res = await call(app, {
+    method: 'POST',
+    url: `${API}/transactions/transfers`,
+    headers,
+    payload: buildTransferPayload(accountId, toAccountId, overrides),
+  });
+  if (res.statusCode !== 201) {
+    throw new Error(`createTransfer failed: ${res.statusCode} ${res.body}`);
+  }
+  return res.json() as AllTransactionResponse[number];
 }
 
 export function buildScheduledPaymentPayload(

@@ -15,12 +15,25 @@ function isIncomeOrExpense(row: TransactionRow): row is TransactionRow & ExportT
   return row.type === 'income' || row.type === 'expense';
 }
 
-function toOpeningMovement({ amount, date, accountName }: TransactionRow): ExportMovement {
+function toMovement(row: TransactionRow): ExportMovement {
+  const { type, amount, date, accountName, otherAccountName } = row;
+
+  if (type === 'opening') {
+    return {
+      kind: 'Opening balance',
+      moneyIn: Math.max(amount, 0),
+      moneyOut: Math.max(-amount, 0),
+      description: accountName,
+      date,
+    };
+  }
+
+  // A deleted account isn't exported, so only the other side of the transfer counts
   return {
-    kind: 'Opening balance',
-    moneyIn: Math.max(amount, 0),
-    moneyOut: Math.max(-amount, 0),
-    description: accountName,
+    kind: 'Transfer',
+    moneyIn: row.isOtherAccountActive ? amount : 0,
+    moneyOut: row.isAccountActive ? amount : 0,
+    description: `${accountName} → ${otherAccountName}: ${row.description}`,
     date,
   };
 }
@@ -38,7 +51,7 @@ export function buildExportService(
 
       const oldestFirst = rows.toReversed();
       const transactions = oldestFirst.filter(isIncomeOrExpense);
-      const movements = oldestFirst.filter((row) => row.type === 'opening').map(toOpeningMovement);
+      const movements = oldestFirst.filter((row) => !isIncomeOrExpense(row)).map(toMovement);
 
       const used = new Set(transactions.map((t) => t.activityId));
       const sections: ExportActivity[] = activities.filter((a) => used.has(a.id));

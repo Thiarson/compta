@@ -1,12 +1,15 @@
 import {
   addTransactionBodySchema,
   addTransactionResponseSchema,
+  addTransferBodySchema,
   allTransactionResponseSchema,
   deleteTransactionParamsSchema,
   deleteTransactionResponseSchema,
   updateTransactionBodySchema,
   updateTransactionParamsSchema,
   updateTransactionResponseSchema,
+  updateTransferBodySchema,
+  updateTransferParamsSchema,
 } from '@compta/contracts';
 import { buildTransactionsRepository } from './transactions.repository.js';
 import { buildTransactionsController } from './transactions.controller.js';
@@ -17,9 +20,11 @@ import { buildLedgerService } from '../ledger/ledger.service.js';
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import type {
   AddTransactionRoute,
+  AddTransferRoute,
   AllTransactionsRoute,
   DeleteTransactionRoute,
   UpdateTransactionRoute,
+  UpdateTransferRoute,
 } from './transactions.controller.js';
 
 const transactionsRoute: FastifyPluginAsyncTypebox = async (app) => {
@@ -57,6 +62,28 @@ const transactionsRoute: FastifyPluginAsyncTypebox = async (app) => {
       preHandler: [app.authenticate],
     },
     transactionsController.updateTransaction,
+  );
+
+  app.post<AddTransferRoute>(
+    '/transfers',
+    {
+      schema: { body: addTransferBodySchema, response: addTransactionResponseSchema },
+      preHandler: [app.authenticate],
+    },
+    transactionsController.addTransfer,
+  );
+
+  app.put<UpdateTransferRoute>(
+    '/transfers/:id',
+    {
+      schema: {
+        params: updateTransferParamsSchema,
+        body: updateTransferBodySchema,
+        response: updateTransactionResponseSchema,
+      },
+      preHandler: [app.authenticate],
+    },
+    transactionsController.updateTransfer,
   );
 
   app.delete<DeleteTransactionRoute>(

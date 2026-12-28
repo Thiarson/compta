@@ -37,6 +37,17 @@ test('accounts keep their own transactions, and users never see each other’s d
   await addTransaction(page, { amount: 700, description: 'Seeds', activity: 'Garden' });
   await expect(page.getByRole('row', { name: /Seeds/ })).toContainText('Garden');
 
+  // --- a transfer moves money between accounts, without being an expense
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add transaction' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Type').click();
+  await page.getByRole('option', { name: 'Transfer' }).click();
+  await dialog.getByLabel('Amount (Ar)').fill('300');
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+  await dialog.getByRole('button', { name: 'Add transaction' }).click();
+  await expect(page.getByRole('row', { name: /To Bank/ })).toContainText(ar(300));
+
   // --- renaming an account keeps its transactions, and it can start with some money
   await page.getByRole('button', { name: 'Personal' }).click();
   await page.getByRole('button', { name: 'Edit Personal' }).click();
@@ -46,8 +57,8 @@ test('accounts keep their own transactions, and users never see each other’s d
   await expect(page.getByRole('button', { name: 'Cash', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Lunch' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Opening balance/ })).toContainText(ar(20000));
-  // 20 000 - 1 000 - 700
-  await expect(page.getByRole('region', { name: 'Balances' })).toContainText(ar(18300));
+  // 20 000 - 1 000 - 700 - 300
+  await expect(page.getByRole('region', { name: 'Balances' })).toContainText(ar(18000));
 
   // --- deleting the open account moves on to the other one, data intact
   await page.getByRole('button', { name: 'Cash', exact: true }).click();
@@ -57,6 +68,7 @@ test('accounts keep their own transactions, and users never see each other’s d
 
   await expect(page).toHaveURL(new RegExp(`/accounts/${bankId}$`));
   await expect(page.getByRole('cell', { name: 'Salary' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /From deleted account/ })).toContainText(ar(300));
 
   // --- the deleted account still counts in the activity report
   await page.getByRole('link', { name: 'Activities' }).click();

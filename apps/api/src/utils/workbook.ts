@@ -15,7 +15,7 @@ export interface ExportTransaction {
   date: string; // YYYY-MM-DD
 }
 
-/** Money that is neither income nor expense: an opening balance. */
+/** Money that is neither income nor expense: an opening balance or a transfer. */
 export interface ExportMovement {
   kind: string;
   moneyIn: number;
@@ -41,7 +41,7 @@ interface SubtotalRows {
 /**
  * A "Summary" sheet (balance per month and activity) followed by one sheet per month (oldest first).
  * A month sheet has one section per activity, with its transactions by date and a subtotal row.
- * Opening balances come below its grand total: they only count in the closing balance.
+ * Opening balances and transfers come below its grand total: they only count in the closing balance.
  */
 export async function buildWorkbook(
   activities: ExportActivity[],

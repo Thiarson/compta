@@ -5,6 +5,7 @@ import { API, call } from '../helpers/api.js';
 import { buildRegisterPayload, registerUser } from '../helpers/auth.js';
 import {
   buildTransactionPayload,
+  buildTransferPayload,
   createAccount,
   createTransaction,
   listAccounts,
@@ -116,5 +117,31 @@ describe('concurrent requests', () => {
     expect(statuses).toEqual([200, 200, 200]);
     expect(await ctx.app.db.select().from(journalEntries)).toHaveLength(1);
     expect(await listAccounts(ctx.app, alice.headers)).toHaveLength(1);
+  });
+
+  it('never blocks transfers in both directions while an account is deleted', async () => {
+    const alice = await registerUser(ctx.app);
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const savings = await createAccount(ctx.app, alice.headers);
+    const other = await createAccount(ctx.app, alice.headers);
+    const transfer = (from: string, to: string) =>
+      call(ctx.app, {
+        method: 'POST',
+        url: `${API}/transactions/transfers`,
+        headers: alice.headers,
+        payload: buildTransferPayload(from, to),
+      });
+
+    const statuses = await statusesOf([
+      transfer(personal.id, savings.id),
+      transfer(savings.id, personal.id),
+      call(ctx.app, {
+        method: 'DELETE',
+        url: `${API}/accounts/${other.id}`,
+        headers: alice.headers,
+      }),
+    ]);
+
+    expect(statuses).toEqual([201, 201, 204]);
   });
 });
