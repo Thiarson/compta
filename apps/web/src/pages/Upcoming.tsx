@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PlusIcon } from 'lucide-react';
 
+import { EmptyState } from '@/components/empty-state';
 import { LoadError } from '@/components/errors/load-error';
 import { AppPage } from '@/components/layout/app-page';
 import { Button } from '@/components/ui/button';
@@ -71,10 +72,12 @@ export function UpcomingPage() {
       // on a phone the sidebar is closed, which would hide the dots
       calendar={isMobile ? undefined : calendar}
       action={
-        <Button size="sm" onClick={() => formDialog.show()}>
-          <PlusIcon />
-          {m.payment_add()}
-        </Button>
+        dues.all.length > 0 && (
+          <Button size="sm" onClick={() => formDialog.show()}>
+            <PlusIcon />
+            {m.payment_add()}
+          </Button>
+        )
       }
     >
       {isPending ? (
@@ -82,7 +85,12 @@ export function UpcomingPage() {
       ) : isError ? (
         <LoadError onRetry={retry} />
       ) : dues.all.length === 0 ? (
-        <p className="text-muted-foreground">{m.upcoming_empty()}</p>
+        <EmptyState
+          title={m.upcoming_empty()}
+          description={m.upcoming_empty_description()}
+          actionLabel={m.payment_add()}
+          onAction={() => formDialog.show()}
+        />
       ) : (
         <>
           <div>

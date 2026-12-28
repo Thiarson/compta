@@ -14,10 +14,14 @@ export function DotCalendar({
   dots,
   selected,
   onSelect,
+  ...monthProps
 }: {
   dots: Dot[];
   selected: string | undefined;
   onSelect: (date: string | undefined) => void;
+  // when the page chooses the month shown
+  month?: Date;
+  onMonthChange?: (month: Date) => void;
 }) {
   const dotsOn = (date: Date) => dots.filter((dot) => dot.date === toIsoDate(date));
 
@@ -47,6 +51,7 @@ export function DotCalendar({
           ].join(', '),
       }}
       className="w-full p-0"
+      {...monthProps}
     />
   );
 }

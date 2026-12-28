@@ -570,6 +570,19 @@ describe('Editing a transaction', () => {
     expect(form.description).toHaveValue('Salary');
   });
 
+  it('moves the transaction to another date', async () => {
+    const { user } = await renderDashboard();
+
+    const form = await openEditDialog(user, 'Bus');
+    const date = within(form.dialog).getByLabelText('Date');
+    await user.clear(date);
+    await user.type(date, '2025-06-03');
+    await user.click(form.save);
+
+    await closed();
+    expect(await screen.findByText('Tuesday, June 3')).toBeInTheDocument();
+  });
+
   it('saves the changes, keeping the account and date, and shows them', async () => {
     const { user, store } = await renderDashboard();
 

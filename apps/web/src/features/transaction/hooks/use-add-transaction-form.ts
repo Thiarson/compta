@@ -15,7 +15,7 @@ export function useAddTransactionForm({
   accounts,
   defaultAccountId,
   onSubmit,
-  defaultDate,
+  defaultDate = toIsoDate(new Date()),
   categories,
   activities,
 }: {
@@ -31,18 +31,15 @@ export function useAddTransactionForm({
   const { fields, hasErrors, validate, reset } = useTransactionFields({
     accounts,
     defaultAccountId,
+    defaultDate,
     categories,
     activities,
   });
-  const [date, setDate] = useState(defaultDate ?? toIsoDate(new Date()));
   const [prevOpen, setPrevOpen] = useState(open);
 
   if (open !== prevOpen) {
     setPrevOpen(open);
-    if (open) {
-      reset();
-      setDate(defaultDate ?? toIsoDate(new Date()));
-    }
+    if (open) reset();
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -50,7 +47,7 @@ export function useAddTransactionForm({
     const values = validate();
     if (!values) return;
 
-    onSubmit({ accountId: defaultAccountId, date, ...values });
+    onSubmit({ accountId: defaultAccountId, ...values });
     onOpenChange(false);
   }
 

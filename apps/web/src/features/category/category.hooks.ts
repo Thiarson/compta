@@ -10,7 +10,7 @@ import type {
 
 export type Category = AllCategoriesResponse[number];
 
-const categoryKeys = {
+export const categoryKeys = {
   categories: () => ['category'] as const,
 };
 

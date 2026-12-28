@@ -128,10 +128,10 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
       return await db.transaction((tx) => createEntry(userId, data, null, tx));
     },
 
-    /** Part of the caller's transaction, so that the payment and its entry are saved together. */
-    async createScheduledExpense(
+    /** Part of the caller's transaction, so that what is paid and its entry are saved together. */
+    async createExpense(
       userId: string,
-      scheduledPaymentId: string,
+      scheduledPaymentId: string | null,
       data: Omit<AddTransactionBody, 'type'>,
       tx: DbTransaction,
     ) {

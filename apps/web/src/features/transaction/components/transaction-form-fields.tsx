@@ -1,4 +1,5 @@
 import { AmountField } from '@/components/amount-field';
+import { DateField } from '@/components/date-field';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ActivitySelect } from '@/features/activity/components/activity-select';
@@ -32,6 +33,8 @@ export function TransactionFormFields({
   setActivityId,
   amount,
   setAmount,
+  date,
+  setDate,
   description,
   setDescription,
   showAmountError,
@@ -88,6 +91,8 @@ export function TransactionFormFields({
         onValueChange={setAmount}
         showError={showAmountError}
       />
+
+      <DateField id="transaction-date" value={date} onValueChange={setDate} />
 
       <Field>
         <FieldLabel htmlFor="transaction-description">{m.description()}</FieldLabel>

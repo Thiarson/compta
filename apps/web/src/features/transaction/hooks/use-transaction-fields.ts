@@ -28,12 +28,14 @@ const otherAccountId = (accounts: Account[], accountId: string) =>
 export function useTransactionFields({
   accounts,
   defaultAccountId,
+  defaultDate,
   categories,
   activities,
   transaction,
 }: {
   accounts: Account[];
   defaultAccountId: string;
+  defaultDate: string;
   categories: Category[];
   activities: Activity[];
   transaction?: EditableTransaction | null;
@@ -46,6 +48,7 @@ export function useTransactionFields({
   const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? null);
   const [activityId, setActivityId] = useState(transaction?.activityId ?? null);
   const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '');
+  const [date, setDate] = useState(transaction?.date ?? defaultDate);
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [touched, setTouched] = useState(false);
 
@@ -86,16 +89,18 @@ export function useTransactionFields({
     setCategoryId(null);
     setActivityId(null);
     setAmount('');
+    setDate(defaultDate);
     setDescription('');
     setTouched(false);
   }
 
   function validate() {
     setTouched(true);
-    if (parsedAmount === null || !isDescriptionValid) return null;
+    if (parsedAmount === null || !isDescriptionValid || date === '') return null;
 
     const values = {
       amount: parsedAmount,
+      date,
       description: trimmedDescription || defaultDescriptions[type](),
     };
     if (type !== 'transfer') return { type, categoryId, activityId, ...values };
@@ -120,6 +125,8 @@ export function useTransactionFields({
       setActivityId,
       amount,
       setAmount,
+      date,
+      setDate,
       description,
       setDescription,
       showAmountError: touched && parsedAmount === null,

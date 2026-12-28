@@ -5,7 +5,7 @@ import { KNOWN_ISSUES, expectNoA11yViolations } from './support/a11y';
 import { newEmail, waitForEmailLink } from './support/api';
 import { accountIdFromUrl, addTransaction, ar } from './support/ui';
 
-test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, pays a planned payment, and repays a debt', async ({
+test('a new user signs up, verifies their email, picks categories, records and edits a transaction, exports it, pays a planned payment, repays a debt, sets a budget, and saves for a project', async ({
   page,
 }) => {
   const email = newEmail();
@@ -41,6 +41,7 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await page.getByRole('button', { name: 'Edit transaction' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit transaction' });
   await dialog.getByLabel('Amount (Ar)').fill('1800');
+  await expect(dialog.getByLabel('Date')).not.toHaveValue('');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('row', { name: /Lunch/ })).toContainText(ar(1800));
@@ -110,4 +111,43 @@ test('a new user signs up, verifies their email, picks categories, records and e
   await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
   await page.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('row', { name: /Rakoto.*Debt/ }).first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Budget' }).click();
+  await page.getByRole('button', { name: 'Create my budget' }).click();
+  const budgetDialog = page.getByRole('dialog', { name: 'Create my budget' });
+  await budgetDialog.getByLabel('Expected income (Ar)').fill('5000');
+  await budgetDialog.getByLabel('Food (Ar)').fill('1000');
+  await budgetDialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(budgetDialog).toBeHidden();
+  await expect(page.getByRole('list', { name: 'Planned', exact: true })).toContainText(ar(800));
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await addTransaction(page, { type: 'income', amount: 200000, description: 'Salary' });
+
+  await page.getByRole('link', { name: 'Projects' }).click();
+  await page.getByRole('button', { name: 'Add project' }).click();
+  const projectDialog = page.getByRole('dialog', { name: 'Add project' });
+  await projectDialog.getByLabel('Project name').fill('Laptop');
+  await projectDialog.getByLabel('Amount to reach (Ar)').fill('100000');
+  await projectDialog.getByRole('button', { name: 'Add project' }).click();
+  await expect(projectDialog).toBeHidden();
+  await page.getByRole('button', { name: 'Add or take back: Laptop' }).click();
+  const moveDialog = page.getByRole('dialog', { name: 'Laptop' });
+  await moveDialog.getByLabel('Amount (Ar)').fill('25000');
+  await moveDialog.getByRole('button', { name: 'Add money' }).click();
+  await expect(moveDialog).toBeHidden();
+  await expect(page.getByRole('progressbar', { name: 'Set aside for Laptop' })).toHaveAttribute(
+    'aria-valuenow',
+    '25000',
+  );
+  await expectNoA11yViolations(page, { exclude: KNOWN_ISSUES });
+  await page.getByRole('button', { name: 'More for Laptop' }).click();
+  await page.getByRole('menuitem', { name: 'Finish project' }).click();
+  const finishDialog = page.getByRole('dialog', { name: 'Finish Laptop' });
+  await finishDialog.getByRole('button', { name: 'Finish project' }).click();
+  await expect(finishDialog).toBeHidden();
+  await expect(page.getByRole('list', { name: 'Finished' })).toContainText('Laptop');
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByRole('row', { name: /Laptop/ })).toContainText(ar(25000));
 });

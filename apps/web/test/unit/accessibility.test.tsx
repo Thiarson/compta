@@ -122,6 +122,48 @@ const pages: [string, string, () => void, string][] = [
       }),
     'Rakoto',
   ],
+  [
+    'budget',
+    '/budget',
+    () => {
+      mockDashboardApi({
+        accounts,
+        categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
+      });
+      server.use(
+        http.get(apiUrl('/budgets'), () =>
+          HttpResponse.json({
+            plan: { month: '2025-06', income: 1000, amounts: [{ categoryId: 'c1', amount: 100 }] },
+          }),
+        ),
+        http.get(apiUrl('/projects'), () => HttpResponse.json([])),
+        http.get(apiUrl('/budgets/expenses'), () =>
+          HttpResponse.json([
+            { id: 'e1', categoryId: 'c1', description: 'Rice', amount: 150, date: '2025-06-01' },
+          ]),
+        ),
+      );
+    },
+    'Groceries',
+  ],
+  [
+    'projects',
+    '/projects',
+    () => {
+      mockDashboardApi({ accounts });
+      const project = { amount: 1000, targetDate: null, finishedOn: null, moves: [] };
+      server.use(
+        http.get(apiUrl('/projects'), () =>
+          HttpResponse.json([
+            { ...project, id: 'j1', name: 'Savings', kind: 'monthly' },
+            { ...project, id: 'j2', name: 'Laptop', kind: 'target' },
+            { ...project, id: 'j3', name: 'Phone', kind: 'target', finishedOn: '2025-06-01' },
+          ]),
+        ),
+      );
+    },
+    'Laptop',
+  ],
   ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
 ];
 

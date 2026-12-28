@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "finished_on" date;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_finished_fits_kind" CHECK ("projects"."kind" = 'target' OR "projects"."finished_on" IS NULL);

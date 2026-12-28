@@ -120,6 +120,41 @@
       "when": 1798459260230,
       "tag": "0016_debts",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798463302519,
+      "tag": "0017_budgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798463303290,
+      "tag": "0018_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798465241994,
+      "tag": "0019_budget_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798465242777,
+      "tag": "0020_drop_budgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798466719096,
+      "tag": "0021_finished_projects",
+      "breakpoints": true
     }
   ]
 }
