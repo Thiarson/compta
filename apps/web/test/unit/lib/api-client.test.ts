@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { server } from '@test/helpers/server';
 
@@ -80,13 +80,18 @@ describe('apiFetch request', () => {
   });
 
   it('includes credentials so the refresh cookie is sent', async () => {
-    server.use(
-      http.get(url('/me'), ({ request }) =>
-        HttpResponse.json({ credentials: request.credentials }),
-      ),
-    );
+    server.use(http.get(url('/me'), () => HttpResponse.json({})));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
-    await expect(apiFetch('/me')).resolves.toEqual({ credentials: 'include' });
+    try {
+      await apiFetch('/me');
+      expect(fetchSpy).toHaveBeenCalledWith(
+        url('/me'),
+        expect.objectContaining({ credentials: 'include' }),
+      );
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
 

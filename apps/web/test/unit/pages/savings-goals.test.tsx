@@ -140,10 +140,12 @@ describe('Savings goals', () => {
     expect(goal()).toContain('100 000 Ar in totalDone this month');
 
     await user.click(page.getByRole('button', { name: 'Next month' }));
+    await screen.findByRole('list', { name: 'Savings goals' });
     expect(goal()).toContain('100 000 Ar in total100 000 Ar to set aside in July');
 
     await user.click(page.getByRole('button', { name: 'Previous month' }));
     await user.click(page.getByRole('button', { name: 'Previous month' }));
+    await screen.findByRole('list', { name: 'Savings goals' });
     expect(goal()).toContain('100 000 Ar in totalNothing set aside in May');
   });
 
@@ -154,6 +156,7 @@ describe('Savings goals', () => {
     const page = within(screen.getByRole('main'));
 
     await user.click(page.getByRole('button', { name: 'Previous month' }));
+    await screen.findByRole('list', { name: 'Savings goals' });
     expect(goals().getAllByRole('listitem').map(plain)[0]).toContain('60 000 Ar set aside in May');
   });
 
