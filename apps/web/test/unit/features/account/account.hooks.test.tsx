@@ -1,57 +1,13 @@
 import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { renderHookWithProviders } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
-import {
-  createAccountDeletedHandler,
-  useAccount,
-  useCreateAccount,
-  useDeleteAccount,
-} from '@/features/account/account.hooks';
+import { useAccount, useCreateAccount, useDeleteAccount } from '@/features/account/account.hooks';
 
 import type { AllAccountsResponse, CreateAccountBody } from '@compta/contracts';
-
-const accounts = [
-  { id: 'a', name: 'Cash', openingBalance: null },
-  { id: 'b', name: 'Bank', openingBalance: null },
-] as Parameters<typeof createAccountDeletedHandler>[0];
-
-describe('createAccountDeletedHandler', () => {
-  it('selects another account when the active one is deleted', () => {
-    const onSelect = vi.fn();
-
-    createAccountDeletedHandler(accounts, 'a', onSelect)('a');
-
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith('b');
-  });
-
-  it('does nothing when a non-active account is deleted', () => {
-    const onSelect = vi.fn();
-
-    createAccountDeletedHandler(accounts, 'a', onSelect)('b');
-
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('does nothing when no other account is left', () => {
-    const onSelect = vi.fn();
-
-    createAccountDeletedHandler([accounts![0]], 'a', onSelect)('a');
-
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it('does nothing when accounts are not loaded', () => {
-    const onSelect = vi.fn();
-
-    createAccountDeletedHandler(undefined, 'a', onSelect)('a');
-
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-});
 
 const url = (path: string) => `http://api.test/api/v1${path}`;
 

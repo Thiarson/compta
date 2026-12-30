@@ -9,11 +9,9 @@ import type { SubmitEvent } from 'react';
 export function useAccountForm({
   account,
   onOpenChange,
-  onCreated,
 }: {
   account?: Account;
   onOpenChange: (open: boolean) => void;
-  onCreated: (accountId: string) => void;
 }) {
   const create = useCreateAccount();
   const update = useUpdateAccount();
@@ -42,12 +40,7 @@ export function useAccountForm({
       update.mutate({ id: account.id, body }, { onSuccess: () => onOpenChange(false) });
       return;
     }
-    create.mutate(body, {
-      onSuccess: (created) => {
-        onCreated(created.id);
-        onOpenChange(false);
-      },
-    });
+    create.mutate(body, { onSuccess: () => onOpenChange(false) });
   }
 
   return {

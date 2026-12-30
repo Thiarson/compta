@@ -37,8 +37,7 @@ export function useUpdateTransactionForm({
     const values = validate();
     if (!transaction || !values) return;
 
-    const { id, accountId } = transaction;
-    mutate({ id, body: { accountId, ...values } }, { onSuccess: () => onOpenChange(false) });
+    mutate({ id: transaction.id, body: values }, { onSuccess: () => onOpenChange(false) });
   }
 
   return { fields, isSubmitDisabled: isPending || hasErrors, isPending, error, handleSubmit };

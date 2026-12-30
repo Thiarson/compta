@@ -127,8 +127,8 @@ export const updateDebtParamsSchema = idParamsSchema;
 export type UpdateDebtParams = Static<typeof updateDebtParamsSchema>;
 
 export const updateDebtBodySchema = bodySchema(
-  { ...detailsProperties, amount: amountSchema },
-  { ...detailsRequired, amount: 'Amount is required' },
+  { ...detailsProperties, amount: amountSchema, date: entryProperties.date },
+  { ...detailsRequired, amount: 'Amount is required', date: 'Date is required' },
 );
 
 export type UpdateDebtBody = Static<typeof updateDebtBodySchema>;

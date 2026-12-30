@@ -31,6 +31,11 @@ export function useActivities() {
   return useQuery(activityQueryOptions);
 }
 
+// The app then puts the result of each activity first.
+export function useIsBusiness() {
+  return (useActivities().data ?? []).some(({ isArchived }) => !isArchived);
+}
+
 // `period` is a year, a month, or empty for everything.
 export function useActivityReport(period: string) {
   return useQuery({

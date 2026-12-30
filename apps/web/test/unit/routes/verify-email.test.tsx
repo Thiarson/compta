@@ -49,9 +49,7 @@ describe('/verify-email with a token', () => {
 
     await renderApp('/verify-email?token=abc');
 
-    expect(
-      await screen.findByRole('button', { name: 'Continue to dashboard' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Continue to Compta' })).toBeInTheDocument();
   });
 
   it('shows the API message when the link is rejected and the user is logged out', async () => {

@@ -10,7 +10,7 @@ import type { ComponentProps } from 'react';
 
 export type ItemSelectTriggerProps = Pick<
   ComponentProps<typeof SelectTrigger>,
-  'id' | 'size' | 'className' | 'aria-label'
+  'id' | 'className' | 'aria-label'
 >;
 
 export function ItemSelect({

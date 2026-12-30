@@ -11,7 +11,7 @@ const accountKeys = {
   accounts: () => ['account'] as const,
 };
 
-export const accountQueryOptions = queryOptions({
+const accountQueryOptions = queryOptions({
   queryKey: accountKeys.accounts(),
   queryFn: accountApi.allAccounts,
 });
@@ -20,7 +20,7 @@ export function useAccount() {
   return useQuery(accountQueryOptions);
 }
 
-// An opening balance is also listed as a transaction.
+// An opening balance is also listed as a transaction, and a deleted account takes its own away.
 function refreshAccounts(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
@@ -53,19 +53,6 @@ export function useDeleteAccount() {
 
   return useMutation({
     mutationFn: accountApi.deleteAccount,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.accounts() }),
+    onSuccess: () => refreshAccounts(queryClient),
   });
-}
-
-export function createAccountDeletedHandler(
-  accounts: AllAccountsResponse | undefined,
-  activeAccountId: string | undefined,
-  onSelect: (accountId: string) => void,
-) {
-  return function handleAccountDeleted(deletedId: string) {
-    if (deletedId !== activeAccountId) return;
-
-    const next = accounts?.find((account) => account.id !== deletedId);
-    if (next) onSelect(next.id);
-  };
 }

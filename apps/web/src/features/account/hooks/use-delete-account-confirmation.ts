@@ -7,11 +7,9 @@ import type { KeyboardEvent } from 'react';
 export function useDeleteAccountConfirmation({
   account,
   onOpenChange,
-  onDeleted,
 }: {
   account: Account | null;
   onOpenChange: (open: boolean) => void;
-  onDeleted: (accountId: string) => void;
 }) {
   const { mutateAsync, error, isPending } = useDeleteAccount();
   const [confirmText, setConfirmText] = useState('');
@@ -23,7 +21,6 @@ export function useDeleteAccountConfirmation({
 
     try {
       await mutateAsync(account.id);
-      onDeleted(account.id);
       onOpenChange(false);
     } catch {
       // surfaced via `error` below

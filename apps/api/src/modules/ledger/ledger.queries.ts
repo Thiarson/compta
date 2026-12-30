@@ -3,7 +3,6 @@ import { accounts, entryLines, journalEntries } from '@compta/db';
 
 import type { Account, Database } from '@compta/db';
 
-/** The lines on accounts of one purpose, to join to their entries. */
 export function linesOn<Alias extends string>(
   db: Database['db'],
   purpose: Account['purpose'],

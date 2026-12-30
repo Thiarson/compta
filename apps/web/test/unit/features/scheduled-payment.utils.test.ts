@@ -85,22 +85,31 @@ describe('yearly estimate', () => {
 });
 
 describe('groupDues', () => {
-  it('separates late, soon and later payments', () => {
-    const payments = ['2027-12-14', '2027-12-15', '2028-01-14', '2028-01-15'].map((date, i) =>
-      aPayment(date, { id: `p${i}`, repeat: 'once' }),
-    );
+  it('separates late, this week, within 30 days and later payments', () => {
+    // the 15th is a Wednesday, and the 19th the Sunday that ends the week
+    const dates = [
+      '2027-12-14',
+      '2027-12-15',
+      '2027-12-19',
+      '2027-12-20',
+      '2028-01-14',
+      '2028-01-15',
+    ];
+    const payments = dates.map((date, i) => aPayment(date, { id: `p${i}`, repeat: 'once' }));
 
-    const { late, soon, later } = group(...payments);
+    const { late, thisWeek, laterSoon, within30Days, later } = group(...payments);
 
-    expect(datesOf(late)).toEqual(['2027-12-14']);
-    expect(datesOf(soon)).toEqual(['2027-12-15', '2028-01-14']);
-    expect(datesOf(later)).toEqual(['2028-01-15']);
+    expect(datesOf(late)).toEqual(dates.slice(0, 1));
+    expect(datesOf(thisWeek)).toEqual(dates.slice(1, 3));
+    expect(datesOf(laterSoon)).toEqual(dates.slice(3, 5));
+    expect(datesOf(within30Days)).toEqual(dates.slice(0, 5));
+    expect(datesOf(later)).toEqual(dates.slice(5));
   });
 
   it('only lets the earliest date be paid', () => {
-    const { late, soon, later } = group(aPayment('2027-11-05'));
+    const { within30Days, later } = group(aPayment('2027-11-05'));
 
-    expect([...late, ...soon].map(({ date, isNext }) => [date, isNext])).toEqual([
+    expect(within30Days.map(({ date, isNext }) => [date, isNext])).toEqual([
       ['2027-11-05', true],
       ['2027-12-05', false],
       ['2028-01-05', false],
@@ -157,7 +166,10 @@ describe('totalOf', () => {
     const exact = aPayment('2027-12-20', { repeat: 'once' });
     const approximate = { ...exact, id: 'p2', amount: 30, isApproximate: true };
 
-    expect(totalOf(group(exact).soon)).toEqual({ amount: 100, isApproximate: false });
-    expect(totalOf(group(exact, approximate).soon)).toEqual({ amount: 130, isApproximate: true });
+    expect(totalOf(group(exact).within30Days)).toEqual({ amount: 100, isApproximate: false });
+    expect(totalOf(group(exact, approximate).within30Days)).toEqual({
+      amount: 130,
+      isApproximate: true,
+    });
   });
 });

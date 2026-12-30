@@ -21,7 +21,6 @@ export function ProjectDialog({
   open,
   onOpenChange,
 }: {
-  // the project to edit; none to add one
   project?: Project;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,6 +32,7 @@ export function ProjectDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[form.kind, form.name, form.amount, form.targetDate]}
       title={project ? m.project_edit() : m.project_add()}
       description={project ? m.project_edit_description() : m.project_add_description()}
       submitLabel={form.isPending ? m.saving() : submitLabel}

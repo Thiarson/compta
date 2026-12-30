@@ -13,7 +13,7 @@ import {
 import { DebtStatus } from '@/features/debt/components/debt-status';
 import { DeleteRepaymentDialog } from '@/features/debt/components/delete-repayment-dialog';
 import { kindLabels, remainingOf } from '@/features/debt/debt.utils';
-import { shortDate } from '@/features/scheduled-payment/scheduled-payment.utils';
+import { formatDate } from '@/lib/dates';
 import { formatCurrency } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
@@ -44,12 +44,12 @@ export function DebtDetailsSheet({
           <SheetTitle>{debt.name}</SheetTitle>
           <SheetDescription>{debt.note ?? kindLabels[debt.kind]()}</SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col gap-4 px-4">
+        <div className="flex flex-col gap-4">
           <div>
             <p className="font-heading text-2xl font-semibold tabular-nums">
               {m.debt_left({ amount: formatCurrency(remainingOf(debt)) })}
             </p>
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground first-letter:uppercase">
               <DebtStatus debt={debt} />
             </p>
           </div>
@@ -57,19 +57,19 @@ export function DebtDetailsSheet({
           <ul aria-label={m.debt_history()} className="flex flex-col gap-2 tabular-nums">
             <li className="flex justify-between gap-2">
               <span>
-                {kindLabels[debt.kind]()} · {shortDate(debt.date)}
+                {kindLabels[debt.kind]()}, {formatDate(debt.date)}
               </span>
               {formatCurrency(debt.amount)}
             </li>
             {debt.repayments.map((repayment) => (
-              <li key={repayment.id} className="flex items-start gap-2">
+              <li key={repayment.id} className="flex items-center gap-2">
                 <span className="flex-1">
-                  {m.debt_repayment()} · {shortDate(repayment.date)}
+                  {m.debt_repayment()}, {formatDate(repayment.date)}
                 </span>
                 <span className="text-right">
                   {formatCurrency(repayment.amount)}
                   {repayment.interest > 0 && (
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-sm text-muted-foreground">
                       {m.debt_with_interest({ amount: formatCurrency(repayment.interest) })}
                     </span>
                   )}
@@ -78,9 +78,9 @@ export function DebtDetailsSheet({
                 {accounts.some(({ id }) => id === repayment.accountId) && (
                   <Button
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon"
                     className="text-muted-foreground hover:text-destructive"
-                    aria-label={m.debt_repayment_delete_named({ date: shortDate(repayment.date) })}
+                    aria-label={m.debt_repayment_delete_named({ date: formatDate(repayment.date) })}
                     onClick={() => setDeleteTarget(repayment)}
                   >
                     <Trash2Icon />

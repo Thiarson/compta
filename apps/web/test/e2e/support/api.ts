@@ -8,7 +8,6 @@ export interface TestUser {
   username: string;
   email: string;
   password: string;
-  accountIds: string[];
 }
 
 export const newEmail = () => `user-${randomUUID().slice(0, 8)}@example.test`;
@@ -26,40 +25,26 @@ export async function waitForEmailLink(to: string, subject: string, timeoutMs = 
   throw new Error(`No "${subject}" email for ${to} within ${timeoutMs}ms`);
 }
 
-async function post<T>(path: string, body: unknown, accessToken?: string) {
+async function post(path: string, body: unknown) {
   const response = await fetch(`${API_URL}${path}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
     throw new Error(`POST ${path} failed: ${response.status} ${await response.text()}`);
   }
-  return (response.status === 204 ? null : await response.json()) as T;
 }
 
-// Registers and verifies a user through the API, optionally with some accounts.
+// Registers and verifies a user through the API.
 // Each call spends one of the 5 registrations the API allows per 10 minutes, so the suite
 // as a whole is budgeted: sign-up journey 1, session 1, password reset 1, accounts 2.
-export async function createVerifiedUser(accountNames: string[] = []): Promise<TestUser> {
+export async function createVerifiedUser(): Promise<TestUser> {
   const user = { username: 'Test User', email: newEmail(), password: 'correct-horse-1' };
 
-  const { accessToken } = await post<{ accessToken: string }>('/auth/register', user);
+  await post('/auth/register', user);
   const link = await waitForEmailLink(user.email, 'Verify your Compta email');
   await post('/auth/verify-email', { verificationToken: new URL(link).searchParams.get('token') });
 
-  const accountIds: string[] = [];
-  for (const name of accountNames) {
-    const account = await post<{ id: string }>(
-      '/accounts',
-      { name, openingBalance: null },
-      accessToken,
-    );
-    accountIds.push(account.id);
-  }
-
-  return { ...user, accountIds };
+  return user;
 }

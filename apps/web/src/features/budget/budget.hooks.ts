@@ -33,11 +33,10 @@ export function useMonthExpenses(month: string) {
   });
 }
 
-export function useBudgetSuggestions(month: string, enabled: boolean) {
+export function useBudgetSuggestions(month: string) {
   return useQuery({
     queryKey: budgetKeys.suggestions(month),
     queryFn: () => budgetApi.suggestions(month),
-    enabled,
   });
 }
 

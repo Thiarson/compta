@@ -7,7 +7,7 @@ import { AuthPending } from '@/features/auth/components/auth-pending';
 import {
   apiUrl,
   authPayload,
-  mockDashboardApi,
+  mockAppApi,
   mockScheduledPayments,
   mockSession,
   unverifiedUser,
@@ -37,6 +37,51 @@ const transactions = [
   },
 ];
 
+const activities = [{ id: 'v1', parentId: null, name: 'Garden', isArchived: false }];
+
+const debt = {
+  id: 'd1',
+  kind: 'borrowed' as const,
+  name: 'Rakoto',
+  amount: 1000,
+  date: '2025-06-01',
+  accountId: null,
+  activityId: null,
+  dueDate: '2025-06-10',
+  note: null,
+  repayments: [],
+};
+
+const mockBudgetPage = () => {
+  mockAppApi({
+    accounts,
+    categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
+  });
+  server.use(
+    http.get(apiUrl('/budgets'), () =>
+      HttpResponse.json({
+        plan: { month: '2025-06', income: 1000, amounts: [{ categoryId: 'c1', amount: 100 }] },
+      }),
+    ),
+    http.get(apiUrl('/projects'), () => {
+      const project = { amount: 1000, targetDate: null, finishedOn: null, moves: [] };
+      return HttpResponse.json([
+        { ...project, id: 'j1', name: 'Savings', kind: 'monthly' },
+        { ...project, id: 'j2', name: 'Laptop', kind: 'target' },
+        { ...project, id: 'j3', name: 'Phone', kind: 'target', finishedOn: '2025-06-01' },
+      ]);
+    }),
+    http.get(apiUrl('/budgets/suggestions'), () =>
+      HttpResponse.json({ income: null, amounts: [] }),
+    ),
+    http.get(apiUrl('/budgets/expenses'), () =>
+      HttpResponse.json([
+        { id: 'e1', categoryId: 'c1', description: 'Rice', amount: 150, date: '2025-06-01' },
+      ]),
+    ),
+  );
+};
+
 const pages: [string, string, () => void, string][] = [
   ['login', '/login', () => {}, 'Login to your account'],
   ['signup', '/signup', () => {}, 'Create an account'],
@@ -55,34 +100,42 @@ const pages: [string, string, () => void, string][] = [
   ],
   ['verify email', '/verify-email', () => mockSession(unverifiedUser), 'Verify your email'],
   ['not found', '/nope', () => mockSession(null), 'Page not found'],
-  ['dashboard', '/accounts/a1', () => mockDashboardApi({ accounts, transactions }), 'Salary'],
+  ['home', '/', () => mockAppApi({ accounts, transactions }), 'Latest transactions'],
+  ['transactions', '/transactions', () => mockAppApi({ accounts, transactions }), 'Money in'],
   [
     'categories',
-    '/categories',
+    '/settings?tab=categories',
     () =>
-      mockDashboardApi({
+      mockAppApi({
         accounts,
         categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
       }),
     'Groceries',
   ],
   [
-    'activities',
-    '/activities',
-    () => {
-      mockDashboardApi({
-        accounts,
-        activities: [{ id: 'v1', parentId: null, name: 'Garden', isArchived: false }],
-      });
-      server.use(http.get(apiUrl('/activities/report'), () => HttpResponse.json([])));
-    },
-    'Result',
+    'home of a business',
+    '/',
+    () => mockAppApi({ accounts, transactions, activities, debts: [debt] }),
+    'Result of each activity this month',
   ],
   [
-    'upcoming',
-    '/upcoming',
+    'reports',
+    '/reports',
+    () => mockAppApi({ accounts, transactions, activities }),
+    'Result by activity',
+  ],
+  [
+    'activities',
+    '/settings?tab=activities',
+    () => mockAppApi({ accounts, activities }),
+    'Add activity',
+  ],
+  ['accounts', '/settings', () => mockAppApi({ accounts, transactions }), 'Add account'],
+  [
+    'bills and debts',
+    '/bills',
     () => {
-      mockDashboardApi({ accounts });
+      mockAppApi({ accounts, debts: [debt] });
       mockScheduledPayments([
         {
           id: 'p1',
@@ -97,96 +150,33 @@ const pages: [string, string, () => void, string][] = [
         },
       ]);
     },
-    'To pay in the next 30 days',
-  ],
-  [
-    'debts',
-    '/debts',
-    () =>
-      mockDashboardApi({
-        accounts,
-        debts: [
-          {
-            id: 'd1',
-            kind: 'borrowed',
-            name: 'Rakoto',
-            amount: 1000,
-            date: '2025-06-01',
-            accountId: null,
-            activityId: null,
-            dueDate: '2025-06-10',
-            note: null,
-            repayments: [],
-          },
-        ],
-      }),
     'Rakoto',
   ],
-  [
-    'budget',
-    '/budget',
-    () => {
-      mockDashboardApi({
-        accounts,
-        categories: [{ id: 'c1', name: 'Groceries', type: 'expense', isArchived: false }],
-      });
-      server.use(
-        http.get(apiUrl('/budgets'), () =>
-          HttpResponse.json({
-            plan: { month: '2025-06', income: 1000, amounts: [{ categoryId: 'c1', amount: 100 }] },
-          }),
-        ),
-        http.get(apiUrl('/projects'), () => HttpResponse.json([])),
-        http.get(apiUrl('/budgets/expenses'), () =>
-          HttpResponse.json([
-            { id: 'e1', categoryId: 'c1', description: 'Rice', amount: 150, date: '2025-06-01' },
-          ]),
-        ),
-      );
-    },
-    'Groceries',
-  ],
-  [
-    'projects',
-    '/projects',
-    () => {
-      mockDashboardApi({ accounts });
-      const project = { amount: 1000, targetDate: null, finishedOn: null, moves: [] };
-      server.use(
-        http.get(apiUrl('/projects'), () =>
-          HttpResponse.json([
-            { ...project, id: 'j1', name: 'Savings', kind: 'monthly' },
-            { ...project, id: 'j2', name: 'Laptop', kind: 'target' },
-            { ...project, id: 'j3', name: 'Phone', kind: 'target', finishedOn: '2025-06-01' },
-          ]),
-        ),
-      );
-    },
-    'Laptop',
-  ],
-  ['dashboard without accounts', '/', () => mockDashboardApi(), 'No accounts yet'],
+  ['budget', '/budget', mockBudgetPage, 'Groceries'],
+  ['budget form', '/budget/edit', mockBudgetPage, 'Groceries (Ar)'],
+  ['home without accounts', '/', () => mockAppApi(), 'No accounts yet'],
 ];
 
 describe('pages have no detectable accessibility violations', () => {
   it.each(pages)('%s', async (_name, path, mock, ready) => {
     mock();
     await renderApp(path);
-    await screen.findByText(ready);
+    await screen.findAllByText(ready);
 
     await expectNoA11yViolations();
   });
 });
 
 describe('dialogs', () => {
-  async function renderDashboard() {
-    mockDashboardApi({ accounts, transactions });
-    await renderApp('/accounts/a1');
-    await screen.findByText('Salary');
+  async function renderPage(path = '/transactions', ready = 'Salary') {
+    mockAppApi({ accounts, transactions });
+    await renderApp(path);
+    await screen.findByText(ready);
     return userEvent.setup();
   }
 
   it('add transaction: accessible, moves focus inside, and gives it back on Escape', async () => {
-    const user = await renderDashboard();
+    const user = await renderPage();
     const trigger = screen.getByRole('button', { name: 'Add transaction' });
 
     await user.click(trigger);
@@ -198,12 +188,12 @@ describe('dialogs', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('edit transaction: accessible, moves focus inside, and gives it back on Escape', async () => {
-    const user = await renderDashboard();
-    const trigger = screen.getByRole('button', { name: 'Edit transaction' });
+    const user = await renderPage();
+    const trigger = screen.getByRole('button', { name: 'Edit Salary' });
 
     await user.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Edit transaction' });
@@ -218,10 +208,10 @@ describe('dialogs', () => {
   });
 
   it('search: accessible with results, and focuses the field', async () => {
-    const user = await renderDashboard();
+    const user = await renderPage();
 
     await user.click(screen.getByRole('button', { name: 'Search' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Search in Cash' });
+    const dialog = await screen.findByRole('dialog', { name: 'Search transactions' });
     const input = within(dialog).getByRole('combobox', { name: 'Search transactions' });
 
     await waitFor(() => expect(input).toHaveFocus());
@@ -230,7 +220,7 @@ describe('dialogs', () => {
   });
 
   it('delete transaction: accessible, and Escape closes it without deleting', async () => {
-    const user = await renderDashboard();
+    const user = await renderPage();
     let deleted = false;
     server.use(
       http.delete(apiUrl('/transactions/:id'), () => {
@@ -239,7 +229,7 @@ describe('dialogs', () => {
       }),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Delete transaction' }));
+    await user.click(screen.getByRole('button', { name: 'Delete Salary' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete transaction?' });
     await expectNoA11yViolations(dialog);
 
@@ -250,7 +240,7 @@ describe('dialogs', () => {
   });
 
   it('delete account: focuses the confirmation field and submits it with Enter', async () => {
-    const user = await renderDashboard();
+    const user = await renderPage('/settings', 'Add account');
     let deletedId: string | undefined;
     server.use(
       http.delete(apiUrl('/accounts/:id'), ({ params }) => {
@@ -259,7 +249,6 @@ describe('dialogs', () => {
       }),
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Cash' }));
     await user.click(await screen.findByRole('button', { name: 'Delete Bank' }));
     const dialog = await screen.findByRole('alertdialog');
     const confirm = within(dialog).getByLabelText(/to confirm/);
@@ -282,7 +271,7 @@ describe('forms', () => {
         return HttpResponse.json(authPayload(verifiedUser));
       }),
     );
-    mockDashboardApi();
+    mockAppApi();
     await renderApp('/login');
     const user = userEvent.setup();
 

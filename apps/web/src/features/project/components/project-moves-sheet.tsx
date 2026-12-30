@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/sheet';
 import { DeleteMoveDialog } from '@/features/project/components/delete-move-dialog';
 import { savedOf } from '@/features/project/project.utils';
-import { shortDate } from '@/features/scheduled-payment/scheduled-payment.utils';
+import { formatDate } from '@/lib/dates';
 import { formatCurrency } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
@@ -37,21 +37,21 @@ export function ProjectMovesSheet({
             {m.project_move_description({ amount: formatCurrency(savedOf(project)) })}
           </SheetDescription>
         </SheetHeader>
-        <div className="px-4">
+        <div>
           {project.moves.length > 0 ? (
             <ul aria-label={m.project_moves()} className="divide-y tabular-nums">
               {project.moves.toReversed().map((move) => {
-                const date = shortDate(move.date);
+                const date = formatDate(move.date);
                 return (
                   <li key={move.id} className="flex items-center gap-2 py-2">
                     <span className="flex-1">
-                      {move.amount > 0 ? m.project_move_added() : m.project_move_taken_back()} ·{' '}
+                      {move.amount > 0 ? m.project_move_added() : m.project_move_taken_back()},{' '}
                       {date}
                     </span>
                     <span className="font-medium">{formatCurrency(Math.abs(move.amount))}</span>
                     <Button
                       variant="ghost"
-                      size="icon-xs"
+                      size="icon"
                       className="text-muted-foreground hover:text-destructive"
                       aria-label={m.project_move_delete_named({
                         amount: formatCurrency(Math.abs(move.amount)),

@@ -61,12 +61,12 @@ export function buildDebtsService(
         if (!(await debtsRepository.lock(debtId, userId, tx))) throw notFound();
 
         const debt = await debtsRepository.getOne(debtId, userId, tx);
-        if (data.amount !== debt.amount) {
+        if (data.amount !== debt.amount || data.date !== debt.date) {
           const repaid = debt.amount - (await debtsRepository.getRemaining(debtId, tx));
           if (data.amount < repaid) {
             throw new ConflictError('This is less than what was repaid', 'DEBT_AMOUNT_TOO_LOW');
           }
-          await ledgerService.changeDebtAmount(userId, debt, data.amount, tx);
+          await ledgerService.changeDebtEntry(userId, debt, data, tx);
         }
 
         await debtsRepository.update(debtId, userId, data, tx);

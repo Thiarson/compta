@@ -20,11 +20,9 @@ import type { Account } from '@/features/account/account.hooks';
 export function DeleteAccountDialog({
   account,
   onOpenChange,
-  onDeleted,
 }: {
   account: Account | null;
   onOpenChange: (open: boolean) => void;
-  onDeleted: (accountId: string) => void;
 }) {
   const {
     confirmText,
@@ -34,7 +32,7 @@ export function DeleteAccountDialog({
     handleKeyDown,
     error,
     isPending,
-  } = useDeleteAccountConfirmation({ account, onOpenChange, onDeleted });
+  } = useDeleteAccountConfirmation({ account, onOpenChange });
   const name = account?.name ?? '';
 
   return (

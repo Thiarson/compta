@@ -1,29 +1,22 @@
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from '@/components/ui/breadcrumb';
-import { Separator } from '@/components/ui/separator';
-import { SidebarTrigger } from '@/components/ui/sidebar';
-
 import type { ReactNode } from 'react';
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({
+  title,
+  menu,
+  children,
+}: {
+  title: string;
+  // stays beside the title on a phone, where the rest goes below
+  menu?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-      <div className="flex flex-1 items-center gap-2 px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbPage>{title}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
-      </div>
-    </header>
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <h1 className="text-3xl leading-[1.15] max-md:text-2xl">{title}</h1>
+      {menu}
+      {children && (
+        <div className="flex flex-wrap items-center gap-2 max-md:w-full">{children}</div>
+      )}
+    </div>
   );
 }

@@ -1,8 +1,15 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+
+import { AppShell } from '@/components/layout/app-shell';
 import { ApiError } from '@/lib/api-error';
 import { sessionQueryOptions } from '@/features/auth/auth.queries';
+import { isDay } from '@/features/transaction/transaction.search';
 
 export const Route = createFileRoute('/_authenticated')({
+  // the day opened over the page
+  validateSearch: ({ opened }): { opened?: string } => ({
+    opened: typeof opened === 'string' && isDay(opened) ? opened : undefined,
+  }),
   beforeLoad: async ({ context, location }) => {
     let user;
     try {
@@ -24,5 +31,5 @@ export const Route = createFileRoute('/_authenticated')({
       });
     }
   },
-  component: Outlet,
+  component: AppShell,
 });

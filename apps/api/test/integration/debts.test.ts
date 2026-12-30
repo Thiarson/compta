@@ -269,7 +269,7 @@ describe('debts', () => {
     const debt = await createLoan(ctx.app, bob.headers, bob.wallet.id);
     await bob.repay(debt.id);
     const before = await bob.debts();
-    const details = { name: 'Mine', amount: 1, dueDate: null, note: null };
+    const details = { name: 'Mine', amount: 1, date: '2026-01-01', dueDate: null, note: null };
 
     expect(await alice.debts()).toEqual([]);
     for (const res of [
@@ -323,6 +323,7 @@ describe('debts', () => {
       send(alice.headers, 'PUT', `debts/${id}`, {
         name: 'Rakoto',
         amount,
+        date: loan.date,
         dueDate: null,
         note: null,
       });
@@ -339,15 +340,18 @@ describe('debts', () => {
     expect((await alice.repay(loan.id, { amount: 101 })).statusCode).toBe(409);
   });
 
-  it('keeps the amount, but not the details, once its account is deleted', async () => {
+  it('keeps the amount and date, but not the details, once its account is deleted', async () => {
     const alice = await aUser();
     const savings = await createAccount(ctx.app, alice.headers);
     const debt = await createLoan(ctx.app, alice.headers, savings.id);
     await send(alice.headers, 'DELETE', `accounts/${savings.id}`);
-    const details = { name: 'Soa', amount: 1000, dueDate: null, note: null };
+    const details = { name: 'Soa', amount: 1000, date: debt.date, dueDate: null, note: null };
     const update = (payload: object) => send(alice.headers, 'PUT', `debts/${debt.id}`, payload);
 
     expect((await update({ ...details, amount: 900 })).json().code).toBe('ACCOUNT_NOT_FOUND');
+    expect((await update({ ...details, date: '2025-12-01' })).json().code).toBe(
+      'ACCOUNT_NOT_FOUND',
+    );
     expect((await update(details)).statusCode).toBe(204);
     expect(await alice.debts()).toEqual([{ ...debt, name: 'Soa' }]);
   });
@@ -355,13 +359,48 @@ describe('debts', () => {
   it('changes the name, due date and note', async () => {
     const alice = await aUser();
     const debt = await createLoan(ctx.app, alice.headers, alice.wallet.id);
-    const details = { name: 'Soa', amount: 1000, dueDate: '2026-06-01', note: 'Phone' };
+    const details = {
+      name: 'Soa',
+      amount: 1000,
+      date: debt.date,
+      dueDate: '2026-06-01',
+      note: 'Phone',
+    };
 
     const res = await send(alice.headers, 'PUT', `debts/${debt.id}`, details);
 
     expect(res.statusCode).toBe(204);
     expect(await alice.debts()).toEqual([{ ...debt, ...details }]);
     expect(await alice.transactions()).toMatchObject([{ description: 'Soa' }]);
+  });
+
+  it('changes the date, but not the amounts or repayments', async () => {
+    const alice = await aUser();
+    const loan = await createLoan(ctx.app, alice.headers, alice.wallet.id);
+    const existing = await createLoan(ctx.app, alice.headers, null);
+    const paidForMe = await createPaidForMe(ctx.app, alice.headers);
+    await alice.repay(loan.id, { interest: 20 });
+    const before = await alice.debts();
+    const transactions = await alice.transactions();
+    const date = '2025-12-01';
+
+    for (const { id, name, amount, dueDate, note } of [loan, existing, paidForMe]) {
+      const payload = { name, amount, date, dueDate, note };
+      expect((await send(alice.headers, 'PUT', `debts/${id}`, payload)).statusCode).toBe(204);
+    }
+
+    expect(await alice.debts()).toEqual(before.map((debt) => ({ ...debt, date })));
+    const after = await alice.transactions();
+    expect(after).toHaveLength(transactions.length);
+    expect(after).toEqual(
+      expect.arrayContaining(
+        transactions.map((transaction) =>
+          transaction.date === loan.date
+            ? expect.objectContaining({ id: transaction.id, amount: transaction.amount, date })
+            : transaction,
+        ),
+      ),
+    );
   });
 
   it('deletes a repayment, but not the start of the debt', async () => {

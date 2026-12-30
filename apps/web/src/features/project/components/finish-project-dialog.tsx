@@ -34,6 +34,7 @@ export function FinishProjectDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[form.recordsPurchase, form.amount, form.accountId, form.categoryId, form.date]}
       title={m.project_finish_title({ name: project.name })}
       description={m.project_finish_description()}
       submitLabel={form.isPending ? m.saving() : m.project_finish()}
@@ -41,7 +42,7 @@ export function FinishProjectDialog({
       error={form.error && errorMessage(form.error)}
       onSubmit={form.handleSubmit}
     >
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 text-base">
         <input
           type="checkbox"
           className="size-4 accent-primary"

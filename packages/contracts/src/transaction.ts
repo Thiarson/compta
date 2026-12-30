@@ -7,7 +7,7 @@ export type TransactionType = (typeof transactionTypes)[number];
 
 const listedTypes = [...transactionTypes, 'opening', 'transfer', 'debt'] as const;
 
-export const transactionSchema = Type.Object({
+const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
   toAccountId: Type.Optional(Type.String({ format: 'uuid' })), // transfers only

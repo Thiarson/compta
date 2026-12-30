@@ -4,6 +4,10 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 export async function expectNoA11yViolations(page: Page, { exclude = [] as string[] } = {}) {
+  // a dialog that is fading out has no real contrast
+  await page.waitForFunction(
+    "document.getAnimations().every(({ playState }) => playState !== 'running')",
+  );
   const builder = exclude.reduce(
     (axe, selector) => axe.exclude(selector),
     new AxeBuilder({ page }),
@@ -20,10 +24,6 @@ export async function expectNoA11yViolations(page: Page, { exclude = [] as strin
 
 // Known, accepted-for-now findings, kept narrow so any new violation still fails the test:
 export const KNOWN_ISSUES = [
-  // react-day-picker labels a day button with its full date while showing only the day number
-  '[data-day]',
-  // shadcn / Sonner default colours just under the 4.5:1 contrast minimum (4.0 – 4.34:1)
-  '[data-slot="avatar-fallback"]',
-  '[data-slot="badge"]',
+  // Sonner's default colours, just under the 4.5:1 contrast minimum
   '[data-sonner-toast]',
 ];

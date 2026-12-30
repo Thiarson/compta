@@ -5,14 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
-}
+const MINUS = '−';
 
 const currencyFormatter = new Intl.NumberFormat('fr-MG', {
   style: 'currency',
@@ -23,15 +16,21 @@ const currencyFormatter = new Intl.NumberFormat('fr-MG', {
   signDisplay: 'negative',
 });
 
-export function formatCurrency(amount: number) {
-  return currencyFormatter.format(amount);
-}
+const numberFormatter = new Intl.NumberFormat('fr-MG', { signDisplay: 'negative' });
+
+// A real minus sign, as wide as the plus, and spaces wide enough to tell the thousands apart.
+const polish = (text: string) => text.replace('-', MINUS).replaceAll('\u202f', '\u00a0');
+
+export const formatCurrency = (amount: number) => polish(currencyFormatter.format(amount));
+
+export const formatNumber = (amount: number) => polish(numberFormatter.format(amount));
 
 export function formatSignedCurrency(amount: number) {
-  return `${amount < 0 ? '-' : '+'}${formatCurrency(Math.abs(amount))}`;
+  return `${amount < 0 ? MINUS : '+'}${formatCurrency(Math.abs(amount))}`;
 }
 
-// The whole amount typed in a field, or `null` when it isn't a positive number.
+export const groupDigits = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, ' ');
+
 export function parseAmount(text: string) {
   const amount = Math.round(Number(text));
   return Number.isFinite(amount) && amount > 0 ? amount : null;
@@ -48,10 +47,6 @@ export function toIsoDate(date: Date) {
 export function fromIsoDate(isoDate: string) {
   const [year, month, day] = isoDate.split('-').map(Number);
   return new Date(year, month - 1, day);
-}
-
-export function isSameDay(a: Date, b: Date) {
-  return toIsoDate(a) === toIsoDate(b);
 }
 
 export function downloadFile(file: Blob, filename: string) {

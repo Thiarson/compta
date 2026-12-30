@@ -1,180 +1,135 @@
-import { PencilIcon } from 'lucide-react';
+import { getRouteApi } from '@tanstack/react-router';
+import { endOfMonth } from 'date-fns';
+import { ParaglideMessage } from '@inlang/paraglide-js-react';
 
 import { EmptyState } from '@/components/empty-state';
 import { LoadError } from '@/components/errors/load-error';
-import { AppPage } from '@/components/layout/app-page';
+import { Headline } from '@/components/headline';
+import { PageHeader } from '@/components/layout/page-header';
+import { PageSkeleton } from '@/components/page-skeleton';
+import { Strong } from '@/components/strong';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { DotCalendar } from '@/components/ui/dot-calendar';
-import { Skeleton } from '@/components/ui/skeleton';
-import { summarizeSavings, summarizeSpending } from '@/features/budget/budget.utils';
-import { BudgetDialog } from '@/features/budget/components/budget-dialog';
-import { BudgetList } from '@/features/budget/components/budget-list';
-import { BudgetSummary } from '@/features/budget/components/budget-summary';
-import { ExpenseList } from '@/features/budget/components/expense-list';
-import { ExpensesSheet } from '@/features/budget/components/expenses-sheet';
-import { PlanFigures } from '@/features/budget/components/plan-figures';
-import { SavingsCard } from '@/features/budget/components/savings-card';
-import { useBudgetPage } from '@/features/budget/hooks/use-budget-page';
+import { daysLeftInMonth, summarizeSavings } from '@/features/budget/budget.utils';
+import { PlanStrip } from '@/features/budget/components/plan-strip';
+import { SpendingTable } from '@/features/budget/components/spending-table';
+import { useMonthBudget } from '@/features/budget/hooks/use-month-budget';
+import { SavingsGoals } from '@/features/project/components/savings-goals';
+import { useProjects } from '@/features/project/project.hooks';
 import { PeriodStepper } from '@/features/transaction/components/period-stepper';
-import { periodLabel, toIsoPeriod } from '@/features/transaction/transaction.utils';
-import { useFormDialog } from '@/hooks/use-form-dialog';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { formatCurrency, fromIsoDate } from '@/lib/utils';
+import { toIsoPeriod } from '@/features/transaction/transaction.utils';
+import { formatDate, formatMonth } from '@/lib/dates';
+import { combineQueries } from '@/lib/queries';
+import { formatCurrency, fromIsoDate, toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
+const ROUND_TO = 100;
+
+const route = getRouteApi('/_authenticated/budget');
+
 export function BudgetPage() {
-  const page = useBudgetPage();
-  const { plan, categories, expenses, date, month, selectedDay } = page;
-  const budgetDialog = useFormDialog();
-  const expensesSheet = useFormDialog<{ categoryId: string | null }>();
-  const isMobile = useIsMobile();
+  const { month = toIsoPeriod('month', new Date()) } = route.useSearch();
+  const navigate = route.useNavigate();
+  const budget = useMonthBudget(month);
+  const projectsQuery = useProjects();
+  const goals = combineQueries(projectsQuery);
+  const isPending = budget.isPending || goals.isPending;
+  const isError = budget.isError || goals.isError;
 
-  const currentMonth = toIsoPeriod('month', new Date());
-  const monthLabel = periodLabel('month', date);
-  const spending = summarizeSpending(categories, plan?.amounts ?? [], expenses);
-  const savings = summarizeSavings(page.projects, month, currentMonth);
-  const expensesThatDay = expenses.filter((expense) => expense.date === selectedDay);
+  const { plan, categories, spending, isCurrentMonth } = budget;
+  const today = new Date();
+  const savings = summarizeSavings(projectsQuery.data ?? [], month, toIsoPeriod('month', today));
+  const left = spending.limit - spending.spent;
+  // to the hundred, as it is only an estimate
+  const perDay = Math.floor((left - spending.due) / daysLeftInMonth(today) / ROUND_TO) * ROUND_TO;
 
-  const nameOf = (categoryId: string | null) =>
-    categories.find(({ id }) => id === categoryId)?.name ?? m.category_uncategorized();
-
-  const calendar = (
-    <DotCalendar
-      dots={expenses.map(({ date: day, description, amount }) => ({
-        date: day,
-        isLate: false,
-        label: `${description ?? ''} ${formatCurrency(amount)}`,
-      }))}
-      selected={selectedDay}
-      onSelect={page.selectDay}
-      month={date}
-      onMonthChange={page.showMonth}
-    />
-  );
+  const openForm = () =>
+    void navigate({ to: '/budget/edit', search: { month }, state: { isFromBudget: true } });
 
   return (
-    <AppPage
-      title={m.budget()}
-      // on a phone the sidebar is closed, which would hide the dots
-      calendar={isMobile ? undefined : calendar}
-      action={
-        plan && (
-          <Button size="sm" onClick={() => budgetDialog.show()}>
-            <PencilIcon />
+    <>
+      <PageHeader title={m.budget()}>
+        <PeriodStepper
+          period="month"
+          date={fromIsoDate(`${month}-01`)}
+          onChange={(date) =>
+            void navigate({
+              search: (previous) => ({ ...previous, month: toIsoPeriod('month', date) }),
+              replace: true,
+              resetScroll: false,
+            })
+          }
+        />
+        {plan && (
+          <Button variant="outline" onClick={openForm}>
             {m.budget_edit()}
           </Button>
-        )
-      }
-    >
-      <PeriodStepper
-        period="month"
-        label={monthLabel}
-        isCurrentPeriod={month === currentMonth}
-        onStep={page.stepMonth}
-        onReset={() => page.showMonth(new Date())}
-      />
-      {page.isPending ? (
-        <Skeleton className="h-40 rounded-xl" />
-      ) : page.isError ? (
-        <LoadError onRetry={page.retry} />
+        )}
+      </PageHeader>
+
+      {isPending ? (
+        <PageSkeleton />
+      ) : isError ? (
+        <LoadError
+          onRetry={() => {
+            budget.retry();
+            goals.retry();
+          }}
+        />
       ) : (
         <>
           {plan ? (
-            <>
+            <Headline
+              title={
+                spending.limit === 0
+                  ? undefined
+                  : left < 0
+                    ? m.budget_headline_over({ amount: formatCurrency(-left) })
+                    : m.budget_headline_left({ amount: formatCurrency(left) })
+              }
+              text={
+                <>
+                  {spending.due > 0 && m.budget_due({ amount: formatCurrency(spending.due) })}{' '}
+                  {isCurrentMonth && perDay > 0 && (
+                    <ParaglideMessage
+                      message={spending.due > 0 ? m.budget_leaves_per_day : m.budget_per_day}
+                      inputs={{
+                        amount: formatCurrency(perDay),
+                        date: formatDate(toIsoDate(endOfMonth(today))),
+                      }}
+                      markup={{ strong: Strong }}
+                    />
+                  )}
+                </>
+              }
+            >
               {plan.month !== month && (
                 <p className="text-muted-foreground">
-                  {m.budget_reused({
-                    month: periodLabel('month', fromIsoDate(`${plan.month}-01`)),
-                  })}
+                  {m.budget_reused({ month: formatMonth(fromIsoDate(`${plan.month}-01`)) })}
                 </p>
               )}
-              <PlanFigures income={plan.income} planned={spending.limit + savings.planned} />
-              {spending.planned.length > 0 && (
-                <BudgetSummary
-                  limit={spending.limit}
-                  spent={spending.spent}
-                  isCurrentMonth={month === currentMonth}
-                />
-              )}
-            </>
+              <PlanStrip income={plan.income} planned={spending.limit} savings={savings.planned} />
+            </Headline>
           ) : (
             <EmptyState
               title={m.budget_empty()}
               description={m.budget_empty_description()}
               actionLabel={m.budget_create()}
-              onAction={() => budgetDialog.show()}
+              onAction={openForm}
             />
           )}
-          {isMobile && <Card className="px-4">{calendar}</Card>}
-          {selectedDay ? (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-medium text-muted-foreground">
-                {periodLabel('day', fromIsoDate(selectedDay))}
-              </h2>
-              {expensesThatDay.length > 0 ? (
-                <Card className="px-4 py-0">
-                  <ExpenseList
-                    label={periodLabel('day', fromIsoDate(selectedDay))}
-                    expenses={expensesThatDay}
-                    nameOf={nameOf}
-                  />
-                </Card>
-              ) : (
-                <p className="text-muted-foreground">{m.budget_no_expenses_that_day()}</p>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => page.selectDay(undefined)}
-              >
-                {m.upcoming_show_all()}
-              </Button>
-            </section>
-          ) : (
-            <>
-              <BudgetList
-                title={m.budget_planned()}
-                rows={spending.planned}
-                nameOf={nameOf}
-                onOpen={(categoryId) => expensesSheet.show({ categoryId })}
-              />
-              {plan && <SavingsCard saved={savings.saved} planned={savings.planned} />}
-              <BudgetList
-                title={m.budget_unplanned()}
-                rows={spending.unplanned}
-                nameOf={nameOf}
-                onOpen={(categoryId) => expensesSheet.show({ categoryId })}
-              />
-            </>
-          )}
+
+          <div className="flex flex-wrap gap-5 md:gap-6">
+            {(spending.planned.length > 0 || spending.unplanned.length > 0) && (
+              <div className="min-w-0 flex-[3_1_min(480px,100%)]">
+                <SpendingTable spending={spending} categories={categories} month={month} />
+              </div>
+            )}
+            <div className="min-w-0 flex-[2_1_min(300px,100%)]">
+              <SavingsGoals projects={projectsQuery.data ?? []} month={month} />
+            </div>
+          </div>
         </>
       )}
-
-      {!page.isPending && (
-        <BudgetDialog
-          key={`${month}-${budgetDialog.key}`}
-          month={month}
-          plan={plan}
-          categories={categories}
-          savings={savings.planned}
-          open={budgetDialog.open}
-          onOpenChange={budgetDialog.setOpen}
-        />
-      )}
-      {expensesSheet.item && (
-        <ExpensesSheet
-          title={nameOf(expensesSheet.item.categoryId)}
-          monthLabel={monthLabel}
-          expenses={expenses.filter(
-            ({ categoryId }) => categoryId === expensesSheet.item?.categoryId,
-          )}
-          nameOf={nameOf}
-          open={expensesSheet.open}
-          onOpenChange={expensesSheet.setOpen}
-        />
-      )}
-    </AppPage>
+    </>
   );
 }

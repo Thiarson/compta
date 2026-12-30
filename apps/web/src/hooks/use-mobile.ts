@@ -1,6 +1,7 @@
 import * as React from 'react';
 
-const MOBILE_BREAKPOINT = 768;
+// the same as --breakpoint-md
+const MOBILE_BREAKPOINT = 1024;
 
 function subscribe(callback: () => void) {
   const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
@@ -8,10 +9,10 @@ function subscribe(callback: () => void) {
   return () => mql.removeEventListener('change', callback);
 }
 
-function getSnapshot() {
+export function isMobileWidth() {
   return window.innerWidth < MOBILE_BREAKPOINT;
 }
 
 export function useIsMobile() {
-  return React.useSyncExternalStore(subscribe, getSnapshot);
+  return React.useSyncExternalStore(subscribe, isMobileWidth);
 }

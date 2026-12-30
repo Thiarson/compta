@@ -8,9 +8,11 @@ export function RootLayout() {
     <>
       <Outlet />
       <Toaster
-        theme="system"
+        theme="light"
         richColors
         closeButton
+        // above the bottom navigation of a phone
+        mobileOffset={{ bottom: 96 }}
         toastOptions={{ closeButtonAriaLabel: m.toast_close() }}
       />
       {import.meta.env.DEV && <TanStackRouterDevtools />}

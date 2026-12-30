@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 
+import { useIsBusiness } from '@/features/activity/activity.hooks';
 import { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
-import { toIsoDate } from '@/lib/utils';
+import { useCreateTransaction } from '@/features/transaction/transaction.hooks';
+import { formatCurrency, formatSignedCurrency, toIsoDate } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
@@ -9,47 +13,85 @@ import type { Category } from '@/features/category/category.hooks';
 import type { TransactionInput } from '@/features/transaction/transaction.hooks';
 import type { SubmitEvent } from 'react';
 
+const MAX_ADDED = 4;
+
+const addedLabels = {
+  income: m.income_added,
+  expense: m.expense_added,
+  transfer: m.transfer_added,
+};
+
 export function useAddTransactionForm({
-  open,
   onOpenChange,
   accounts,
-  defaultAccountId,
-  onSubmit,
   defaultDate = toIsoDate(new Date()),
   categories,
   activities,
 }: {
-  open: boolean;
   onOpenChange: (open: boolean) => void;
   accounts: Account[];
-  defaultAccountId: string;
-  onSubmit: (input: TransactionInput) => void;
   defaultDate?: string;
   categories: Category[];
   activities: Activity[];
 }) {
-  const { fields, hasErrors, validate, reset } = useTransactionFields({
+  const { mutate, error, isPending } = useCreateTransaction();
+  const { fields, hasErrors, validate, clear } = useTransactionFields({
     accounts,
-    defaultAccountId,
+    defaultAccountId: accounts[0].id,
     defaultDate,
     categories,
     activities,
+    defaultType: useIsBusiness() ? 'income' : 'expense',
   });
-  const [prevOpen, setPrevOpen] = useState(open);
+  const [added, setAdded] = useState<{ id: string; text: string; amount: string }[]>([]);
+  const amountRef = useRef<HTMLInputElement>(null);
 
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    if (open) reset();
+  function describe(input: TransactionInput) {
+    if (input.type === 'transfer') {
+      return { text: m.transfer(), amount: formatCurrency(input.amount) };
+    }
+    const names = [
+      activities.find(({ id }) => id === input.activityId)?.fullName,
+      categories.find(({ id }) => id === input.categoryId)?.name ?? input.description,
+    ];
+    return {
+      text: names.filter(Boolean).join(', '),
+      amount: formatSignedCurrency(input.type === 'income' ? input.amount : -input.amount),
+    };
+  }
+
+  function add(onAdded: (input: TransactionInput, id: string) => void) {
+    const input = validate();
+    if (!input) {
+      amountRef.current?.focus();
+      return;
+    }
+    mutate(input, { onSuccess: ({ id }) => onAdded(input, id) });
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = validate();
-    if (!values) return;
-
-    onSubmit({ accountId: defaultAccountId, ...values });
-    onOpenChange(false);
+    add(({ type }) => {
+      onOpenChange(false);
+      toast.success(addedLabels[type]());
+    });
   }
 
-  return { fields, isSubmitDisabled: hasErrors, handleSubmit };
+  function addAnother() {
+    add((input, id) => {
+      setAdded((current) => [{ id, ...describe(input) }, ...current].slice(0, MAX_ADDED));
+      clear();
+      amountRef.current?.focus();
+    });
+  }
+
+  return {
+    fields,
+    amountRef,
+    added,
+    isSubmitDisabled: isPending || hasErrors,
+    error,
+    handleSubmit,
+    addAnother,
+  };
 }

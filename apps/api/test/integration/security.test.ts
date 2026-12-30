@@ -77,7 +77,7 @@ const PROTECTED_ROUTES = [
   {
     method: 'PUT',
     url: `${API}/debts/${SOME_ID}`,
-    payload: { name: 'Rakoto', amount: 1000, dueDate: null, note: null },
+    payload: { name: 'Rakoto', amount: 1000, date: '2026-01-15', dueDate: null, note: null },
   },
   { method: 'DELETE', url: `${API}/debts/${SOME_ID}` },
   {

@@ -32,6 +32,7 @@ export function useTransactionFields({
   categories,
   activities,
   transaction,
+  defaultType = 'expense',
 }: {
   accounts: Account[];
   defaultAccountId: string;
@@ -39,8 +40,9 @@ export function useTransactionFields({
   categories: Category[];
   activities: Activity[];
   transaction?: EditableTransaction | null;
+  defaultType?: TransactionFormType;
 }) {
-  const [type, setType] = useState<TransactionFormType>(transaction?.type ?? 'expense');
+  const [type, setType] = useState<TransactionFormType>(transaction?.type ?? defaultType);
   const [accountId, setAccountId] = useState(transaction?.accountId ?? defaultAccountId);
   const [toAccountId, setToAccountId] = useState(
     transaction?.toAccountId ?? otherAccountId(accounts, defaultAccountId),
@@ -82,28 +84,24 @@ export function useTransactionFields({
     setToAccountId(next);
   }
 
-  function reset() {
-    setType('expense');
-    setAccountId(defaultAccountId);
-    setToAccountId(otherAccountId(accounts, defaultAccountId));
-    setCategoryId(null);
-    setActivityId(null);
+  // for the next transaction, which often shares the rest
+  function clear() {
     setAmount('');
-    setDate(defaultDate);
     setDescription('');
     setTouched(false);
   }
 
   function validate() {
     setTouched(true);
+    const category = categories.find(({ id }) => id === categoryId);
     if (parsedAmount === null || !isDescriptionValid || date === '') return null;
 
     const values = {
       amount: parsedAmount,
       date,
-      description: trimmedDescription || defaultDescriptions[type](),
+      description: trimmedDescription || category?.name || defaultDescriptions[type](),
     };
-    if (type !== 'transfer') return { type, categoryId, activityId, ...values };
+    if (type !== 'transfer') return { type, accountId, categoryId, activityId, ...values };
     return toAccountId && { type, accountId, toAccountId, ...values };
   }
 
@@ -130,10 +128,11 @@ export function useTransactionFields({
       description,
       setDescription,
       showAmountError: touched && parsedAmount === null,
+      showDateError: touched && date === '',
       showDescriptionError: touched && !isDescriptionValid,
     },
     hasErrors,
     validate,
-    reset,
+    clear,
   };
 }

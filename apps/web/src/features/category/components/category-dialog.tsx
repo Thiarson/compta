@@ -1,10 +1,8 @@
-import { transactionTypes } from '@compta/contracts';
-
 import { FormDialog } from '@/components/ui/form-dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useCategoryForm } from '@/features/category/hooks/use-category-form';
-import { TypeSelect } from '@/features/transaction/components/type-select';
 import { errorMessage } from '@/lib/api-error';
 import { m } from '@/paraglide/messages';
 
@@ -15,7 +13,6 @@ export function CategoryDialog({
   open,
   onOpenChange,
 }: {
-  // the category to edit; none to add one
   category?: Category;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +25,7 @@ export function CategoryDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[name, type]}
       title={category ? m.category_edit() : m.category_add()}
       description={category ? m.category_edit_description() : m.category_add_description()}
       submitLabel={isPending ? m.saving() : submitLabel}
@@ -51,15 +49,16 @@ export function CategoryDialog({
       </Field>
 
       {!category && (
-        <Field>
-          <FieldLabel htmlFor="category-type">{m.type()}</FieldLabel>
-          <TypeSelect
-            id="category-type"
-            types={transactionTypes}
-            value={type}
-            onValueChange={setType}
-          />
-        </Field>
+        <SegmentedControl
+          isFullWidth
+          label={m.type()}
+          options={[
+            { value: 'expense', label: m.expense() },
+            { value: 'income', label: m.income() },
+          ]}
+          value={type}
+          onValueChange={setType}
+        />
       )}
     </FormDialog>
   );
