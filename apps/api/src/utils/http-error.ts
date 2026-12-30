@@ -35,12 +35,6 @@ export class UnauthorizedError extends HttpError {
   }
 }
 
-export class ForbiddenError extends HttpError {
-  constructor(message: string) {
-    super(403, 'FORBIDDEN', message);
-  }
-}
-
 export class NotFoundError extends HttpError {
   constructor(message: string, code: ErrorCode | 'NOT_FOUND' = 'NOT_FOUND') {
     super(404, code, message);

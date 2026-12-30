@@ -21,7 +21,6 @@ const isOpenProjectOf = (id: string, userId: string) =>
 
 export function buildProjectsRepository(db: Database['db']) {
   return {
-    /** Monthly savings first, then the soonest target date. */
     async getAllByUserId(userId: string) {
       return db
         .select(projectColumns)

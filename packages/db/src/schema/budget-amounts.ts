@@ -3,7 +3,6 @@ import { bigint, check, foreignKey, index, pgTable, primaryKey, uuid } from 'dri
 import { accounts } from './accounts.js';
 import { budgetPlans } from './budget-plans.js';
 
-/** What a plan gives to an expense category. */
 export const budgetAmounts = pgTable(
   'budget_amounts',
   {

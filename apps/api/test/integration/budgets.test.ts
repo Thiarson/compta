@@ -88,7 +88,7 @@ describe('budgets', () => {
       await createCategory(ctx.app, headers, { name: 'Salary', type: 'income' }),
       await createCategory(ctx.app, bob.headers),
       wallet,
-      food, // twice
+      food,
     ];
 
     for (const { id } of refused) {

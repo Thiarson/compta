@@ -76,7 +76,6 @@ export function buildBudgetsRepository(db: Database['db']) {
         .values(amounts.map(({ categoryId, amount }) => ({ planId, userId, categoryId, amount })));
     },
 
-    /** Totals per month and category, for the 3 months before the given one. */
     async getPastTotals(userId: string, month: string) {
       const pastMonth = sql<string>`to_char(${journalEntries.date}, 'YYYY-MM')`;
       const activeCategoryId = sql<

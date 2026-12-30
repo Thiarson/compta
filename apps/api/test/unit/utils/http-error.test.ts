@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   BadRequestError,
   ConflictError,
-  ForbiddenError,
   HttpError,
   InternalServerError,
   NotFoundError,
@@ -16,7 +15,6 @@ describe('HttpError subclasses', () => {
   it.each([
     { ErrorClass: BadRequestError, status: 400, code: 'BAD_REQUEST' },
     { ErrorClass: UnauthorizedError, status: 401, code: 'UNAUTHORIZED' },
-    { ErrorClass: ForbiddenError, status: 403, code: 'FORBIDDEN' },
     { ErrorClass: NotFoundError, status: 404, code: 'NOT_FOUND' },
     { ErrorClass: ConflictError, status: 409, code: 'CONFLICT' },
     { ErrorClass: InternalServerError, status: 500, code: 'INTERNAL_SERVER_ERROR' },

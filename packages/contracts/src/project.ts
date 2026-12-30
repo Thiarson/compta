@@ -11,7 +11,7 @@ export const projectKinds = ['target', 'monthly'] as const;
 
 export type ProjectKind = (typeof projectKinds)[number];
 
-export const projectMoveTypes = ['add', 'withdraw'] as const;
+const projectMoveTypes = ['add', 'withdraw'] as const;
 
 export type ProjectMoveType = (typeof projectMoveTypes)[number];
 
