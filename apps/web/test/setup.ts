@@ -25,7 +25,7 @@ HTMLInputElement.prototype.showPicker = () => {};
 // jsdom has no canvas; axe asks for one and jsdom logs "not implemented".
 HTMLCanvasElement.prototype.getContext = () => null;
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 
 afterEach(() => {
   cleanup();
