@@ -14,7 +14,6 @@ export function ActivityDialog({
   open,
   onOpenChange,
 }: {
-  // the activity to edit; none to add one
   activity?: Activity;
   parents: Activity[];
   open: boolean;
@@ -28,6 +27,7 @@ export function ActivityDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[name, parentId]}
       title={activity ? m.activity_edit() : m.activity_add()}
       description={activity ? m.activity_edit_description() : m.activity_add_description()}
       submitLabel={isPending ? m.saving() : submitLabel}

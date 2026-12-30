@@ -27,6 +27,7 @@ export function PayDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[form.amount, form.accountId, form.date]}
       title={m.payment_pay_title({ name: payment.name })}
       description={m.payment_pay_description()}
       submitLabel={form.isPending ? m.saving() : m.payment_pay_submit()}

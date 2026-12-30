@@ -2,7 +2,9 @@ import { FormDialog } from '@/components/ui/form-dialog';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useAccountForm } from '@/features/account/hooks/use-account-form';
+import { onAmountChange } from '@/lib/amount-input';
 import { errorMessage } from '@/lib/api-error';
+import { groupDigits } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
@@ -11,15 +13,12 @@ export function AccountDialog({
   account,
   open,
   onOpenChange,
-  onCreated,
 }: {
-  // the account to edit; none to add one
   account?: Account;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreated: (accountId: string) => void;
 }) {
-  const form = useAccountForm({ account, onOpenChange, onCreated });
+  const form = useAccountForm({ account, onOpenChange });
   const submitLabel = account ? m.save() : m.account_create();
   const pendingLabel = account ? m.saving() : m.account_creating();
 
@@ -27,6 +26,7 @@ export function AccountDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[form.name, form.openingAmount, form.openingDate]}
       title={account ? m.account_edit() : m.account_add()}
       description={account ? m.account_edit_description() : m.account_add_description()}
       submitLabel={form.isPending ? pendingLabel : submitLabel}
@@ -53,11 +53,10 @@ export function AccountDialog({
         <FieldLabel htmlFor="account-opening-balance">{m.opening_balance_ar()}</FieldLabel>
         <Input
           id="account-opening-balance"
-          type="number"
-          step={1}
+          autoComplete="off"
           placeholder="0"
-          value={form.openingAmount}
-          onChange={(event) => form.setOpeningAmount(event.target.value)}
+          value={groupDigits(form.openingAmount)}
+          onChange={onAmountChange(form.setOpeningAmount, { allowNegative: true })}
           aria-invalid={form.showAmountError}
           aria-describedby="account-opening-balance-hint"
         />

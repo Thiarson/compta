@@ -1,5 +1,5 @@
+import { Panel } from '@/components/ui/panel';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 
 export function EmptyState({
   title,
@@ -13,10 +13,12 @@ export function EmptyState({
   onAction: () => void;
 }) {
   return (
-    <Card className="items-start gap-3 px-4">
-      <h2 className="font-heading text-lg font-semibold">{title}</h2>
+    <Panel aria-label={title} className="items-start gap-2">
+      <h2 className="text-2xl leading-tight">{title}</h2>
       <p className="text-muted-foreground">{description}</p>
-      <Button onClick={onAction}>{actionLabel}</Button>
-    </Card>
+      <Button className="mt-2" onClick={onAction}>
+        {actionLabel}
+      </Button>
+    </Panel>
   );
 }

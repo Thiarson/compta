@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { createVerifiedUser, waitForEmailLink } from './support/api';
-import { logIn } from './support/ui';
+import { expectHome, logIn } from './support/ui';
 
 test('a forgotten password can be reset once, and only the new one works', async ({ page }) => {
   const user = await createVerifiedUser();
@@ -23,7 +23,7 @@ test('a forgotten password can be reset once, and only the new one works', async
   await expect(page.getByText('Invalid email or password')).toBeVisible();
 
   await logIn(page, user, newPassword);
-  await expect(page.getByRole('button', { name: 'Personal' })).toBeVisible();
+  await expectHome(page);
 
   await page.goto(link);
   await expect(page.getByText('Link expired')).toBeVisible();

@@ -18,18 +18,16 @@ export function useBudgetForm({
   plan,
   categories,
   savings,
-  open,
-  onOpenChange,
+  onSaved,
 }: {
   month: string;
   plan: BudgetPlan | null;
   categories: Category[];
   savings: number;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onSaved: () => void;
 }) {
   const { mutate, error, isPending } = useSaveBudget();
-  const suggestions = useBudgetSuggestions(month, open).data;
+  const suggestions = useBudgetSuggestions(month).data;
   const [income, setIncome] = useState(String(plan?.income || ''));
   const [texts, setTexts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -68,10 +66,7 @@ export function useBudgetForm({
     setTouched(true);
     if (isInvalid(income) || filled.some(({ id }) => isInvalid(textOf(id)))) return;
 
-    mutate(
-      { month, body: { income: parseAmount(income)!, amounts } },
-      { onSuccess: () => onOpenChange(false) },
-    );
+    mutate({ month, body: { income: parseAmount(income)!, amounts } }, { onSuccess: onSaved });
   }
 
   return {

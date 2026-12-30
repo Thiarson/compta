@@ -1,7 +1,7 @@
-import { MAX_AMOUNT } from '@compta/contracts';
-
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { onAmountChange } from '@/lib/amount-input';
+import { groupDigits } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
 export function AmountField({
@@ -16,7 +16,7 @@ export function AmountField({
   label?: string;
   value: string;
   onValueChange: (value: string) => void;
-  showError: boolean;
+  showError?: boolean;
   hint?: string;
 }) {
   return (
@@ -24,14 +24,11 @@ export function AmountField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
-        type="number"
-        inputMode="decimal"
-        min={1}
-        max={MAX_AMOUNT}
-        step={1}
+        inputMode="numeric"
+        autoComplete="off"
         placeholder="0"
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
+        value={groupDigits(value)}
+        onChange={onAmountChange(onValueChange)}
         aria-invalid={showError}
         aria-describedby={hint && `${id}-hint`}
       />

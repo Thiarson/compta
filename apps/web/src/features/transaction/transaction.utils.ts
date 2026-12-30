@@ -1,50 +1,50 @@
 import { addDays, addMonths, addYears } from 'date-fns';
 
-import { fromIsoDate, isSameDay, toIsoDate } from '@/lib/utils';
+import { formatMonth } from '@/lib/dates';
+import { toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
-import { getLocale } from '@/paraglide/runtime';
 
 import type { Account } from '@/features/account/account.hooks';
 import type {
   EditableTransaction,
   Transaction,
-  TransactionType,
+  TransactionFormType,
 } from '@/features/transaction/transaction.hooks';
 
-export type Period = 'day' | 'month' | 'year' | 'all';
-export type TypeFilter = TransactionType | 'all';
+export type Period = 'month' | 'year' | 'all';
+export type PeriodWithDay = Period | 'day';
+export type TypeFilter = TransactionFormType | 'debt' | 'all';
 
-const dayFormatter = new Intl.DateTimeFormat(getLocale(), {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-});
-const dayWithYearFormatter = new Intl.DateTimeFormat(getLocale(), {
-  weekday: 'long',
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-});
-const monthFormatter = new Intl.DateTimeFormat(getLocale(), { year: 'numeric', month: 'long' });
+const isoPrefixLength: Record<PeriodWithDay, number> = { day: 10, month: 7, year: 4, all: 0 };
 
-const isoPrefixLength: Record<Period, number> = { day: 10, month: 7, year: 4, all: 0 };
-
-export function toIsoPeriod(period: Period, date: Date) {
+export function toIsoPeriod(period: PeriodWithDay, date: Date) {
   return toIsoDate(date).slice(0, isoPrefixLength[period]);
 }
 
-export function isInPeriod(isoDate: string, period: Period, date: Date) {
+export function isInPeriod(isoDate: string, period: PeriodWithDay, date: Date) {
   return isoDate.startsWith(toIsoPeriod(period, date));
 }
 
-export function shiftDate(date: Date, period: Exclude<Period, 'all'>, step: 1 | -1) {
-  const add = { day: addDays, month: addMonths, year: addYears }[period];
-  return add(date, step);
+const shifts = { day: addDays, month: addMonths, year: addYears };
+
+export function shiftDate(date: Date, period: Exclude<PeriodWithDay, 'all'>, step: 1 | -1) {
+  return shifts[period](date, step);
+}
+
+export function periodLabel(period: Period, date: Date) {
+  if (period === 'all') return m.period_all();
+  return period === 'year' ? String(date.getFullYear()) : formatMonth(date);
 }
 
 // Opening balances, transfers and debts are neither income nor expense.
 export function isIncomeOrExpense({ type }: Pick<Transaction, 'type'>) {
   return type === 'income' || type === 'expense';
+}
+
+// The interest paid on a debt is an expense, but belongs with the debt too.
+export function isOfType({ type, debtId }: Transaction, filter: TypeFilter) {
+  if (filter === 'debt') return type === 'debt' || debtId !== undefined;
+  return filter === 'all' || type === filter;
 }
 
 export function summarizeTransactions(transactions: Pick<Transaction, 'type' | 'amount'>[]) {
@@ -70,7 +70,6 @@ export function isInAccount({ accountId, toAccountId }: Transaction, id: string)
   return accountId === id || toAccountId === id;
 }
 
-// What the transaction changes in one of its accounts.
 export function signedAmount({ type, toAccountId, amount }: Transaction, accountId: string) {
   const isMoneyOut = type === 'expense' || (type === 'transfer' && toAccountId !== accountId);
   return isMoneyOut ? -amount : amount;
@@ -80,12 +79,19 @@ export function transactionTitle({ type, description }: Transaction) {
   return type === 'opening' ? m.opening_balance() : (description ?? '');
 }
 
-export function transferLabel(transfer: Transaction, accountId: string, accounts: Account[]) {
-  const isOutgoing = transfer.accountId === accountId;
-  const otherId = isOutgoing ? transfer.toAccountId : transfer.accountId;
-  const name = accounts.find(({ id }) => id === otherId)?.name ?? m.account_deleted();
+// « Cash », or « Bank to Cash » for a transfer.
+export function accountLabel(transaction: Transaction, accounts: Account[]) {
+  const nameOf = (accountId?: string) => accounts.find(({ id }) => id === accountId)?.name;
+  const name = nameOf(transaction.accountId);
 
-  return isOutgoing ? m.transfer_to_named({ name }) : m.transfer_from_named({ name });
+  if (transaction.type === 'transfer') {
+    return m.transfer_between({
+      from: name ?? m.account_deleted(),
+      to: nameOf(transaction.toAccountId) ?? m.account_deleted(),
+    });
+  }
+  // an expense that someone else paid touches no account
+  return name ?? m.debt_kind_paid_for_me();
 }
 
 // An opening balance is changed with its account, a debt and its interest from the debts page, and a
@@ -120,55 +126,4 @@ export function searchTransactions(transactions: Transaction[], query: string) {
       normalize(transactionTitle(transaction)).includes(text) ||
       (isNumber && String(transaction.amount).includes(digits)),
   );
-}
-
-// French dates start in lower case (« lundi 15 juin »), but these are used as headings.
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-export function periodLabel(period: Period, date: Date) {
-  if (period === 'all') return m.period_all();
-  if (period === 'year') return String(date.getFullYear());
-  if (period === 'month') return capitalize(monthFormatter.format(date));
-  if (isSameDay(date, new Date())) return m.today();
-
-  const isThisYear = date.getFullYear() === new Date().getFullYear();
-  return capitalize((isThisYear ? dayFormatter : dayWithYearFormatter).format(date));
-}
-
-export function describeCount(count: number, type: TypeFilter) {
-  return m.transaction_count({ count, type });
-}
-
-export function emptyMessage(period: Period, date: Date, type: TypeFilter) {
-  if (period === 'all') return m.none_ever({ type });
-
-  const isCurrent = isInPeriod(toIsoDate(new Date()), period, date);
-  const messages = isCurrent
-    ? { day: m.none_today, month: m.none_this_month, year: m.none_this_year }
-    : { day: m.none_on_day, month: m.none_in_month, year: m.none_in_year };
-  return messages[period]({ type });
-}
-
-export type TransactionGroup = { key: string; label?: string; transactions: Transaction[] };
-
-// A month is split by day, longer periods by month. Expects the list sorted by date.
-export function groupTransactions(transactions: Transaction[], period: Period) {
-  if (period === 'day') return [{ key: 'day', transactions }] as TransactionGroup[];
-
-  const groups: TransactionGroup[] = [];
-  for (const transaction of transactions) {
-    const key = transaction.date.slice(0, period === 'month' ? 10 : 7);
-    let group = groups.at(-1);
-    if (group?.key !== key) {
-      const formatter = period === 'month' ? dayFormatter : monthFormatter;
-      group = {
-        key,
-        label: capitalize(formatter.format(fromIsoDate(transaction.date))),
-        transactions: [],
-      };
-      groups.push(group);
-    }
-    group.transactions.push(transaction);
-  }
-  return groups;
 }

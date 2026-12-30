@@ -1,52 +1,41 @@
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { FieldError } from '@/components/ui/field';
-
-import type { ComponentProps, ReactNode } from 'react';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { DiscardDialog } from '@/components/ui/discard-dialog';
+import { FormPanel, type FormPanelProps } from '@/components/ui/form-panel';
+import { useDiscardGuard } from '@/hooks/use-discard-guard';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export function FormDialog({
   open,
   onOpenChange,
-  title,
-  description,
-  submitLabel,
-  isSubmitDisabled,
-  error,
-  children,
-  ...formProps
+  values,
+  ...panelProps
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
-  description: string;
-  submitLabel: string;
-  isSubmitDisabled: boolean;
-  error?: string | null;
-  children: ReactNode;
-} & Pick<ComponentProps<'form'>, 'onSubmit' | 'noValidate'>) {
+  // everything the user can change, to ask before losing it
+  values: unknown[];
+} & FormPanelProps) {
+  const isMobile = useIsMobile();
+  const { requestOpenChange, discardDialog } = useDiscardGuard({ open, onOpenChange, values });
+  const content = (
+    <>
+      <FormPanel {...panelProps} onCancel={() => requestOpenChange(false)} />
+      <DiscardDialog {...discardDialog} />
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <BottomSheet open={open} onOpenChange={requestOpenChange}>
+        {content}
+      </BottomSheet>
+    );
+  }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-        <form className="flex flex-col gap-4" {...formProps}>
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          {children}
-          {error && <FieldError>{error}</FieldError>}
-          <DialogFooter showCloseButton>
-            <Button type="submit" disabled={isSubmitDisabled}>
-              {submitLabel}
-            </Button>
-          </DialogFooter>
-        </form>
+    <Dialog open={open} onOpenChange={requestOpenChange}>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0">
+        {content}
       </DialogContent>
     </Dialog>
   );

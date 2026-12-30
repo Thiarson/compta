@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { mockDashboardApi, apiUrl } from '@test/helpers/handlers';
+import { mockAppApi, apiUrl } from '@test/helpers/handlers';
 import { renderApp } from '@test/helpers/render';
+import { groupDigits } from '@/lib/utils';
 import { server } from '@test/helpers/server';
 
 import type {
@@ -80,7 +81,7 @@ async function renderBudget({
   suggestions?: BudgetSuggestionsResponse;
 } = {}) {
   const store = { plans, categories: listed, saved: [] as (SaveBudgetBody & { month: string })[] };
-  mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
+  mockAppApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
   const monthOf = (request: Request) => new URL(request.url).searchParams.get('month')!;
   server.use(
     http.get(apiUrl('/categories'), () => HttpResponse.json(store.categories)),
@@ -108,22 +109,34 @@ async function renderBudget({
       HttpResponse.json(expenses.filter(({ date }) => date.startsWith(monthOf(request)))),
     ),
   );
-  await renderApp('/budget');
+  const { router } = await renderApp('/budget');
   await screen.findByRole('list', { name: 'Not planned' });
-  return { store, user: userEvent.setup() };
+  return { store, router, user: userEvent.setup() };
 }
 
 const openForm = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(screen.getByRole('button', { name }));
-  return within(await screen.findByRole('dialog', { name }));
+  return within(await screen.findByRole('form', { name }));
 };
 const figure = (label: string) =>
   plain(screen.getByText(label, { selector: 'dt' }).nextElementSibling);
 
 const plain = (element: Element | null) => element?.textContent?.replace(/\s/g, ' ');
-const listed = (name: string) =>
-  within(screen.getByRole('list', { name })).getAllByRole('listitem').map(plain);
-const dialogClosed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+const unplanned = () =>
+  within(screen.getByRole('list', { name: 'Not planned' }))
+    .getAllByRole('listitem')
+    .map(plain);
+const planned = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => [...row.children].map(plain));
+const headline = () => plain(screen.getByText(/left to spend|over budget/));
+// the calendar has its own arrows
+const inPage = () => within(screen.getByRole('main'));
+const previousMonth = () => inPage().getByRole('button', { name: 'Previous month' });
+const nextMonth = () => inPage().getByRole('button', { name: 'Next month' });
+const formClosed = () => waitFor(() => expect(screen.queryByRole('form')).toBeNull());
 
 beforeEach(() => {
   // only Date is faked so timers, MSW and queries keep working
@@ -136,63 +149,43 @@ describe('Budget page', () => {
   it('compares spending with the plan, and lists the rest apart', async () => {
     await renderBudget();
 
-    expect(listed('Planned')).toEqual([
-      'Food200 000 Ar left100 000 Ar of 300 000 Ar',
-      'Fuel20 000 Ar over120 000 Ar of 100 000 Ar',
+    expect(planned()).toEqual([
+      ['Food', '100 000 Ar spent of 300 000 Ar', '200 000 Ar'],
+      ['Fuel', '120 000 Ar spent of 100 000 Ar', '20 000 Ar over'],
     ]);
-    expect(listed('Not planned')).toEqual(['Old bills5 000 Ar', 'Uncategorized2 000 Ar']);
-    // 400 000 - 220 000, over the 16 days left
-    const summary = screen.getByText('Left to spend').parentElement;
-    expect(plain(summary)).toBe(
-      'Left to spend180 000 Arof 400 000 Ar · about 11 250 Ar a day until the end of the month',
+    expect(unplanned()).toEqual(['Old bills5 000 Ar', 'Uncategorized2 000 Ar']);
+    // 400 000 - 220 000, over the 16 days left and rounded down to the hundred
+    expect(headline()).toBe('180 000 Ar left to spend');
+    expect(plain(screen.getByText(/a day/).parentElement)).toContain(
+      'That is about 11 200 Ar a day until 30 June.',
     );
-    const bar = screen.getByRole('progressbar', { name: 'Spent on Fuel' });
-    expect(bar).toHaveAttribute('aria-valuenow', '100000');
   });
 
   it('shows another month against its plan, without a daily amount', async () => {
     const { user } = await renderBudget({ plans: [{ ...june, month: '2025-05' }] });
     expect(screen.getByText('Same budget as May 2025.')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    await user.click(previousMonth());
 
     await waitFor(() =>
-      expect(listed('Planned')[0]).toBe('Food270 000 Ar left30 000 Ar of 300 000 Ar'),
+      expect(planned()[0]).toEqual(['Food', '30 000 Ar spent of 300 000 Ar', '270 000 Ar']),
     );
-    expect(screen.getAllByText('May 2025')).toHaveLength(2);
-    expect(plain(screen.getByText('Left to spend').parentElement)).toBe(
-      'Left to spend370 000 Arof 400 000 Ar',
-    );
+    expect(headline()).toBe('370 000 Ar left to spend');
+    expect(screen.queryByText(/a day/)).toBeNull();
+    expect(screen.queryByText(/Same budget as/)).toBeNull();
   });
 
-  it('opens the expenses of a category', async () => {
-    const { user } = await renderBudget();
+  it('opens the expenses of a category in the month shown', async () => {
+    const { user, router } = await renderBudget();
 
-    await user.click(screen.getByRole('button', { name: 'Food' }));
+    await user.click(screen.getByRole('link', { name: 'Uncategorized' }));
 
-    const sheet = within(await screen.findByRole('dialog', { name: 'Food' }));
-    expect(sheet.getAllByRole('listitem').map(plain)).toEqual([
-      'MarketJun 10 · Food40 000 Ar',
-      'RiceJun 2 · Food60 000 Ar',
-    ]);
-  });
-
-  it('shows the expenses of the day picked in the calendar, also in another month', async () => {
-    const { user } = await renderBudget();
-
-    await user.click(screen.getByRole('button', { name: /June 10, 2025/ }));
-    expect(listed('Tuesday, June 10')).toEqual([
-      'DieselJun 10 · Fuel120 000 Ar',
-      'MarketJun 10 · Food40 000 Ar',
-    ]);
-
-    await user.click(screen.getByRole('button', { name: 'Show all' }));
-    expect(listed('Planned')).toHaveLength(2);
-
-    await user.click(screen.getByRole('button', { name: /July 1, 2025/ }));
-    expect(await screen.findByText('No expenses that day.')).toBeInTheDocument();
-    // in the calendar and above the list
-    expect(screen.getAllByText('July 2025')).toHaveLength(2);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/transactions'));
+    expect(router.state.location.search).toEqual({
+      month: '2025-06',
+      type: 'expense',
+      category: 'none',
+    });
   });
 
   it('warns from 80% of an amount', async () => {
@@ -200,12 +193,10 @@ describe('Budget page', () => {
       plans: [{ ...june, amounts: [{ categoryId: 'c1', amount: 125_000 }] }],
     });
 
-    expect(listed('Planned')).toEqual([
-      'Food25 000 Ar left, almost reached100 000 Ar of 125 000 Ar',
-    ]);
+    expect(planned()).toEqual([['Food', '100 000 Ar spent of 125 000 Ar', '25 000 Ar left']]);
   });
 
-  it('counts monthly projects in the plan, and what was really set aside in past months', async () => {
+  it('counts monthly goals in the plan, and what was really set aside in past months', async () => {
     const target = { ...savings, id: 'j2', name: 'Laptop', kind: 'target' as const };
     const { user } = await renderBudget({
       plans: [{ ...june, month: '2025-05' }],
@@ -213,19 +204,18 @@ describe('Budget page', () => {
     });
 
     expect(figure('Expected income')).toBe('1 000 000 Ar');
-    expect(figure('Planned')).toBe('500 000 Ar');
+    expect(figure('Planned spending')).toBe('400 000 Ar');
+    expect(figure('Monthly saving')).toBe('100 000 Ar');
     expect(figure('Left to assign')).toBe('500 000 Ar');
-    const bar = screen.getByRole('progressbar', { name: 'Set aside for monthly projects' });
-    expect(bar).toHaveAttribute('aria-valuenow', '50000');
-    expect(bar).toHaveAttribute('aria-valuemax', '100000');
 
-    await user.click(screen.getByRole('button', { name: 'Previous month' }));
-    await waitFor(() => expect(figure('Planned')).toBe('420 000 Ar'));
+    await user.click(previousMonth());
+    await waitFor(() => expect(figure('Monthly saving')).toBe('20 000 Ar'));
+    expect(figure('Left to assign')).toBe('580 000 Ar');
   });
 
   it('says when more is planned than the income', async () => {
     await renderBudget({ plans: [{ ...june, income: 350_000 }] });
-    expect(figure('Planned beyond the income')).toBe('50 000 Ar');
+    expect(figure('Left to assign')).toBe('−50 000 Ar');
   });
 
   it('creates a budget from the last months, and follows what is left to assign', async () => {
@@ -236,16 +226,16 @@ describe('Budget page', () => {
     });
     expect(screen.getByText('No budget for this month')).toBeInTheDocument();
 
-    const dialog = await openForm(user, 'Create my budget');
-    await user.click(await dialog.findByRole('button', { name: /Fill the empty amounts/ }));
-    expect(dialog.getByLabelText('Expected income (Ar)')).toHaveValue(800_000);
-    expect(dialog.getByLabelText('Food (Ar)')).toHaveValue(250_000);
-    expect(dialog.queryByLabelText('Old bills (Ar)')).toBeNull();
-    await user.type(dialog.getByLabelText('Fuel (Ar)'), '50000');
-    expect(plain(dialog.getByRole('status'))).toBe('Left to assign 400 000 Ar');
-    await user.click(dialog.getByRole('button', { name: 'Save changes' }));
+    const form = await openForm(user, 'Create my budget');
+    await user.click(await form.findByRole('button', { name: /Fill the empty amounts/ }));
+    expect(form.getByLabelText('Expected income (Ar)')).toHaveValue(groupDigits('800000'));
+    expect(form.getByLabelText('Food (Ar)')).toHaveValue(groupDigits('250000'));
+    expect(form.queryByLabelText('Old bills (Ar)')).toBeNull();
+    await user.type(form.getByLabelText('Fuel (Ar)'), '50000');
+    expect(plain(form.getByRole('status'))).toBe('Left to assign 400 000 Ar');
+    await user.click(form.getByRole('button', { name: 'Save changes' }));
 
-    await dialogClosed();
+    await formClosed();
     expect(store.saved).toEqual([
       {
         month: '2025-06',
@@ -256,17 +246,17 @@ describe('Budget page', () => {
         ],
       },
     ]);
-    await waitFor(() => expect(listed('Planned')).toHaveLength(2));
+    await waitFor(() => expect(planned()).toHaveLength(2));
   });
 
   it('edits a reused plan as the plan of the month shown', async () => {
     const { store, user } = await renderBudget({ plans: [{ ...june, month: '2025-05' }] });
 
-    const dialog = await openForm(user, 'Edit budget');
-    await user.clear(dialog.getByLabelText('Fuel (Ar)'));
-    await user.click(dialog.getByRole('button', { name: 'Save changes' }));
+    const form = await openForm(user, 'Edit budget');
+    await user.clear(form.getByLabelText('Fuel (Ar)'));
+    await user.click(form.getByRole('button', { name: 'Save changes' }));
 
-    await dialogClosed();
+    await formClosed();
     expect(store.saved).toEqual([{ ...june, amounts: [june.amounts[0]] }]);
   });
 
@@ -280,66 +270,100 @@ describe('Budget page', () => {
       ],
     });
 
-    expect(listed('Planned')[0]).toBe(
-      'Food200 000 Ar left100 000 Ar of 300 000 Ar60 000 Ar still to pay',
-    );
-    expect(listed('Not planned')).toContain('Health0 Ar7 000 Ar still to pay');
+    expect(planned()[0]).toEqual([
+      'Food',
+      '100 000 Ar spent of 300 000 Ar',
+      '200 000 Ar60 000 Ar still to pay',
+    ]);
+    expect(unplanned()).toContain('Health0 Ar7 000 Ar still to pay');
     // (400 000 - 220 000 spent - 60 000 to pay) / 16 days
-    expect(screen.getByText(/about 7.500 Ar a day/)).toBeInTheDocument();
+    expect(plain(screen.getByText(/a day/).parentElement)).toContain(
+      '60 000 Ar of it is for bills still to pay. That leaves about 7 500 Ar a day until 30 June.',
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    await user.click(previousMonth());
     await waitFor(() => expect(screen.queryByText(/still to pay/)).toBeNull());
 
     // what is late only counts in the current month
-    await user.click(screen.getByRole('button', { name: 'Next month' }));
-    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    await user.click(nextMonth());
+    await user.click(nextMonth());
     await waitFor(() =>
-      expect(listed('Planned')[0]).toBe(
-        'Food300 000 Ar left0 Ar of 300 000 Ar50 000 Ar still to pay',
-      ),
+      expect(planned()[0]).toEqual([
+        'Food',
+        '0 Ar spent of 300 000 Ar',
+        '300 000 Ar50 000 Ar still to pay',
+      ]),
     );
   });
 
-  it('warns when what is left does not cover what is still to pay', async () => {
+  it('gives no daily amount when what is left does not cover what is still to pay', async () => {
     await renderBudget({ payments: [{ ...payment, amount: 250_000 }] });
 
-    expect(listed('Planned')[0]).toContain('250 000 Ar still to pay, more than what is left');
+    expect(planned()[0][2]).toBe('200 000 Ar250 000 Ar still to pay');
+    expect(screen.queryByText(/a day/)).toBeNull();
   });
 
   it('fills an amount with what is spent and still to pay', async () => {
     const { user } = await renderBudget({ payments: [payment] });
 
-    const dialog = await openForm(user, 'Edit budget');
-    await user.click(dialog.getByRole('button', { name: /^Food: Use 150\s000\sAr/ }));
+    const form = await openForm(user, 'Edit budget');
+    await user.click(form.getByRole('button', { name: /^Food: Use 150\s000\sAr/ }));
 
-    expect(dialog.getByLabelText('Food (Ar)')).toHaveValue(150_000);
-    expect(dialog.queryByRole('button', { name: /^Fuel: Use/ })).toBeNull();
+    expect(form.getByLabelText('Food (Ar)')).toHaveValue(groupDigits('150000'));
+    expect(form.queryByRole('button', { name: /^Fuel: Use/ })).toBeNull();
+  });
+
+  it('comes back to the month it was opened from, asking first about changes', async () => {
+    const { store, user, router } = await renderBudget({ plans: [{ ...june, month: '2025-05' }] });
+    await user.click(previousMonth());
+    await waitFor(() => expect(router.state.location.search).toEqual({ month: '2025-05' }));
+
+    const unchanged = await openForm(user, 'Edit budget');
+    expect(plain(unchanged.getByText(/spent/))).toBe('30 000 Ar spent');
+    await user.click(unchanged.getByRole('button', { name: 'Cancel' }));
+    await formClosed();
+    expect(router.state.location).toMatchObject({
+      pathname: '/budget',
+      search: { month: '2025-05' },
+    });
+
+    const form = await openForm(user, 'Edit budget');
+    await user.type(form.getByLabelText('Food (Ar)'), '5');
+    await user.click(form.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(router.state.location.pathname).toBe('/budget/edit');
+
+    // a link asks too, then goes where it was going
+    await user.click(screen.getByRole('link', { name: 'Reports' }));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/reports'));
+    expect(store.saved).toEqual([]);
   });
 
   it('needs an income', async () => {
     const { store, user } = await renderBudget({ plans: [] });
 
-    const dialog = await openForm(user, 'Create my budget');
-    await user.click(dialog.getByRole('button', { name: 'Save changes' }));
+    const form = await openForm(user, 'Create my budget');
+    await user.click(form.getByRole('button', { name: 'Save changes' }));
 
-    expect(dialog.getByLabelText('Expected income (Ar)')).toBeInvalid();
+    expect(form.getByLabelText('Expected income (Ar)')).toBeInvalid();
     expect(store.saved).toEqual([]);
   });
 
   it('adds a first category without leaving the form or losing what was typed', async () => {
     const { store, user } = await renderBudget({ plans: [], listed: [] });
 
-    const dialog = await openForm(user, 'Create my budget');
-    expect(dialog.getByRole('list', { name: 'Starter sets' })).toBeInTheDocument();
-    await user.type(dialog.getByLabelText('Expected income (Ar)'), '1000');
-    await user.type(dialog.getByLabelText('New expense category'), 'Food{Enter}');
+    const form = await openForm(user, 'Create my budget');
+    expect(form.getByRole('list', { name: 'Starter sets' })).toBeInTheDocument();
+    await user.type(form.getByLabelText('Expected income (Ar)'), '1000');
+    await user.type(form.getByLabelText('New expense category'), 'Food{Enter}');
 
-    await user.type(await dialog.findByLabelText('Food (Ar)'), '400');
-    expect(dialog.getByLabelText('Expected income (Ar)')).toHaveValue(1000);
+    await user.type(await form.findByLabelText('Food (Ar)'), '400');
+    expect(form.getByLabelText('Expected income (Ar)')).toHaveValue(groupDigits('1000'));
     expect(store.saved).toEqual([]);
-    await user.click(dialog.getByRole('button', { name: 'Save changes' }));
+    await user.click(form.getByRole('button', { name: 'Save changes' }));
 
-    await dialogClosed();
+    await formClosed();
     expect(store.saved).toEqual([
       { month: '2025-06', income: 1000, amounts: [{ categoryId: 'new-Food', amount: 400 }] },
     ]);

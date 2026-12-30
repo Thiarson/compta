@@ -3,11 +3,9 @@ import { useDeleteTransaction, type Transaction } from '@/features/transaction/t
 export function useDeleteTransactionConfirmation({
   transaction,
   onOpenChange,
-  onDeleted,
 }: {
   transaction: Transaction | null;
   onOpenChange: (open: boolean) => void;
-  onDeleted: () => void;
 }) {
   const { mutateAsync, error, isPending } = useDeleteTransaction();
 
@@ -16,7 +14,6 @@ export function useDeleteTransactionConfirmation({
 
     try {
       await mutateAsync(transaction.id);
-      onDeleted();
       onOpenChange(false);
     } catch {
       // surfaced via `error` below

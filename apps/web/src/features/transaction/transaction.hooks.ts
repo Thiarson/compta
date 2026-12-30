@@ -9,8 +9,6 @@ import type {
   TransactionType,
 } from '@compta/contracts';
 
-export type { TransactionType };
-
 export type TransactionFormType = TransactionType | 'transfer';
 
 export type Transaction = AllTransactionResponse[number];

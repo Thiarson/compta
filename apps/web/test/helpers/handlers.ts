@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from './server';
 
 import type {
+  ActivityReportResponse,
   AllAccountsResponse,
   AllActivitiesResponse,
   AllCategoriesResponse,
@@ -53,8 +54,14 @@ export function mockCategories(categories: AllCategoriesResponse = []) {
   server.use(http.get(apiUrl('/categories'), () => HttpResponse.json(categories)));
 }
 
-export function mockActivities(activities: AllActivitiesResponse = []) {
-  server.use(http.get(apiUrl('/activities'), () => HttpResponse.json(activities)));
+export function mockActivities(
+  activities: AllActivitiesResponse = [],
+  report: ActivityReportResponse = [],
+) {
+  server.use(
+    http.get(apiUrl('/activities'), () => HttpResponse.json(activities)),
+    http.get(apiUrl('/activities/report'), () => HttpResponse.json(report)),
+  );
 }
 
 export function mockScheduledPayments(payments: AllScheduledPaymentsResponse = []) {
@@ -79,7 +86,7 @@ export function mockBudget(
   );
 }
 
-// What the "My plan" part of the dashboard reads, besides the accounts and transactions.
+// What the money free to spend and the calendar read, besides the accounts and transactions.
 export function mockPlan() {
   mockDebts();
   mockScheduledPayments();
@@ -110,7 +117,7 @@ export function createGate() {
   return { opened, open };
 }
 
-export function mockDashboardApi({
+export function mockAppApi({
   accounts = [],
   transactions = [],
   categories = [],

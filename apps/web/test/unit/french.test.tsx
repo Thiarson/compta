@@ -4,13 +4,11 @@ import { http, HttpResponse } from 'msw';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, errorMessage, getFieldErrors } from '@/lib/api-error';
-import {
-  describeCount,
-  emptyMessage,
-  groupTransactions,
-  periodLabel,
-} from '@/features/transaction/transaction.utils';
-import { apiError, apiUrl, mockDashboardApi, mockSession } from '@test/helpers/handlers';
+import { formatDay } from '@/lib/dates';
+import { formatCurrency } from '@/lib/utils';
+import { m } from '@/paraglide/messages';
+import { periodLabel } from '@/features/transaction/transaction.utils';
+import { apiError, apiUrl, mockAppApi, verifiedUser, mockSession } from '@test/helpers/handlers';
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
 
@@ -24,35 +22,17 @@ const plain = (text: string) => text.replace(/\s/g, ' ');
 describe('French', () => {
   it('formats dates in French, capitalised as headings', () => {
     expect(periodLabel('month', new Date(2025, 5, 15))).toBe('Juin 2025');
-    expect(periodLabel('day', new Date(2024, 0, 1))).toBe('Lundi 1 janvier 2024');
+    expect(formatDay('2024-01-01')).toBe('lundi 1 janvier 2024');
+  });
 
-    const transaction = {
-      id: 't1',
-      accountId: 'a1',
-      categoryId: null,
-      activityId: null,
-      type: 'income' as const,
-      amount: 5000,
-      description: 'Salaire',
-      date: '2025-08-01',
-      createdAt: '2025-08-01T00:00:00.000Z',
-    };
-    expect(groupTransactions([transaction], 'year')[0].label).toBe('Août 2025');
+  it('formats amounts as in French', () => {
+    expect(plain(formatCurrency(-1_234_567))).toBe('−1 234 567 Ar');
   });
 
   it('follows French plural rules, where zero is singular', () => {
-    expect(describeCount(0, 'expense')).toBe('0 dépense');
-    expect(describeCount(1, 'income')).toBe('1 revenu');
-    expect(plain(describeCount(1500, 'all'))).toBe('1 500 transactions');
-  });
-
-  it('agrees the empty message with the transaction type', () => {
-    const past = new Date(2020, 0, 1);
-
-    expect(emptyMessage('month', new Date(), 'all')).toBe(
-      'Aucune transaction enregistrée ce mois-ci pour le moment.',
-    );
-    expect(emptyMessage('year', past, 'income')).toBe('Aucun revenu enregistré cette année-là.');
+    expect(m.search_count({ count: 0 })).toBe('0 résultat');
+    expect(m.search_count({ count: 1 })).toBe('1 résultat');
+    expect(plain(m.search_count({ count: 1500 }))).toBe('1 500 résultats');
   });
 
   it('translates API errors from their code', () => {
@@ -108,14 +88,21 @@ describe('French', () => {
     expect(await screen.findByLabelText('E-mail')).toBeInTheDocument();
   });
 
-  it('shows the dashboard and calendar in French, with the language in the user menu', async () => {
-    mockDashboardApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
-    await renderApp('/accounts/a1');
+  it('shows the home page and calendar in French, with the language in the menu', async () => {
+    mockAppApi({ accounts: [{ id: 'a1', name: 'Cash', openingBalance: null }] });
+    await renderApp('/');
 
-    expect(await screen.findByText('Solde actuel')).toBeInTheDocument();
-    expect(within(screen.getByRole('grid')).getByText(/^lu/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
+      /^Sur vos comptes 0 Ar$/,
+    );
+    expect(
+      within(screen.getByRole('grid')).getAllByRole('columnheader', { hidden: true })[0],
+    ).toHaveTextContent(/^l/i);
 
-    await userEvent.setup().click(screen.getByRole('button', { name: /jane@example.com/ }));
-    expect(await screen.findByRole('menuitemradio', { name: 'Français' })).toBeChecked();
+    await userEvent.setup().click(screen.getByRole('button', { name: verifiedUser.username }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Français' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 });

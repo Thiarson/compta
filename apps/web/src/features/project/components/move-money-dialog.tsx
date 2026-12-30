@@ -30,6 +30,7 @@ export function MoveMoneyDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
+      values={[form.type, form.amount, form.date]}
       title={project.name}
       description={m.project_move_description({ amount: formatCurrency(savedOf(project)) })}
       submitLabel={form.isPending ? m.saving() : submitLabel}

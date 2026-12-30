@@ -16,7 +16,6 @@ export const sumAmounts = (rows: { amount: number }[]) =>
 export const isNearLimit = (spent: number, limit: number) =>
   spent <= limit && spent >= limit * NEAR_LIMIT;
 
-// What is still to pay in the month, per category.
 export function summarizeDues(payments: ScheduledPayment[], month: string, currentMonth: string) {
   const totals = new Map<string | null, number>();
   for (const { payment, amount } of listMonthDues(payments, month, currentMonth)) {
@@ -26,7 +25,7 @@ export function summarizeDues(payments: ScheduledPayment[], month: string, curre
   return totals;
 }
 
-// Planned categories, then the spending that was not. A `null` category is uncategorized.
+// A `null` category is uncategorized.
 export function summarizeSpending(
   categories: Category[],
   amounts: BudgetPlan['amounts'],
