@@ -28,9 +28,11 @@ import { m } from '@/paraglide/messages';
 const MAX_RESULTS = 10;
 
 export function SearchTransactionsDialog({
+  initialQuery,
   open,
   onOpenChange,
 }: {
+  initialQuery: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -43,8 +45,8 @@ export function SearchTransactionsDialog({
           <DialogTitle>{m.search_title()}</DialogTitle>
           <DialogDescription className="sr-only">{m.search_description()}</DialogDescription>
         </DialogHeader>
-        {/* mounted with the dialog, so the query starts empty every time */}
         <SearchResults
+          initialQuery={initialQuery}
           onClose={() => onOpenChange(false)}
           onSelect={(date) => {
             onOpenChange(false);
@@ -57,15 +59,17 @@ export function SearchTransactionsDialog({
 }
 
 function SearchResults({
+  initialQuery,
   onClose,
   onSelect,
 }: {
+  initialQuery: string;
   onClose: () => void;
   onSelect: (date: string) => void;
 }) {
   const details = useTransactionDetails();
   const isMobile = useIsMobile();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
 
   const words = toWords(query);
   const matches = words.length > 0 ? details.filter((item) => matchesWords(item, words)) : [];

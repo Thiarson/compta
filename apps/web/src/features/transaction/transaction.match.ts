@@ -17,7 +17,6 @@ const normalize = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-// « 15 000 » is a single word, as amounts are shown with spaces.
 export const toWords = (query: string) =>
   normalize(query)
     .replace(/(\d)\s+(?=\d)/g, '$1')

@@ -49,7 +49,7 @@ export function PhoneTopBar({ openedDay }: { openedDay: string | null }) {
         size="icon"
         aria-label={m.search()}
         disabled={!hasAccounts}
-        onClick={openSearch}
+        onClick={() => openSearch()}
       >
         <SearchIcon className="size-5" />
       </Button>

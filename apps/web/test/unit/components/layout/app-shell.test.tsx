@@ -318,9 +318,16 @@ describe('Searching transactions', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/transactions'));
     expect(router.state.location.search).toEqual({ period: 'all', q: 'ticket' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByRole('searchbox', { name: 'Search transactions' })).toHaveValue(
+
+    await user.click(await screen.findByRole('button', { name: 'Edit search “ticket”' }));
+    expect(await screen.findByRole('combobox', { name: 'Search transactions' })).toHaveValue(
       'ticket',
     );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('combobox', { name: 'Search transactions' })).toHaveValue('');
   });
 
   it('finds every word anywhere, and shows where', async () => {

@@ -37,7 +37,7 @@ export function Sidebar({ openedDay }: { openedDay: string | null }) {
             <button
               type="button"
               disabled={!hasAccounts}
-              onClick={openSearch}
+              onClick={() => openSearch()}
               className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-input bg-background px-3 text-left text-base text-muted-foreground disabled:pointer-events-none disabled:opacity-50"
             >
               <SearchIcon aria-hidden="true" className="size-[18px]" />

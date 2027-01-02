@@ -22,7 +22,7 @@ import { ActivitySelect } from '@/features/activity/components/activity-select';
 import { useCategories } from '@/features/category/category.hooks';
 import { CategorySelect } from '@/features/category/components/category-select';
 import { PeriodPicker } from '@/features/transaction/components/period-picker';
-import { SearchField } from '@/features/transaction/components/search-field';
+import { SearchFilter } from '@/features/transaction/components/search-filter';
 import { TransactionTable } from '@/features/transaction/components/transaction-table';
 import { useExportTransactions } from '@/features/transaction/hooks/use-export-transactions';
 import { useTransactionDetails } from '@/features/transaction/hooks/use-transaction-details';
@@ -211,7 +211,7 @@ export function TransactionsPage() {
 
           <Panel aria-label={m.transactions()} className="gap-4">
             <div className="flex flex-wrap items-center gap-2">
-              <SearchField value={q} onValueChange={(next) => filter({ q: next || undefined })} />
+              {q && <SearchFilter query={q} onRemove={() => filter({ q: undefined })} />}
               {isMobile ? (
                 <ItemSelect
                   aria-label={m.transaction_type()}
@@ -287,14 +287,7 @@ export function TransactionsPage() {
                 }
               />
             ) : (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-                <p className="text-muted-foreground">{emptyMessage()}</p>
-                {words.length > 0 && period !== 'all' && (
-                  <Button variant="outline" onClick={() => filter({ period: 'all' })}>
-                    {m.search_all_time()}
-                  </Button>
-                )}
-              </div>
+              <p className="py-4 text-muted-foreground">{emptyMessage()}</p>
             )}
             {shown.length < transactions.length && (
               <Button

@@ -291,22 +291,16 @@ describe('Filtering transactions', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
-  it('by what is searched for, in this month then in all of them', async () => {
-    const { user, router } = await renderTransactions([may, ...transactions]);
-    const field = screen.getByRole('searchbox', { name: 'Search transactions' });
-
-    await user.type(field, 'cash bus');
-    await waitFor(() => expect(names()).toEqual(['Bus']));
+  it('by what was searched for, until it is removed', async () => {
+    const { user, router } = await renderTransactions([may, ...transactions], '?q=cash+bus');
+    expect(names()).toEqual(['Bus']);
     expect(figure('Money out')).toHaveTextContent('−1 000 Ar');
 
-    await user.clear(field);
-    await user.type(field, 'rent');
-    await user.click(await screen.findByRole('button', { name: 'Search all time' }));
-    await waitFor(() => expect(names()).toEqual(['May rent']));
+    await user.click(screen.getByRole('button', { name: 'Remove search' }));
 
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await waitFor(() => expect(field).toHaveValue(''));
-    expect(router.state.location.search).toEqual({ period: 'all' });
+    await waitFor(() => expect(names()).toHaveLength(4));
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByRole('button', { name: /^Edit search/ })).toBeNull();
   });
 
   it('by a number typed in the URL', async () => {

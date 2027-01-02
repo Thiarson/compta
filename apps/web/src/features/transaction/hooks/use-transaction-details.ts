@@ -6,7 +6,6 @@ import { useCategories } from '@/features/category/category.hooks';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import { describeTransaction } from '@/features/transaction/transaction.match';
 
-// Kept while typing, which would lag with thousands of transactions.
 export function useTransactionDetails() {
   const { data: transactions } = useTransactions();
   const { data: accounts } = useAccount();
