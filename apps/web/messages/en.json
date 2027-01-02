@@ -336,7 +336,26 @@
   "line_number": "Line {number}",
   "line_placeholder": "Fees, tip, delivery…",
   "line_remove": "Remove line {number}",
-  "transaction_including": "Including {details}",
+  "lines_count": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 line",
+        "plural=*": "{count} lines"
+      }
+    }
+  ],
+  "transfer_fees": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 fee",
+        "plural=*": "{count} fees"
+      }
+    }
+  ],
   "transaction_type": "Transaction type",
   "type": "Type",
   "type_all": "All",

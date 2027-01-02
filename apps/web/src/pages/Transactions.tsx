@@ -27,7 +27,7 @@ import { TransactionTable } from '@/features/transaction/components/transaction-
 import { useExportTransactions } from '@/features/transaction/hooks/use-export-transactions';
 import { useTransactionDetails } from '@/features/transaction/hooks/use-transaction-details';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
-import { matchesWords, toWords } from '@/features/transaction/transaction.match';
+import { matchesWords, matchingLines, toWords } from '@/features/transaction/transaction.match';
 import { NONE, type TransactionSearch } from '@/features/transaction/transaction.search';
 import {
   isInAccount,
@@ -104,8 +104,13 @@ export function TransactionsPage() {
   const isInActivity = activityFilter(activities, activity);
   const isInCategory = (line: { categoryId: string | null }) => line.categoryId === category;
   const words = toWords(q);
-  const transactions = details
-    .filter((item) => matchesWords(item, words))
+  const found = details.filter((item) => matchesWords(item, words));
+  const withMatchingLines = new Set(
+    found
+      .filter((item) => matchingLines(item, words).length > 0)
+      .map(({ transaction }) => transaction),
+  );
+  const transactions = found
     .map(({ transaction }) => transaction)
     .filter(
       (transaction) =>
@@ -277,6 +282,9 @@ export function TransactionsPage() {
                 accounts={accounts}
                 categories={categories}
                 activities={activities}
+                isOpenedByDefault={(transaction) =>
+                  category !== ALL || withMatchingLines.has(transaction)
+                }
               />
             ) : (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">

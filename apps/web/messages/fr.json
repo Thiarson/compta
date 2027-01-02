@@ -336,7 +336,26 @@
   "line_number": "Ligne {number}",
   "line_placeholder": "Frais, pourboire, livraison…",
   "line_remove": "Supprimer la ligne {number}",
-  "transaction_including": "Dont {details}",
+  "lines_count": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 ligne",
+        "plural=*": "{count} lignes"
+      }
+    }
+  ],
+  "transfer_fees": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 frais",
+        "plural=*": "{count} frais"
+      }
+    }
+  ],
   "transaction_type": "Type de transaction",
   "type": "Type",
   "type_all": "Toutes",

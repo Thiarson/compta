@@ -1,7 +1,7 @@
 import { addDays, addMonths, addYears } from 'date-fns';
 
 import { formatMonth } from '@/lib/dates';
-import { formatCurrency, toIsoDate } from '@/lib/utils';
+import { toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
@@ -81,36 +81,43 @@ export function transactionTitle({ type, description, isTransferFee, lines }: Tr
   if (type === 'opening') return m.opening_balance();
   if (!isTransferFee) return description ?? '';
 
-  const fees = lines.map((line) => line.description).filter(Boolean);
-  return [description, fees.join(', ')].filter(Boolean).join(': ');
+  const fees = lines.length > 1 ? m.transfer_fees({ count: lines.length }) : lines[0]?.description;
+  return [description, fees].filter(Boolean).join(': ');
 }
 
-const categoryName = (categories: Category[], categoryId: string | null) =>
-  categories.find(({ id }) => id === categoryId)?.name;
+export const categoryName = (categories: Category[], categoryId: string | null) =>
+  categories.find(({ id }) => id === categoryId)?.name ?? m.category_uncategorized();
 
-export function categoryNames(transaction: Transaction, categories: Category[]) {
+function categoryNames(transaction: Transaction, categories: Category[]) {
+  if (transaction.type === 'transfer') return [m.transfer()];
+  if (transaction.type === 'debt') return [m.debt()];
   if (!isIncomeOrExpense(transaction)) return [];
-  const { lines } = transaction;
-  return [...new Set(lines.map(({ categoryId }) => categoryName(categories, categoryId)))];
+  return [
+    ...new Set(transaction.lines.map(({ categoryId }) => categoryName(categories, categoryId))),
+  ];
 }
 
 export function categoryLabel(transaction: Transaction, categories: Category[]) {
-  if (transaction.type === 'transfer') return m.transfer();
-  if (transaction.type === 'debt') return m.debt();
-  return categoryNames(transaction, categories)
-    .map((name) => name ?? m.category_uncategorized())
-    .join(', ');
+  return categoryNames(transaction, categories).join(', ');
 }
 
-export function extraLinesLabel(transaction: Transaction, categories: Category[]) {
-  const { lines, isTransferFee } = transaction;
-  if (!isIncomeOrExpense(transaction) || isTransferFee || lines.length < 2) return null;
+export function shortCategoryLabel(transaction: Transaction, categories: Category[]) {
+  const [first = '', ...others] = categoryNames(transaction, categories);
+  return others.length > 0 ? `${first} +${others.length}` : first;
+}
 
-  const details = lines.slice(1).map(({ categoryId, amount, description }) => {
-    const name = description ?? categoryName(categories, categoryId) ?? m.category_uncategorized();
-    return `${name} ${formatCurrency(amount)}`;
-  });
-  return m.transaction_including({ details: details.join(', ') });
+// The fees of a transfer are listed as an expense of their own.
+export function isSplit(transaction: Transaction) {
+  return isIncomeOrExpense(transaction) && transaction.lines.length > 1;
+}
+
+export function splitLines(transaction: Transaction, categories: Category[]) {
+  if (!isSplit(transaction)) return [];
+  return transaction.lines.map(({ categoryId, amount, description }, index) => ({
+    name: description ?? m.line_number({ number: index + 1 }),
+    category: categoryName(categories, categoryId),
+    amount,
+  }));
 }
 
 // « Cash », or « Bank to Cash » for a transfer.

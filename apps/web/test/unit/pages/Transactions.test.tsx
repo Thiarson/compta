@@ -40,6 +40,7 @@ const page = () => within(screen.getByRole('main'));
 const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).parentElement!;
 const row = (name: string) =>
   screen.getByRole('rowheader', { name: new RegExp(`^${name}`) }).closest('tr')!;
+const lines = (name: string) => screen.getByRole('button', { name: new RegExp(`lines, ${name}$`) });
 // the first text only: the rest of the cell is for phones
 const names = () =>
   screen.getAllByRole('rowheader').map((header) => header.firstChild?.textContent);
@@ -324,14 +325,40 @@ describe('Filtering transactions', () => {
 
   it('by category, counting only the lines that are in it', async () => {
     const { user } = await renderTransactions([withFees]);
-    expect(row('Rabe')).toHaveTextContent('Including Fees 200 Ar');
-    expect(row('Rabe')).toHaveTextContent('Uncategorized, Food');
+    expect(row('Rabe')).toHaveTextContent('Uncategorized +1');
     expect(row('Rabe')).toHaveTextContent('−1 200 Ar');
+    expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'false');
 
     await pick(user, 'Category', 'Food');
 
     await waitFor(() => expect(figure('Money out')).toHaveTextContent('−200 Ar'));
     expect(names()).toHaveLength(1);
+    expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'false'));
+  });
+
+  it('shows the lines of a transaction on demand', async () => {
+    const { user } = await renderTransactions([withFees, transactions[1]]);
+    expect(screen.queryByText('Fees')).toBeNull();
+    expect(screen.queryByRole('button', { name: /lines, Groceries/ })).toBeNull();
+
+    await user.click(lines('Rabe'));
+    const fees = screen.getByRole('cell', { name: /^Fees/ }).closest('tr');
+    expect(fees).toHaveTextContent('Food');
+    expect(fees).toHaveTextContent('200 Ar');
+    const first = screen.getByRole('cell', { name: /^Line 1/ }).closest('tr');
+    expect(first).toHaveTextContent('Uncategorized');
+    expect(first).toHaveTextContent('1 000 Ar');
+
+    await user.click(lines('Rabe'));
+    expect(screen.queryByText('Fees')).toBeNull();
+  });
+
+  it('shows the lines that are searched for', async () => {
+    await renderTransactions([withFees], '?q=fees');
+    expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('by category, archived or not, or by the lack of one', async () => {
@@ -708,6 +735,19 @@ describe('Debts, transfers and opening balances', () => {
     await chooseType(user, 'All');
     await pick(user, 'Category', 'Food');
     await waitFor(() => expect(names()).toEqual(['Transfer: Fees']));
+  });
+
+  it('count several fees of a transfer, and list them on demand', async () => {
+    const tip = { categoryId: null, amount: 50, description: 'Tip' };
+    const { user } = await renderTransactions([
+      { ...moved, lines: [fee, tip] },
+      { ...transferFee, amount: 250, lines: [fee, tip] },
+    ]);
+    expect(names()).toEqual(['Transfer', 'Transfer: 2 fees']);
+    expect(screen.getAllByRole('button', { name: /lines, / })).toHaveLength(1);
+
+    await user.click(lines('Transfer: 2 fees'));
+    expect(screen.getByRole('cell', { name: /^Tip/ })).toBeInTheDocument();
   });
 
   it('edits the fees of a transfer', async () => {

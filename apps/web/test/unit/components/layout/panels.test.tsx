@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { expectNoA11yViolations } from '@test/helpers/a11y';
 import { mockScheduledPayments } from '@test/helpers/handlers';
-import { renderWithTransactions, type User } from '@test/helpers/transactions';
+import { renderWithTransactions, tx, type User } from '@test/helpers/transactions';
 
 const payment = {
   id: 'p1',
@@ -157,6 +157,26 @@ describe('Back on a phone', () => {
     expect(router.state.location.search).toEqual({});
     expect(router.state.location.state.isPanel).toBeUndefined();
   });
+});
+
+it('shows the lines of a transaction of the day on demand', async () => {
+  const split = {
+    ...tx('t1', 'a1', 'expense', 1200, 'Rabe', '2025-06-10'),
+    lines: [
+      { categoryId: null, amount: 1000, description: null },
+      { categoryId: 'c1', amount: 200, description: 'Fees' },
+    ],
+  };
+  const { user } = await renderWithTransactions('/bills', { initial: [split] });
+  await user.click(await screen.findByRole('button', { name: '10 June, Recorded' }));
+  const day = within(await screen.findByRole('dialog', { name: 'Tuesday 10 June' }));
+  const toggle = await day.findByRole('button', { name: '2 lines, Rabe' });
+  expect(day.getByText('Uncategorized +1, Cash')).toBeInTheDocument();
+  expect(day.queryByText('Fees')).toBeNull();
+
+  await user.click(toggle);
+
+  expect(day.getByText('Fees').closest('li')).toHaveTextContent('200 Ar');
 });
 
 it('adds no history step on a wide screen', async () => {

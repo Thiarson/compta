@@ -1,10 +1,10 @@
 import {
   accountLabel,
   categoryLabel,
-  isIncomeOrExpense,
+  categoryName,
+  isSplit,
   transactionTitle,
 } from '@/features/transaction/transaction.utils';
-import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
 import type { Activity } from '@/features/activity/activity.hooks';
@@ -37,7 +37,7 @@ export function describeTransaction(
   const category = categoryLabel(transaction, categories);
   const activity = activities.find(({ id }) => id === transaction.activityId)?.fullName;
   const lines = transaction.lines.map(({ categoryId, amount, description }) => {
-    const name = categories.find(({ id }) => id === categoryId)?.name ?? m.category_uncategorized();
+    const name = categoryName(categories, categoryId);
     return {
       description,
       category: name,
@@ -54,7 +54,15 @@ export function describeTransaction(
     activity,
     lines,
     text: [
-      normalize([title, account, category, activity].join('\n')),
+      // the number of fees in the title is not searched for
+      normalize(
+        [
+          transaction.isTransferFee ? transaction.description : title,
+          account,
+          category,
+          activity,
+        ].join('\n'),
+      ),
       ...lines.map(({ text }) => text),
     ].join('\n'),
   };
@@ -75,14 +83,18 @@ export const matchesWords = ({ transaction, lines, text }: TransactionDetails, w
 
 const SHOWN_LINES = 2;
 
-export function shownLines({ transaction, lines }: TransactionDetails, words: string[]) {
-  const isSplit = isIncomeOrExpense(transaction) && !transaction.isTransferFee && lines.length > 1;
-  if (!isSplit && transaction.type !== 'transfer') return { shown: [], hidden: 0 };
-
-  const matching = lines.filter(
+export const matchingLines = ({ lines }: TransactionDetails, words: string[]) =>
+  lines.filter(
     ({ text, amount }) => words.some((word) => text.includes(word)) || matchesAmount(amount, words),
   );
-  if (!isSplit) return { shown: matching, hidden: 0 };
+
+export function shownLines(details: TransactionDetails, words: string[]) {
+  const { transaction, lines } = details;
+  const hasLines = isSplit(transaction);
+  if (!hasLines && transaction.type !== 'transfer') return { shown: [], hidden: 0 };
+
+  const matching = matchingLines(details, words);
+  if (!hasLines) return { shown: matching, hidden: 0 };
 
   const shown = matching.length > 0 ? matching : lines.slice(0, SHOWN_LINES);
   return { shown, hidden: lines.length - shown.length };
