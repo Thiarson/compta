@@ -49,13 +49,14 @@ export function activityResults(
 
   const shared = new Map<string, ActivityReportResponse[number]>();
   for (const transaction of transactions) {
-    const { type, categoryId, amount } = transaction;
     if (transaction.activityId !== null || !isIncomeOrExpense(transaction)) continue;
-    const key = `${type}-${categoryId}`;
-    const line = shared.get(key);
-    if (line) line.amount += amount;
-    else
-      shared.set(key, { activityId: '', categoryId, type: type as 'income' | 'expense', amount });
+    const type = transaction.type as 'income' | 'expense';
+    for (const { categoryId, amount } of transaction.lines) {
+      const key = `${type}-${categoryId}`;
+      const line = shared.get(key);
+      if (line) line.amount += amount;
+      else shared.set(key, { activityId: '', categoryId, type, amount });
+    }
   }
   const sharedLines = [...shared.values()];
 

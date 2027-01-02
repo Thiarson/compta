@@ -37,7 +37,7 @@ export function AddTransactionPanel({
     open,
     onOpenChange,
     // the choices are quick to make again, and stay after adding one
-    values: [form.fields.amount, form.fields.description],
+    values: [form.fields.amount, form.fields.extras, form.fields.description],
   });
 
   return (
@@ -64,7 +64,14 @@ function AddTransactionForm({
   addAnother,
   onClose,
 }: ReturnType<typeof useAddTransactionForm> & { onClose: () => void }) {
-  const effect = useTransactionEffect({ ...fields, amount: parseAmount(fields.amount) });
+  const effect = useTransactionEffect({
+    ...fields,
+    amount: fields.total,
+    lines: [fields, ...fields.extras].map(({ categoryId, amount }) => ({
+      categoryId,
+      amount: parseAmount(amount) ?? 0,
+    })),
+  });
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">

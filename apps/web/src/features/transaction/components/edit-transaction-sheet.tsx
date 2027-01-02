@@ -37,6 +37,7 @@ export function EditTransactionSheet({
       values={[
         fields.type,
         fields.amount,
+        fields.extras,
         fields.categoryId,
         fields.activityId,
         fields.accountId,

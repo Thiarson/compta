@@ -228,7 +228,7 @@ describe('accounts', () => {
         type: 'opening',
         amount,
         date: '2026-01-01',
-        categoryId: null,
+        lines: [],
         description: null,
       });
       expect(await findLines(ctx.app, entry.id)).toMatchObject([

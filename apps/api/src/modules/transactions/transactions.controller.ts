@@ -63,9 +63,9 @@ function toTransactionResponse(transaction: TransactionRow) {
     accountId: transaction.accountId,
     toAccountId: transaction.toAccountId ?? undefined,
     debtId: transaction.debtId ?? undefined,
-    categoryId: transaction.categoryId,
     activityId: transaction.activityId,
     type: transaction.type,
+    lines: transaction.lines,
     amount: transaction.amount,
     description: transaction.description,
     date: transaction.date,
@@ -90,14 +90,13 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<AddTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, categoryId, activityId, type, amount, description, date } = request.body;
+      const { accountId, activityId, type, lines, description, date } = request.body;
 
       const transaction = await transactionsService.createTransaction(userId, {
         accountId,
-        categoryId,
         activityId,
         type,
-        amount,
+        lines,
         description,
         date,
       });
@@ -110,14 +109,13 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<UpdateTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, categoryId, activityId, type, amount, description, date } = request.body;
+      const { accountId, activityId, type, lines, description, date } = request.body;
 
       const transaction = await transactionsService.updateTransaction(userId, request.params.id, {
         accountId,
-        categoryId,
         activityId,
         type,
-        amount,
+        lines,
         description,
         date,
       });

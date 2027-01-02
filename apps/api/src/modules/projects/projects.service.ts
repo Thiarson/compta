@@ -106,7 +106,9 @@ export function buildProjectsService(
         if (kind === 'monthly') throw new BadRequestError('Monthly savings have no end');
 
         if (purchase) {
-          const expense = { ...purchase, activityId: null, description: name, date };
+          const { accountId, categoryId, amount } = purchase;
+          const lines = [{ categoryId, amount, description: null }];
+          const expense = { accountId, activityId: null, lines, description: name, date };
           await ledgerService.createExpense(userId, null, expense, tx);
         }
         await projectsRepository.finish(projectId, date, tx);

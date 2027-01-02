@@ -7,6 +7,7 @@ import { Chips } from '@/components/ui/chips';
 import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { ExtraLines } from '@/features/transaction/components/extra-lines';
 import { useIsBusiness } from '@/features/activity/activity.hooks';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -51,7 +52,9 @@ export function TransactionFields({
 
   // the most used first, as the short list holds only a few
   const uses = new Map<string | null, number>();
-  for (const { categoryId } of transactions) uses.set(categoryId, (uses.get(categoryId) ?? 0) + 1);
+  for (const { categoryId } of transactions.flatMap(({ lines }) => lines)) {
+    uses.set(categoryId, (uses.get(categoryId) ?? 0) + 1);
+  }
   const categories = fields.categories.toSorted(
     (a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0),
   );
@@ -181,6 +184,8 @@ export function TransactionFields({
           </p>
         </Choice>
       )}
+
+      {type !== 'transfer' && <ExtraLines fields={fields} />}
 
       {accounts.length > 1 && hasAccount && (
         <Choice id="transaction-account" label={accountLabels[type]()}>

@@ -166,7 +166,7 @@ describe('scheduled payments', () => {
     expect(await listTransactions(headers)).toEqual([
       expect.objectContaining({
         accountId: wallet.id,
-        categoryId,
+        lines: [{ categoryId, amount: 97_500, description: null }],
         activityId,
         type: 'expense',
         amount: 97_500,
@@ -275,7 +275,9 @@ describe('scheduled payments', () => {
 
     expect(edited.statusCode).toBe(200);
     expect((await pay(edited.json())).statusCode).toBe(204);
-    expect(await listTransactions(headers)).toMatchObject([{ categoryId, activityId }]);
+    expect(await listTransactions(headers)).toMatchObject([
+      { lines: [{ categoryId }], activityId },
+    ]);
   });
 
   it('is deleted with its user', async () => {

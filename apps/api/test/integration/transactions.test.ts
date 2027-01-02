@@ -14,6 +14,7 @@ import {
 } from '../helpers/data.js';
 import { failWritesTo, findEntry, findLines } from '../helpers/db.js';
 
+const aLine = { categoryId: null, amount: 100, description: null };
 const NON_EXISTENT_ID = '00000000-0000-4000-8000-000000000000';
 
 describe('transactions', () => {
@@ -60,10 +61,10 @@ describe('transactions', () => {
       expect(res.json()).toEqual({
         id: expect.any(String),
         accountId: alice.account.id,
-        categoryId: null,
         activityId: null,
         type,
-        amount: payload.amount,
+        lines: payload.lines,
+        amount: 1500,
         description: payload.description,
         date: payload.date,
         createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.+Z$/),
@@ -106,7 +107,7 @@ describe('transactions', () => {
     });
 
     describe('validation', () => {
-      it.each(['accountId', 'categoryId', 'activityId', 'type', 'amount', 'description', 'date'])(
+      it.each(['accountId', 'activityId', 'type', 'lines', 'description', 'date'])(
         'rejects a missing %s',
         async (field) => {
           const alice = await aUser();
@@ -124,6 +125,14 @@ describe('transactions', () => {
         { name: 'an amount of 0', overrides: { amount: 0 } },
         { name: 'a negative amount', overrides: { amount: -5 } },
         { name: 'a non-numeric amount', overrides: { amount: 'abc' } },
+        { name: 'no line', overrides: { lines: [] } },
+        { name: 'too many lines', overrides: { lines: Array(21).fill(aLine) } },
+        { name: 'a line without amount', overrides: { lines: [omit(aLine, 'amount')] } },
+        { name: 'a line without category', overrides: { lines: [omit(aLine, 'categoryId')] } },
+        {
+          name: 'a 1-character line description',
+          overrides: { lines: [{ ...aLine, description: 'a' }] },
+        },
         { name: 'an unknown type', overrides: { type: 'transfer' } },
         { name: 'a 1-character description', overrides: { description: 'a' } },
         { name: 'a 201-character description', overrides: { description: 'a'.repeat(201) } },
@@ -259,11 +268,11 @@ describe('transactions', () => {
           'accountId',
           'activityId',
           'amount',
-          'categoryId',
           'createdAt',
           'date',
           'description',
           'id',
+          'lines',
           'type',
         ].sort(),
       );
@@ -349,7 +358,11 @@ describe('transactions', () => {
 
       expect(res.statusCode).toBe(200);
       // same keys as before: id and createdAt are kept, no internal column appears
-      expect(res.json()).toEqual({ ...transaction, ...changes });
+      expect(res.json()).toEqual({
+        ...transaction,
+        ...changes,
+        lines: payload.lines,
+      });
       expect(await list(alice.headers)).toEqual([res.json()]);
     });
 
@@ -408,8 +421,8 @@ describe('transactions', () => {
     });
 
     it.each([
-      { name: 'an amount of 0', overrides: { amount: 0 } },
-      { name: 'a decimal amount', overrides: { amount: 12.5 } },
+      { name: 'an amount of 0', overrides: { lines: [{ ...aLine, amount: 0 }] } },
+      { name: 'a decimal amount', overrides: { lines: [{ ...aLine, amount: 12.5 }] } },
       { name: 'an unknown type', overrides: { type: 'transfer' } },
       { name: 'a 1-character description', overrides: { description: 'a' } },
       { name: 'an impossible date', overrides: { date: '2026-02-30' } },
@@ -537,7 +550,7 @@ describe('transactions', () => {
       );
 
       expect(res.statusCode).toBe(201);
-      expect(res.json().categoryId).toBe(categoryId);
+      expect(res.json().lines).toMatchObject([{ categoryId }]);
       expect(await list(alice.headers)).toEqual([res.json()]);
       expect(await findLines(ctx.app, res.json().id)).toEqual(
         expect.arrayContaining([
@@ -552,10 +565,10 @@ describe('transactions', () => {
       const { id: categoryId } = await createCategory(ctx.app, alice.headers, { name: 'Fuel' });
 
       await update(alice.headers, transaction.id, payload({ categoryId }));
-      expect(await list(alice.headers)).toMatchObject([{ categoryId }]);
+      expect(await list(alice.headers)).toMatchObject([{ lines: [{ categoryId }] }]);
 
       await update(alice.headers, transaction.id, payload({ categoryId: null }));
-      expect(await list(alice.headers)).toMatchObject([{ categoryId: null }]);
+      expect(await list(alice.headers)).toMatchObject([{ lines: [{ categoryId: null }] }]);
     });
 
     async function unusableCategories(headers: Headers, userId: string) {
@@ -608,7 +621,79 @@ describe('transactions', () => {
       const res = await update(alice.headers, transaction.id, payload({ amount: 2000 }));
 
       expect(res.statusCode).toBe(200);
-      expect(await list(alice.headers)).toEqual([{ ...transaction, amount: 2000 }]);
+      expect(await list(alice.headers)).toEqual([res.json()]);
+    });
+  });
+
+  describe('lines', () => {
+    async function aTransactionWithFees() {
+      const alice = await aUser();
+      const family = await createCategory(ctx.app, alice.headers, { name: 'Family' });
+      const fees = await createCategory(ctx.app, alice.headers, { name: 'Bank fees' });
+      const lines = [
+        { categoryId: family.id, amount: 1000, description: null },
+        { categoryId: fees.id, amount: 200, description: 'Fees' },
+      ];
+      const payload = buildTransactionPayload(alice.account.id, { lines });
+      const res = await create(alice.headers, payload);
+      return { alice, family, fees, lines, payload, res };
+    }
+
+    it('takes their total from the account, and is listed once', async () => {
+      const { alice, family, fees, lines, res } = await aTransactionWithFees();
+
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toMatchObject({ amount: 1200, lines });
+      expect(await list(alice.headers)).toEqual([res.json()]);
+      expect(await findLines(ctx.app, res.json().id)).toEqual(
+        expect.arrayContaining([
+          { key: null, accountId: alice.account.id, activityId: null, amount: -1200 },
+          { key: null, accountId: family.id, activityId: null, amount: 1000 },
+          { key: null, accountId: fees.id, activityId: null, amount: 200 },
+        ]),
+      );
+    });
+
+    it('count in the budget of their own category', async () => {
+      const { alice, family, fees } = await aTransactionWithFees();
+
+      const expenses = await call(ctx.app, {
+        method: 'GET',
+        url: `${API}/budgets/expenses?month=2026-01`,
+        headers: alice.headers,
+      });
+
+      expect(expenses.json()).toHaveLength(2);
+      expect(expenses.json()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ categoryId: family.id, amount: 1000 }),
+          expect.objectContaining({ categoryId: fees.id, amount: 200 }),
+        ]),
+      );
+    });
+
+    it('can be changed, reordered and removed, in the same category or not', async () => {
+      const { alice, lines, payload, res } = await aTransactionWithFees();
+      const [main, fees] = lines;
+      const tip = { ...main, amount: 50, description: 'Tip' };
+
+      for (const next of [[tip, fees, main], [main]]) {
+        const updated = await update(alice.headers, res.json().id, { ...payload, lines: next });
+
+        expect(updated.statusCode).toBe(200);
+        expect(updated.json().lines).toEqual(next);
+        expect(await list(alice.headers)).toEqual([updated.json()]);
+      }
+    });
+
+    it('saves nothing when the category of one of them cannot be used', async () => {
+      const alice = await aUser();
+      const lines = [aLine, { ...aLine, categoryId: NON_EXISTENT_ID }];
+
+      const res = await create(alice.headers, buildTransactionPayload(alice.account.id, { lines }));
+
+      expect(res.statusCode).toBe(404);
+      expect(await ctx.app.db.select().from(journalEntries)).toHaveLength(0);
     });
   });
 
@@ -678,7 +763,7 @@ describe('transactions', () => {
       const res = await update(alice.headers, transaction.id, payload({ amount: 2000 }));
 
       expect(res.statusCode).toBe(200);
-      expect(await list(alice.headers)).toEqual([{ ...transaction, amount: 2000 }]);
+      expect(await list(alice.headers)).toEqual([res.json()]);
     });
   });
 

@@ -7,6 +7,7 @@ import { renderApp } from './render';
 import { server } from './server';
 
 import type {
+  AddTransactionBody,
   AddTransferBody,
   AllActivitiesResponse,
   AllTransactionResponse,
@@ -39,13 +40,21 @@ export const tx = (
 ): AllTransactionResponse[number] => ({
   id,
   accountId,
-  categoryId: null,
   activityId: null,
   type,
+  lines: [{ categoryId: null, amount, description: null }],
   amount,
   description,
   date,
   createdAt: '2025-06-01T00:00:00.000Z',
+});
+
+export const inCategory = (
+  transaction: AllTransactionResponse[number],
+  categoryId: string,
+): AllTransactionResponse[number] => ({
+  ...transaction,
+  lines: [{ categoryId, amount: transaction.amount, description: null }],
 });
 
 export const transfer = (
@@ -56,6 +65,7 @@ export const transfer = (
 ): AllTransactionResponse[number] => ({
   ...tx(id, accountId, 'expense', amount, 'Transfer', '2025-06-15'),
   type: 'transfer',
+  lines: [],
   toAccountId,
 });
 
@@ -65,6 +75,9 @@ export const transactions = [
   tx('t3', 'a1', 'expense', 1000, 'Bus', '2025-06-10'),
   tx('t4', 'a2', 'income', 99999, 'Other account', '2025-06-15'),
 ];
+
+const totalOf = ({ lines }: AddTransactionBody) =>
+  lines.reduce((total, { amount }) => total + amount, 0);
 
 function mockTransactionStore(initial: AllTransactionResponse) {
   const store = {
@@ -76,19 +89,22 @@ function mockTransactionStore(initial: AllTransactionResponse) {
   server.use(
     http.get(apiUrl('/transactions'), () => HttpResponse.json(store.list)),
     http.post(apiUrl('/transactions'), async ({ request }) => {
-      const body = (await request.json()) as Omit<
-        AllTransactionResponse[number],
-        'id' | 'createdAt'
-      >;
+      const body = (await request.json()) as AddTransactionBody;
       store.posted.push(body);
-      const created = { ...body, id: 't-new', createdAt: '2025-06-15T00:00:00.000Z' };
+      const created = {
+        ...body,
+        amount: totalOf(body),
+        id: 't-new',
+        createdAt: '2025-06-15T00:00:00.000Z',
+      };
       store.list = [...store.list, created];
       return HttpResponse.json(created, { status: 201 });
     }),
     http.put(apiUrl('/transactions/:id'), async ({ params, request }) => {
-      const body = (await request.json()) as Partial<AllTransactionResponse[number]>;
+      const body = (await request.json()) as AddTransactionBody;
       store.put.push({ id: params.id, body });
-      const updated = { ...store.list.find(({ id }) => id === params.id)!, ...body };
+      const before = store.list.find(({ id }) => id === params.id)!;
+      const updated = { ...before, ...body, amount: totalOf(body) };
       store.list = store.list.map((item) => (item.id === params.id ? updated : item));
       return HttpResponse.json(updated);
     }),

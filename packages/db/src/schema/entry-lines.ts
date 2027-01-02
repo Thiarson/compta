@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { bigint, check, foreignKey, index, pgTable, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  smallint,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { accounts } from './accounts.js';
 import { activities } from './activities.js';
 import { journalEntries } from './journal-entries.js';
@@ -13,6 +22,8 @@ export const entryLines = pgTable(
     accountId: uuid('account_id').notNull(),
     activityId: uuid('activity_id'),
     amount: bigint('amount', { mode: 'number' }).notNull(),
+    description: text('description'),
+    position: smallint('position').notNull().default(0),
   },
   (table) => [
     index('entry_lines_entry_id_idx').on(table.entryId),

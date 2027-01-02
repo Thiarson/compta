@@ -11,6 +11,11 @@ type TransactionRow = Awaited<
   ReturnType<TransactionsRepository['getAllTransactionsByUserId']>
 >[number];
 
+function withLineDescription<Row extends TransactionRow>(row: Row) {
+  const { description, lineDescription } = row;
+  return { ...row, description: [description, lineDescription].filter(Boolean).join(': ') };
+}
+
 function isIncomeOrExpense(row: TransactionRow): row is TransactionRow & ExportTransaction {
   return row.type === 'income' || row.type === 'expense';
 }
@@ -50,7 +55,7 @@ export function buildExportService(
       ]);
 
       const oldestFirst = rows.toReversed();
-      const transactions = oldestFirst.filter(isIncomeOrExpense);
+      const transactions = oldestFirst.filter(isIncomeOrExpense).map(withLineDescription);
       const movements = oldestFirst.filter((row) => !isIncomeOrExpense(row)).map(toMovement);
 
       const used = new Set(transactions.map((t) => t.activityId));

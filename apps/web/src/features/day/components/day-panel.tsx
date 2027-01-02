@@ -19,6 +19,8 @@ import { TransactionActions } from '@/features/transaction/components/transactio
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   accountLabel,
+  categoryNames,
+  extraLinesLabel,
   isIncomeOrExpense,
   shiftDate,
   summarizeTransactions,
@@ -163,8 +165,9 @@ function DayContent({
                   <p className="text-sm text-muted-foreground">
                     {[
                       nameIn(activities, transaction.activityId),
-                      nameIn(categories, transaction.categoryId),
+                      ...categoryNames(transaction, categories),
                       accountLabel(transaction, accounts),
+                      extraLinesLabel(transaction, categories),
                     ]
                       .filter(Boolean)
                       .join(', ')}

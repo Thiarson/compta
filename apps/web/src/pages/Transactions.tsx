@@ -98,19 +98,26 @@ export function TransactionsPage() {
   const categories = categoriesQuery.data ?? [];
   const activities = activitiesQuery.data ?? [];
   const isInActivity = activityFilter(activities, activity);
+  const isInCategory = (line: { categoryId: string | null }) => line.categoryId === category;
   const transactions = (transactionsQuery.data ?? [])
     .filter(
       (transaction) =>
         isInPeriod(transaction.date, period, date) &&
         isOfType(transaction, type) &&
         (account === ALL || isInAccount(transaction, account)) &&
-        (category === ALL ||
-          (isIncomeOrExpense(transaction) && transaction.categoryId === category)) &&
+        (category === ALL || transaction.lines.some(isInCategory)) &&
         (activity === ALL || (isIncomeOrExpense(transaction) && isInActivity(transaction))),
     )
     .toSorted((a, b) => b.date.localeCompare(a.date));
 
-  const { income, expense, balance } = summarizeTransactions(transactions);
+  const { income, expense, balance } = summarizeTransactions(
+    category === ALL
+      ? transactions
+      : // only what is in this category, as in the reports
+        transactions.flatMap(({ type, lines }) =>
+          lines.filter(isInCategory).map(({ amount }) => ({ type, amount })),
+        ),
+  );
   // whole days only
   const lastDate = transactions[pages * PAGE_SIZE - 1]?.date;
   const shown = lastDate

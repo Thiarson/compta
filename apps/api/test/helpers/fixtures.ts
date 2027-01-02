@@ -37,6 +37,7 @@ export function buildTransaction(overrides: Partial<Transaction> = {}): Transact
     activityId: null,
     type: 'expense',
     amount: 1000,
+    lineDescription: null,
     description: 'Groceries',
     date: '2026-01-15',
     createdAt: new Date(),

@@ -12,6 +12,8 @@ import { SignedAmount } from '@/features/transaction/components/signed-amount';
 import { TransactionActions } from '@/features/transaction/components/transaction-actions';
 import {
   accountLabel,
+  categoryNames,
+  extraLinesLabel,
   isIncomeOrExpense,
   transactionTitle,
 } from '@/features/transaction/transaction.utils';
@@ -42,7 +44,6 @@ export function TransactionTable({
   activities: Activity[];
   withActions?: boolean;
 }) {
-  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
   const activityNames = new Map(activities.map(({ id, fullName }) => [id, fullName]));
   const isMobile = useIsMobile();
   const showActivities = activities.length > 0;
@@ -53,10 +54,9 @@ export function TransactionTable({
     if (transaction.type === 'transfer') return m.transfer();
     if (transaction.type === 'debt') return m.debt();
     if (!isIncomeOrExpense(transaction)) return '';
-    return (
-      (transaction.categoryId && categoryNames.get(transaction.categoryId)) ??
-      m.category_uncategorized()
-    );
+    return categoryNames(transaction, categories)
+      .map((name) => name ?? m.category_uncategorized())
+      .join(', ');
   }
 
   return (
@@ -83,6 +83,7 @@ export function TransactionTable({
           const day = capitalize(formatShortDay(date));
           const activity = activityId && activityNames.get(activityId);
           const category = categoryLabel(transaction);
+          const extraLines = extraLinesLabel(transaction, categories);
           const account = accountLabel(transaction, accounts);
           const cellClassName = withActions ? 'py-0.5 h-12' : '';
 
@@ -113,6 +114,11 @@ export function TransactionTable({
                 )}
                 <TableHead scope="row" className={cn(cellClassName, 'wrap-anywhere max-md:py-2.5')}>
                   {transactionTitle(transaction)}
+                  {extraLines && (
+                    <span className="block text-sm font-normal text-muted-foreground">
+                      {extraLines}
+                    </span>
+                  )}
                   <span className="block text-sm font-normal text-muted-foreground md:hidden">
                     {[activity, category, showAccounts && account].filter(Boolean).join(', ')}
                   </span>

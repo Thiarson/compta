@@ -1,10 +1,11 @@
 import { addDays, addMonths, addYears } from 'date-fns';
 
 import { formatMonth } from '@/lib/dates';
-import { toIsoDate } from '@/lib/utils';
+import { formatCurrency, toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
+import type { Category } from '@/features/category/category.hooks';
 import type {
   EditableTransaction,
   Transaction,
@@ -79,6 +80,23 @@ export function transactionTitle({ type, description }: Transaction) {
   return type === 'opening' ? m.opening_balance() : (description ?? '');
 }
 
+const categoryName = (categories: Category[], categoryId: string | null) =>
+  categories.find(({ id }) => id === categoryId)?.name;
+
+export function categoryNames({ lines }: Transaction, categories: Category[]) {
+  return [...new Set(lines.map(({ categoryId }) => categoryName(categories, categoryId)))];
+}
+
+export function extraLinesLabel({ lines }: Transaction, categories: Category[]) {
+  if (lines.length < 2) return null;
+
+  const details = lines.slice(1).map(({ categoryId, amount, description }) => {
+    const name = description ?? categoryName(categories, categoryId) ?? m.category_uncategorized();
+    return `${name} ${formatCurrency(amount)}`;
+  });
+  return m.transaction_including({ details: details.join(', ') });
+}
+
 // « Cash », or « Bank to Cash » for a transfer.
 export function accountLabel(transaction: Transaction, accounts: Account[]) {
   const nameOf = (accountId?: string) => accounts.find(({ id }) => id === accountId)?.name;
@@ -123,7 +141,10 @@ export function searchTransactions(transactions: Transaction[], query: string) {
 
   return transactions.filter(
     (transaction) =>
-      normalize(transactionTitle(transaction)).includes(text) ||
-      (isNumber && String(transaction.amount).includes(digits)),
+      [transactionTitle(transaction), ...transaction.lines.map((line) => line.description ?? '')]
+        .map(normalize)
+        .some((title) => title.includes(text)) ||
+      (isNumber &&
+        [transaction, ...transaction.lines].some(({ amount }) => String(amount).includes(digits))),
   );
 }

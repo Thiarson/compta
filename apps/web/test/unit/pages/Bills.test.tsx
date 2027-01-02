@@ -62,7 +62,7 @@ async function renderBills(initial = payments, debts: AllDebtsResponse = []) {
       {
         id: 't1',
         accountId: 'a1',
-        categoryId: null,
+        lines: [{ categoryId: null, amount: 500_000, description: null }],
         activityId: null,
         type: 'income',
         amount: 500_000,

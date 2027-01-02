@@ -10,6 +10,7 @@ import { groupDigits } from '@/lib/utils';
 import { server } from '@test/helpers/server';
 import {
   activities,
+  inCategory,
   renderWithTransactions,
   transactions,
   transfer,
@@ -242,11 +243,19 @@ describe('Loading the transactions', () => {
   });
 });
 
+const withFees = {
+  ...tx('t1', 'a1', 'expense', 1200, 'Rabe', '2025-06-15'),
+  lines: [
+    { categoryId: null, amount: 1000, description: null },
+    { categoryId: 'c1', amount: 200, description: 'Fees' },
+  ],
+};
+
 describe('Filtering transactions', () => {
   const categorized = [
-    { ...tx('t1', 'a1', 'income', 10000, 'Salary', '2025-06-15'), categoryId: 'c2' },
-    { ...tx('t2', 'a1', 'expense', 2500, 'Groceries', '2025-06-15'), categoryId: 'c1' },
-    { ...tx('t3', 'a2', 'expense', 1000, 'Electricity', '2025-06-10'), categoryId: 'c3' },
+    inCategory(tx('t1', 'a1', 'income', 10000, 'Salary', '2025-06-15'), 'c2'),
+    inCategory(tx('t2', 'a1', 'expense', 2500, 'Groceries', '2025-06-15'), 'c1'),
+    inCategory(tx('t3', 'a2', 'expense', 1000, 'Electricity', '2025-06-10'), 'c3'),
     tx('t4', 'a1', 'expense', 500, 'Bus', '2025-06-10'),
     transfer('m1', 'a1', 'a2', 300),
   ];
@@ -287,6 +296,18 @@ describe('Filtering transactions', () => {
     await pick(user, 'Account', 'Bank');
 
     await waitFor(() => expect(names()).toEqual(['Transfer', 'Electricity']));
+  });
+
+  it('by category, counting only the lines that are in it', async () => {
+    const { user } = await renderTransactions([withFees]);
+    expect(row('Rabe')).toHaveTextContent('Including Fees 200 Ar');
+    expect(row('Rabe')).toHaveTextContent('Uncategorized, Food');
+    expect(row('Rabe')).toHaveTextContent('−1 200 Ar');
+
+    await pick(user, 'Category', 'Food');
+
+    await waitFor(() => expect(figure('Money out')).toHaveTextContent('−200 Ar'));
+    expect(names()).toHaveLength(1);
   });
 
   it('by category, archived or not, or by the lack of one', async () => {
@@ -388,10 +409,9 @@ describe('Editing a transaction', () => {
         id: 't3',
         body: {
           accountId: 'a1',
-          categoryId: null,
           activityId: null,
           type: 'income',
-          amount: 1200,
+          lines: [{ categoryId: null, amount: 1200, description: null }],
           description: 'Refund',
           date: '2025-06-10',
         },
@@ -501,10 +521,33 @@ describe('Editing a transaction', () => {
     expect(screen.getByRole('dialog', { name: 'Edit transaction' })).toBeInTheDocument();
   });
 
+  it('changes and removes its lines', async () => {
+    const { user, store } = await renderTransactions([withFees]);
+
+    const form = await openEditDialog(user, 'Rabe');
+    expect(form.amount).toHaveDisplayValue(/^1\s000$/);
+    const line = within(within(form.dialog).getByRole('group', { name: 'Line 2' }));
+    expect(line.getByLabelText('What it is for (optional)')).toHaveValue('Fees');
+    await user.clear(line.getByLabelText('Amount (Ar)'));
+    await user.type(line.getByLabelText('Amount (Ar)'), '300');
+    await user.click(form.save);
+    await closed();
+    expect(row('Rabe')).toHaveTextContent('−1 300 Ar');
+
+    const again = await openEditDialog(user, 'Rabe');
+    await user.click(within(again.dialog).getByRole('button', { name: 'Remove line 2' }));
+    await user.click(again.save);
+    await closed();
+    expect(store.put).toMatchObject([
+      { body: { lines: [withFees.lines[0], { ...withFees.lines[1], amount: 300 }] } },
+      { body: { lines: [withFees.lines[0]] } },
+    ]);
+  });
+
   it('keeps an archived category, without offering it to other transactions', async () => {
     const { user, store } = await renderTransactions([
-      { ...transactions[1], categoryId: 'c1' },
-      { ...transactions[2], categoryId: 'c3' },
+      inCategory(transactions[1], 'c1'),
+      inCategory(transactions[2], 'c3'),
     ]);
 
     const form = await openEditDialog(user, 'Bus');
@@ -514,7 +557,14 @@ describe('Editing a transaction', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     await user.click(form.save);
     await closed();
-    expect(store.put).toEqual([{ id: 't3', body: expect.objectContaining({ categoryId: 'c3' }) }]);
+    expect(store.put).toEqual([
+      {
+        id: 't3',
+        body: expect.objectContaining({
+          lines: [{ categoryId: 'c3', amount: 1000, description: null }],
+        }),
+      },
+    ]);
 
     const other = await openEditDialog(user, 'Groceries');
     expect(choices(other.dialog, 'Category')).toEqual(['Food']);

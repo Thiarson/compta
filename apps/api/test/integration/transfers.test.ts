@@ -53,7 +53,7 @@ describe('transfers', () => {
       id: expect.any(String),
       accountId: alice.cash.id,
       toAccountId: alice.bank.id,
-      categoryId: null,
+      lines: [],
       activityId: null,
       type: 'transfer',
       amount: 1500,

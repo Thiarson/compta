@@ -1,4 +1,5 @@
 import { useActivityReport, type Activity } from '@/features/activity/activity.hooks';
+import { sumAmounts } from '@/features/budget/budget.utils';
 import { useMonthBudget } from '@/features/budget/hooks/use-month-budget';
 import { useMoneyPlan } from '@/features/home/hooks/use-money-plan';
 import { formatDueAmount } from '@/features/scheduled-payment/scheduled-payment.utils';
@@ -13,7 +14,7 @@ import type { TransactionFormType } from '@/features/transaction/transaction.hoo
 export function useTransactionEffect({
   type,
   amount,
-  categoryId,
+  lines,
   activityId,
   date,
   categories,
@@ -21,7 +22,7 @@ export function useTransactionEffect({
 }: {
   type: TransactionFormType;
   amount: number | null;
-  categoryId: string | null;
+  lines: { categoryId: string | null; amount: number }[];
   activityId: string | null;
   date: string;
   categories: Category[];
@@ -56,9 +57,11 @@ export function useTransactionEffect({
     free < 0 ? m.effect_short({ amount: text }) : capitalize(m.effect_free({ amount: text })),
   ];
 
-  const planned = budget.spending.planned.find((row) => row.categoryId === categoryId);
-  if (type === 'expense' && planned && isThisMonth) {
-    const left = planned.limit - planned.spent - amount;
+  for (const { categoryId, limit, spent } of budget.spending.planned) {
+    const own = lines.filter((line) => line.categoryId === categoryId);
+    if (type !== 'expense' || !isThisMonth || own.length === 0) continue;
+
+    const left = limit - spent - sumAmounts(own);
     const inputs = {
       name: categories.find(({ id }) => id === categoryId)?.name ?? '',
       amount: formatCurrency(Math.abs(left)),

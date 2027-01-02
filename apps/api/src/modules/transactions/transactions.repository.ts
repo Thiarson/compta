@@ -43,6 +43,7 @@ export function buildTransactionsRepository(db: Database['db']) {
             THEN -${entryLines.amount}
             ELSE abs(${entryLines.amount})
           END`.mapWith(entryLines.amount),
+          lineDescription: entryLines.description,
           description: sql<string | null>`coalesce(${journalEntries.description}, ${debt.name})`,
           date: journalEntries.date,
           createdAt: journalEntries.createdAt,
@@ -68,7 +69,7 @@ export function buildTransactionsRepository(db: Database['db']) {
             ),
           ),
         )
-        .orderBy((t) => [desc(t.date), desc(t.createdAt)]);
+        .orderBy((t) => [desc(t.date), desc(t.createdAt), entryLines.position]);
     },
   };
 }

@@ -79,14 +79,13 @@ export async function createActivity(
 
 export function buildTransactionPayload(
   accountId: string,
-  overrides: Record<string, unknown> = {},
+  { categoryId = null, amount = 1500, ...overrides }: Record<string, unknown> = {},
 ) {
   return {
     accountId,
-    categoryId: null,
     activityId: null,
     type: 'expense',
-    amount: 1500,
+    lines: [{ categoryId, amount, description: null }],
     description: 'Groceries',
     date: '2026-01-15',
     ...overrides,
@@ -108,14 +107,7 @@ export async function createTransaction(
   if (res.statusCode !== 201) {
     throw new Error(`createTransaction failed: ${res.statusCode} ${res.body}`);
   }
-  return res.json() as {
-    id: string;
-    accountId: string;
-    categoryId: string | null;
-    activityId: string | null;
-    amount: number;
-    date: string;
-  };
+  return res.json() as AllTransactionResponse[number];
 }
 
 export function buildTransferPayload(
