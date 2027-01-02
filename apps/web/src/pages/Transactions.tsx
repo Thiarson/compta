@@ -22,9 +22,12 @@ import { ActivitySelect } from '@/features/activity/components/activity-select';
 import { useCategories } from '@/features/category/category.hooks';
 import { CategorySelect } from '@/features/category/components/category-select';
 import { PeriodPicker } from '@/features/transaction/components/period-picker';
+import { SearchField } from '@/features/transaction/components/search-field';
 import { TransactionTable } from '@/features/transaction/components/transaction-table';
 import { useExportTransactions } from '@/features/transaction/hooks/use-export-transactions';
+import { useTransactionDetails } from '@/features/transaction/hooks/use-transaction-details';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
+import { matchesWords, toWords } from '@/features/transaction/transaction.match';
 import { NONE, type TransactionSearch } from '@/features/transaction/transaction.search';
 import {
   isInAccount,
@@ -71,7 +74,7 @@ function shownDate({ period, month, day }: TransactionSearch) {
 export function TransactionsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const { period = 'month', type = ALL, account = ALL } = search;
+  const { period = 'month', type = ALL, account = ALL, q = '' } = search;
   const date = shownDate(search);
   const category = fromSearch(search.category);
   const activity = fromSearch(search.activity);
@@ -80,6 +83,7 @@ export function TransactionsPage() {
   const categoriesQuery = useCategories();
   const activitiesQuery = useActivities();
   const transactionsQuery = useTransactions();
+  const details = useTransactionDetails();
   const { isPending, isError, retry } = combineQueries(
     accountsQuery,
     categoriesQuery,
@@ -99,7 +103,10 @@ export function TransactionsPage() {
   const activities = activitiesQuery.data ?? [];
   const isInActivity = activityFilter(activities, activity);
   const isInCategory = (line: { categoryId: string | null }) => line.categoryId === category;
-  const transactions = (transactionsQuery.data ?? [])
+  const words = toWords(q);
+  const transactions = details
+    .filter((item) => matchesWords(item, words))
+    .map(({ transaction }) => transaction)
     .filter(
       (transaction) =>
         isInPeriod(transaction.date, period, date) &&
@@ -125,7 +132,7 @@ export function TransactionsPage() {
     ? transactions.filter((transaction) => transaction.date >= lastDate)
     : transactions;
 
-  const isFiltered = [type, account, category, activity].some((value) => value !== ALL);
+  const isFiltered = q !== '' || [type, account, category, activity].some((value) => value !== ALL);
   const filter = (changes: TransactionSearch) =>
     navigate({ search: (previous) => ({ ...previous, ...changes }), replace: true });
 
@@ -199,6 +206,7 @@ export function TransactionsPage() {
 
           <Panel aria-label={m.transactions()} className="gap-4">
             <div className="flex flex-wrap items-center gap-2">
+              <SearchField value={q} onValueChange={(next) => filter({ q: next || undefined })} />
               {isMobile ? (
                 <ItemSelect
                   aria-label={m.transaction_type()}
@@ -249,6 +257,7 @@ export function TransactionsPage() {
                   className="px-2"
                   onClick={() =>
                     filter({
+                      q: undefined,
                       type: undefined,
                       account: undefined,
                       category: undefined,
@@ -270,7 +279,14 @@ export function TransactionsPage() {
                 activities={activities}
               />
             ) : (
-              <p className="py-4 text-muted-foreground">{emptyMessage()}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+                <p className="text-muted-foreground">{emptyMessage()}</p>
+                {words.length > 0 && period !== 'all' && (
+                  <Button variant="outline" onClick={() => filter({ period: 'all' })}>
+                    {m.search_all_time()}
+                  </Button>
+                )}
+              </div>
             )}
             {shown.length < transactions.length && (
               <Button

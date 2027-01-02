@@ -12,9 +12,8 @@ import { SignedAmount } from '@/features/transaction/components/signed-amount';
 import { TransactionActions } from '@/features/transaction/components/transaction-actions';
 import {
   accountLabel,
-  categoryNames,
+  categoryLabel,
   extraLinesLabel,
-  isIncomeOrExpense,
   transactionTitle,
 } from '@/features/transaction/transaction.utils';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -50,15 +49,6 @@ export function TransactionTable({
   // with a single account, only a transfer has something to say
   const showAccounts = accounts.length > 1 || transactions.some(({ type }) => type === 'transfer');
 
-  function categoryLabel(transaction: Transaction) {
-    if (transaction.type === 'transfer') return m.transfer();
-    if (transaction.type === 'debt') return m.debt();
-    if (!isIncomeOrExpense(transaction)) return '';
-    return categoryNames(transaction, categories)
-      .map((name) => name ?? m.category_uncategorized())
-      .join(', ');
-  }
-
   return (
     <Table>
       <TableHeader>
@@ -82,7 +72,7 @@ export function TransactionTable({
           const isFirstOfDay = transactions[index - 1]?.date !== date;
           const day = capitalize(formatShortDay(date));
           const activity = activityId && activityNames.get(activityId);
-          const category = categoryLabel(transaction);
+          const category = categoryLabel(transaction, categories);
           const extraLines = extraLinesLabel(transaction, categories);
           const account = accountLabel(transaction, accounts);
           const cellClassName = withActions ? 'py-0.5 h-12' : '';

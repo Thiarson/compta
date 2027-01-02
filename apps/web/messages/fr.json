@@ -381,7 +381,12 @@
   "search_title": "Rechercher des transactions",
   "search_description": "Choisissez un résultat pour ouvrir sa journée.",
   "search_label": "Rechercher des transactions",
-  "search_placeholder": "Description ou montant",
+  "search_placeholder": "Rechercher",
+  "search_hint": "Cherchez par description, montant, catégorie, compte ou activité. Par exemple « courses espèces » ou « 15 000 ».",
+  "search_see_all": "Tout voir dans Transactions",
+  "search_all_time": "Chercher dans toutes les périodes",
+  "search_fees": "Frais {amount}",
+  "search_more_lines": "+{count} de plus",
   "search_empty": "Aucune transaction correspondante.",
   "error_generic": "Une erreur est survenue",
   "error_too_many_requests": "Trop de tentatives. Veuillez réessayer plus tard.",
@@ -429,15 +434,6 @@
       "match": {
         "plural=one": "{total} résultat",
         "plural=*": "{total} résultats"
-      }
-    }
-  ],
-  "search_count_limited": [
-    {
-      "declarations": ["input shown", "input count", "local total = count: number"],
-      "selectors": ["shown"],
-      "match": {
-        "shown=*": "{shown} sur {total} résultats"
       }
     }
   ],

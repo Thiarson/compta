@@ -94,6 +94,14 @@ export function categoryNames(transaction: Transaction, categories: Category[]) 
   return [...new Set(lines.map(({ categoryId }) => categoryName(categories, categoryId)))];
 }
 
+export function categoryLabel(transaction: Transaction, categories: Category[]) {
+  if (transaction.type === 'transfer') return m.transfer();
+  if (transaction.type === 'debt') return m.debt();
+  return categoryNames(transaction, categories)
+    .map((name) => name ?? m.category_uncategorized())
+    .join(', ');
+}
+
 export function extraLinesLabel(transaction: Transaction, categories: Category[]) {
   const { lines, isTransferFee } = transaction;
   if (!isIncomeOrExpense(transaction) || isTransferFee || lines.length < 2) return null;
@@ -132,28 +140,4 @@ export function isEditable(
 
   const isActive = (accountId?: string) => accounts.some(({ id }) => id === accountId);
   return isActive(transaction.accountId) && isActive(transaction.toAccountId);
-}
-
-const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-
-export function searchTransactions(transactions: Transaction[], query: string) {
-  const text = normalize(query);
-  if (!text) return [];
-
-  const digits = text.replace(/\s/g, '');
-  const isNumber = /^\d+$/.test(digits);
-
-  return transactions.filter(
-    (transaction) =>
-      [transactionTitle(transaction), ...transaction.lines.map((line) => line.description ?? '')]
-        .map(normalize)
-        .some((title) => title.includes(text)) ||
-      (isNumber &&
-        [transaction, ...transaction.lines].some(({ amount }) => String(amount).includes(digits))),
-  );
 }

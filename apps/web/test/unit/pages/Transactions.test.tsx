@@ -290,6 +290,30 @@ describe('Filtering transactions', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
+  it('by what is searched for, in this month then in all of them', async () => {
+    const { user, router } = await renderTransactions([may, ...transactions]);
+    const field = screen.getByRole('searchbox', { name: 'Search transactions' });
+
+    await user.type(field, 'cash bus');
+    await waitFor(() => expect(names()).toEqual(['Bus']));
+    expect(figure('Money out')).toHaveTextContent('−1 000 Ar');
+
+    await user.clear(field);
+    await user.type(field, 'rent');
+    await user.click(await screen.findByRole('button', { name: 'Search all time' }));
+    await waitFor(() => expect(names()).toEqual(['May rent']));
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(router.state.location.search).toEqual({ period: 'all' });
+  });
+
+  it('by a number typed in the URL', async () => {
+    await renderTransactions(undefined, '?q=25');
+
+    expect(names()).toEqual(['Groceries']);
+  });
+
   it('by account, a transfer counting for both', async () => {
     const { user } = await renderTransactions(categorized);
 

@@ -381,7 +381,12 @@
   "search_title": "Search transactions",
   "search_description": "Choose a result to open its day.",
   "search_label": "Search transactions",
-  "search_placeholder": "Description or amount",
+  "search_placeholder": "Search",
+  "search_hint": "Search by description, amount, category, account or activity. For example “food cash” or “15 000”.",
+  "search_see_all": "See all in Transactions",
+  "search_all_time": "Search all time",
+  "search_fees": "Fees {amount}",
+  "search_more_lines": "+{count} more",
   "search_empty": "No matching transactions.",
   "error_generic": "Something went wrong",
   "error_too_many_requests": "Too many requests. Please try again later.",
@@ -429,15 +434,6 @@
       "match": {
         "plural=one": "{total} result",
         "plural=*": "{total} results"
-      }
-    }
-  ],
-  "search_count_limited": [
-    {
-      "declarations": ["input shown", "input count", "local total = count: number"],
-      "selectors": ["shown"],
-      "match": {
-        "shown=*": "{shown} of {total} results"
       }
     }
   ],
