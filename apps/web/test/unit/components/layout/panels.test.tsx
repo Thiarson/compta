@@ -170,7 +170,7 @@ it('shows the lines of a transaction of the day on demand', async () => {
   const { user } = await renderWithTransactions('/bills', { initial: [split] });
   await user.click(await screen.findByRole('button', { name: '10 June, Recorded' }));
   const day = within(await screen.findByRole('dialog', { name: 'Tuesday 10 June' }));
-  const toggle = await day.findByRole('button', { name: '2 lines, Rabe' });
+  const toggle = await day.findByRole('button', { name: 'Rabe, 2 lines' });
   expect(day.getByText('Uncategorized +1, Cash')).toBeInTheDocument();
   expect(day.queryByText('Fees')).toBeNull();
 

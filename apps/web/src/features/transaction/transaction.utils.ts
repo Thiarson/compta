@@ -113,11 +113,12 @@ export function isSplit(transaction: Transaction) {
 
 export function splitLines(transaction: Transaction, categories: Category[]) {
   if (!isSplit(transaction)) return [];
-  return transaction.lines.map(({ categoryId, amount, description }, index) => ({
-    name: description ?? m.line_number({ number: index + 1 }),
-    category: categoryName(categories, categoryId),
-    amount,
-  }));
+  return transaction.lines.map(({ categoryId, amount, description }, index) => {
+    const category = categoryName(categories, categoryId);
+    const isMainLine = index === 0 && !transaction.isTransferFee;
+    const name = description || (isMainLine && transaction.description) || category;
+    return { name, category, amount };
+  });
 }
 
 // « Cash », or « Bank to Cash » for a transfer.

@@ -8,14 +8,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { LinesToggle } from '@/features/transaction/components/lines-toggle';
 import { SignedAmount } from '@/features/transaction/components/signed-amount';
 import { TransactionActions } from '@/features/transaction/components/transaction-actions';
+import { TransactionTitle } from '@/features/transaction/components/transaction-title';
 import {
   accountLabel,
   shortCategoryLabel,
   splitLines,
-  transactionTitle,
 } from '@/features/transaction/transaction.utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { capitalize, formatShortDay } from '@/lib/dates';
@@ -155,13 +154,10 @@ function TransactionRows({
           <TableCell className={cn(cellClassName, wideClassName)}>{activity}</TableCell>
         )}
         <TableHead scope="row" className={cn(cellClassName, 'wrap-anywhere max-md:py-2.5')}>
-          {transactionTitle(transaction)}
+          <TransactionTitle transaction={transaction} open={open} onOpenChange={setOpen} />
           <span className="block text-sm font-normal text-muted-foreground md:hidden">
             {[activity, category, showAccounts && account].filter(Boolean).join(', ')}
           </span>
-          {lines.length > 0 && (
-            <LinesToggle transaction={transaction} open={open} onOpenChange={setOpen} />
-          )}
         </TableHead>
         <TableCell className={cn(cellClassName, wideClassName)}>{category}</TableCell>
         {showAccounts && (
@@ -183,7 +179,9 @@ function TransactionRows({
             {showActivities && <TableCell className={cn(lineClassName, wideClassName)} />}
             <TableCell className={cn(lineClassName, 'pl-5 wrap-anywhere')}>
               {name}
-              <span className="block text-muted-foreground md:hidden">{category}</span>
+              {name !== category && (
+                <span className="block text-muted-foreground md:hidden">{category}</span>
+              )}
             </TableCell>
             <TableCell className={cn(lineClassName, wideClassName)}>{category}</TableCell>
             {showAccounts && <TableCell className={cn(lineClassName, wideClassName)} />}

@@ -14,9 +14,9 @@ import { useDebts } from '@/features/debt/debt.hooks';
 import { DueRow } from '@/features/scheduled-payment/components/due-row';
 import { useScheduledPayments } from '@/features/scheduled-payment/scheduled-payment.hooks';
 import { dueKey, groupDues } from '@/features/scheduled-payment/scheduled-payment.utils';
-import { LinesToggle } from '@/features/transaction/components/lines-toggle';
 import { SignedAmount } from '@/features/transaction/components/signed-amount';
 import { TransactionActions } from '@/features/transaction/components/transaction-actions';
+import { TransactionTitle } from '@/features/transaction/components/transaction-title';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   accountLabel,
@@ -25,7 +25,6 @@ import {
   shortCategoryLabel,
   splitLines,
   summarizeTransactions,
-  transactionTitle,
 } from '@/features/transaction/transaction.utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { capitalize, formatDay } from '@/lib/dates';
@@ -200,7 +199,9 @@ function DayTransaction({
     <li className="border-b py-[11px] last:border-0">
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="font-medium wrap-anywhere">{transactionTitle(transaction)}</p>
+          <p className="font-medium wrap-anywhere">
+            <TransactionTitle transaction={transaction} open={open} onOpenChange={setOpen} />
+          </p>
           <p className="text-sm text-muted-foreground">
             {[
               activity,
@@ -210,9 +211,6 @@ function DayTransaction({
               .filter(Boolean)
               .join(', ')}
           </p>
-          {lines.length > 0 && (
-            <LinesToggle transaction={transaction} open={open} onOpenChange={setOpen} />
-          )}
         </div>
         <SignedAmount transaction={transaction} />
         <TransactionActions transaction={transaction} accounts={accounts} />
@@ -223,7 +221,9 @@ function DayTransaction({
             <li key={index} className="flex items-baseline gap-3 border-b py-2 last:border-0">
               <div className="min-w-0 flex-1 wrap-anywhere">
                 {name}
-                <span className="block text-muted-foreground">{category}</span>
+                {name !== category && (
+                  <span className="block text-muted-foreground">{category}</span>
+                )}
               </div>
               <span className="whitespace-nowrap tabular-nums">{formatCurrency(amount)}</span>
             </li>

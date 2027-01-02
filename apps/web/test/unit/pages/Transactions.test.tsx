@@ -40,7 +40,8 @@ const page = () => within(screen.getByRole('main'));
 const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).parentElement!;
 const row = (name: string) =>
   screen.getByRole('rowheader', { name: new RegExp(`^${name}`) }).closest('tr')!;
-const lines = (name: string) => screen.getByRole('button', { name: new RegExp(`lines, ${name}$`) });
+const lines = (name: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${name}, \\d+ lines$`) });
 // the first text only: the rest of the cell is for phones
 const names = () =>
   screen.getAllByRole('rowheader').map((header) => header.firstChild?.textContent);
@@ -336,13 +337,13 @@ describe('Filtering transactions', () => {
   it('shows the lines of a transaction on demand', async () => {
     const { user } = await renderTransactions([withFees, transactions[1]]);
     expect(screen.queryByText('Fees')).toBeNull();
-    expect(screen.queryByRole('button', { name: /lines, Groceries/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Groceries/ })).toBeNull();
 
     await user.click(lines('Rabe'));
     const fees = screen.getByRole('cell', { name: /^Fees/ }).closest('tr');
     expect(fees).toHaveTextContent('Food');
     expect(fees).toHaveTextContent('200 Ar');
-    const first = screen.getByRole('cell', { name: /^Line 1/ }).closest('tr');
+    const first = screen.getByRole('cell', { name: /^Rabe/ }).closest('tr');
     expect(first).toHaveTextContent('Uncategorized');
     expect(first).toHaveTextContent('1 000 Ar');
 
@@ -732,16 +733,17 @@ describe('Debts, transfers and opening balances', () => {
   });
 
   it('count several fees of a transfer, and list them on demand', async () => {
-    const tip = { categoryId: null, amount: 50, description: 'Tip' };
+    const tip = { categoryId: null, amount: 50, description: null };
     const { user } = await renderTransactions([
       { ...moved, lines: [fee, tip] },
       { ...transferFee, amount: 250, lines: [fee, tip] },
     ]);
     expect(names()).toEqual(['Transfer', 'Transfer: 2 fees']);
-    expect(screen.getAllByRole('button', { name: /lines, / })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: / lines$/ })).toHaveLength(1);
 
     await user.click(lines('Transfer: 2 fees'));
-    expect(screen.getByRole('cell', { name: /^Tip/ })).toBeInTheDocument();
+    const unnamed = screen.getAllByRole('cell', { name: 'Uncategorized' })[0];
+    expect(unnamed.closest('tr')).toHaveTextContent('50 Ar');
   });
 
   it('edits the fees of a transfer', async () => {
