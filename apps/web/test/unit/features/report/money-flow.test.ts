@@ -13,7 +13,7 @@ const tx = (
 ): Transaction => ({
   id: `${type}-${amount}-${date}`,
   accountId: 'a1',
-  categoryId: null,
+  lines: [{ categoryId: null, amount, description: null }],
   activityId: null,
   type,
   amount,

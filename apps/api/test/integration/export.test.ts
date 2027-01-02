@@ -107,6 +107,45 @@ describe('export', () => {
     ]);
   });
 
+  it('has one row per line of a transaction, saying what it is for', async () => {
+    const alice = await registerUser(ctx.app, { username: 'alice' });
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    await createTransaction(ctx.app, alice.headers, personal.id, {
+      lines: [
+        { categoryId: null, amount: 1000, description: null },
+        { categoryId: null, amount: 200, description: 'Fees' },
+      ],
+    });
+
+    const sheet = (await load(await download(alice.headers))).getWorksheet('2026-01')!;
+
+    const rows = [2, 3].map((n) => [sheet.getCell(`C${n}`).value, sheet.getCell(`E${n}`).value]);
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        ['Groceries', 1000],
+        ['Groceries: Fees', 200],
+      ]),
+    );
+  });
+
+  it('exports the fees of a transfer as expenses, apart from it', async () => {
+    const alice = await registerUser(ctx.app, { username: 'alice' });
+    const [personal] = await listAccounts(ctx.app, alice.headers);
+    const savings = await createAccount(ctx.app, alice.headers, 'Savings');
+    await createTransfer(ctx.app, alice.headers, personal.id, savings.id, {
+      amount: 1000,
+      lines: [{ categoryId: null, amount: 200, description: 'Fees' }],
+    });
+
+    const workbook = await load(await download(alice.headers));
+
+    const sheet = workbook.getWorksheet('2026-01')!;
+    expect(sheet.getCell('C2').value).toBe('Savings: Fees');
+    expect(sheet.getCell('E2').value).toBe(200);
+    expect(workbook.getWorksheet('Summary')!.getCell('D2').result).toBe(-200);
+  });
+
   it('has only the activities with transactions, archived or not', async () => {
     const alice = await registerUser(ctx.app, { username: 'alice' });
     const [personal] = await listAccounts(ctx.app, alice.headers);

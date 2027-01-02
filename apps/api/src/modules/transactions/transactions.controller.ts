@@ -19,9 +19,10 @@ import type {
 type TransactionService = ReturnType<typeof buildTransactionsService>;
 type TransactionRow = Omit<
   AllTransactionResponse[number],
-  'createdAt' | 'toAccountId' | 'debtId'
+  'createdAt' | 'toAccountId' | 'isTransferFee' | 'debtId'
 > & {
   toAccountId?: string | null;
+  isTransferFee?: boolean;
   debtId?: string | null;
   createdAt: Date;
 };
@@ -62,10 +63,11 @@ function toTransactionResponse(transaction: TransactionRow) {
     id: transaction.id,
     accountId: transaction.accountId,
     toAccountId: transaction.toAccountId ?? undefined,
+    isTransferFee: transaction.isTransferFee || undefined,
     debtId: transaction.debtId ?? undefined,
-    categoryId: transaction.categoryId,
     activityId: transaction.activityId,
     type: transaction.type,
+    lines: transaction.lines,
     amount: transaction.amount,
     description: transaction.description,
     date: transaction.date,
@@ -90,14 +92,13 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<AddTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, categoryId, activityId, type, amount, description, date } = request.body;
+      const { accountId, activityId, type, lines, description, date } = request.body;
 
       const transaction = await transactionsService.createTransaction(userId, {
         accountId,
-        categoryId,
         activityId,
         type,
-        amount,
+        lines,
         description,
         date,
       });
@@ -110,14 +111,13 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<UpdateTransactionRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, categoryId, activityId, type, amount, description, date } = request.body;
+      const { accountId, activityId, type, lines, description, date } = request.body;
 
       const transaction = await transactionsService.updateTransaction(userId, request.params.id, {
         accountId,
-        categoryId,
         activityId,
         type,
-        amount,
+        lines,
         description,
         date,
       });
@@ -130,12 +130,13 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<AddTransferRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, toAccountId, amount, description, date } = request.body;
+      const { accountId, toAccountId, amount, lines, description, date } = request.body;
 
       const transfer = await transactionsService.createTransfer(userId, {
         accountId,
         toAccountId,
         amount,
+        lines,
         description,
         date,
       });
@@ -148,12 +149,13 @@ export function buildTransactionsController(transactionsService: TransactionServ
       reply: FastifyReply<UpdateTransferRoute>,
     ) {
       const userId = getUserId(request);
-      const { accountId, toAccountId, amount, description, date } = request.body;
+      const { accountId, toAccountId, amount, lines, description, date } = request.body;
 
       const transfer = await transactionsService.updateTransfer(userId, request.params.id, {
         accountId,
         toAccountId,
         amount,
+        lines,
         description,
         date,
       });

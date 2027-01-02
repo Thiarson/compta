@@ -9,7 +9,7 @@ export type AppActions = {
   editTransaction: (transaction: EditableTransaction) => void;
   deleteTransaction: (transaction: EditableTransaction) => void;
   openDay: (date: string) => void;
-  openSearch: () => void;
+  openSearch: (query?: string) => void;
   pay: (payment: ScheduledPayment) => void;
   repay: (debt: Debt) => void;
 };

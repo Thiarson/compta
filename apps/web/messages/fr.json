@@ -331,6 +331,31 @@
   "transaction_delete_title": "Supprimer la transaction ?",
   "transaction_delete_description": "{amount}, {date}. Cette action est irréversible.",
   "transaction_delete_description_named": "« {description} », {amount}, {date}. Cette action est irréversible.",
+  "line_add": "Ajouter une ligne",
+  "line_description": "À quoi ça correspond (facultatif)",
+  "line_number": "Ligne {number}",
+  "line_placeholder": "Frais, pourboire, livraison…",
+  "line_remove": "Supprimer la ligne {number}",
+  "lines_count": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 ligne",
+        "plural=*": "{count} lignes"
+      }
+    }
+  ],
+  "transfer_fees": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 frais",
+        "plural=*": "{count} frais"
+      }
+    }
+  ],
   "transaction_type": "Type de transaction",
   "type": "Type",
   "type_all": "Toutes",
@@ -375,7 +400,13 @@
   "search_title": "Rechercher des transactions",
   "search_description": "Choisissez un résultat pour ouvrir sa journée.",
   "search_label": "Rechercher des transactions",
-  "search_placeholder": "Description ou montant",
+  "search_placeholder": "Rechercher",
+  "search_hint": "Cherchez par description, montant, catégorie, compte ou activité. Par exemple « courses espèces » ou « 15 000 ».",
+  "search_see_all": "Tout voir dans Transactions",
+  "search_edit": "Modifier la recherche « {query} »",
+  "search_remove": "Retirer la recherche",
+  "search_fees": "Frais {amount}",
+  "search_more_lines": "+{count} de plus",
   "search_empty": "Aucune transaction correspondante.",
   "error_generic": "Une erreur est survenue",
   "error_too_many_requests": "Trop de tentatives. Veuillez réessayer plus tard.",
@@ -423,15 +454,6 @@
       "match": {
         "plural=one": "{total} résultat",
         "plural=*": "{total} résultats"
-      }
-    }
-  ],
-  "search_count_limited": [
-    {
-      "declarations": ["input shown", "input count", "local total = count: number"],
-      "selectors": ["shown"],
-      "match": {
-        "shown=*": "{shown} sur {total} résultats"
       }
     }
   ],

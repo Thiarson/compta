@@ -10,13 +10,14 @@ import type {
   CreatePaidForMeBody,
   OpeningBalance,
   RepayDebtBody,
+  TransactionLine,
   UpdateDebtBody,
   UpdateTransactionBody,
   UpdateTransferBody,
 } from '@compta/contracts';
 
 type LedgerRepository = ReturnType<typeof buildLedgerRepository>;
-type Labels = Pick<AddTransactionBody, 'type' | 'categoryId' | 'activityId'>;
+type Labels = Pick<AddTransactionBody, 'type' | 'activityId'> & Pick<TransactionLine, 'categoryId'>;
 
 export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerRepository) {
   async function lockWallets(userId: string, walletIds: string[], tx: DbTransaction) {
@@ -30,7 +31,7 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
   async function findCategoryAccount(
     userId: string,
     usedById: string | null,
-    { categoryId, type }: Labels,
+    { categoryId, type }: Omit<Labels, 'activityId'>,
     tx: DbTransaction,
   ) {
     if (categoryId === null) {
@@ -44,6 +45,19 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     }
 
     return category;
+  }
+
+  async function findLineAccounts(
+    userId: string,
+    usedById: string | null,
+    { type, lines }: Pick<AddTransactionBody, 'type' | 'lines'>,
+    tx: DbTransaction,
+  ) {
+    const ids: string[] = [];
+    for (const { categoryId } of lines) {
+      ids.push((await findCategoryAccount(userId, usedById, { categoryId, type }, tx)).id);
+    }
+    return ids;
   }
 
   async function checkActivity(
@@ -64,16 +78,25 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
   async function createLines(
     userId: string,
     entryId: string,
-    categoryAccountId: string,
-    { accountId, activityId, type, amount }: AddTransactionBody,
+    categoryAccountIds: string[],
+    { accountId, activityId, type, lines }: AddTransactionBody,
     tx: DbTransaction,
   ) {
-    const walletAmount = type === 'income' ? amount : -amount;
+    const sign = type === 'income' ? 1 : -1;
+    const total = lines.reduce((sum, { amount }) => sum + amount, 0);
 
     await ledgerRepository.createLines(
       [
-        { userId, entryId, accountId, amount: walletAmount },
-        { userId, entryId, accountId: categoryAccountId, activityId, amount: -walletAmount },
+        { userId, entryId, accountId, amount: sign * total },
+        ...lines.map(({ amount, description }, position) => ({
+          userId,
+          entryId,
+          accountId: categoryAccountIds[position],
+          activityId,
+          amount: -sign * amount,
+          description,
+          position,
+        })),
       ],
       tx,
     );
@@ -82,13 +105,24 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
   async function createTransferLines(
     userId: string,
     entryId: string,
-    { accountId, toAccountId, amount }: AddTransferBody,
+    feeAccountIds: string[],
+    { accountId, toAccountId, amount, lines }: AddTransferBody,
     tx: DbTransaction,
   ) {
+    const fees = lines.reduce((sum, line) => sum + line.amount, 0);
+
     await ledgerRepository.createLines(
       [
-        { userId, entryId, accountId, amount: -amount },
+        { userId, entryId, accountId, amount: -amount - fees },
         { userId, entryId, accountId: toAccountId, amount },
+        ...lines.map((line, index) => ({
+          userId,
+          entryId,
+          accountId: feeAccountIds[index],
+          amount: line.amount,
+          description: line.description,
+          position: index + 1,
+        })),
       ],
       tx,
     );
@@ -115,11 +149,11 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
     const { accountId, date, description } = data;
     await lockWallets(userId, [accountId], tx);
 
-    const category = await findCategoryAccount(userId, scheduledPaymentId, data, tx);
+    const categoryIds = await findLineAccounts(userId, scheduledPaymentId, data, tx);
     await checkActivity(userId, scheduledPaymentId, data, tx);
 
     const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
-    await createLines(userId, entry.id, category.id, data, tx);
+    await createLines(userId, entry.id, categoryIds, data, tx);
 
     return entry;
   }
@@ -167,11 +201,11 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
           throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
         }
 
-        // Before its lines go: the entry may keep an archived category or activity it already has
-        const category = await findCategoryAccount(userId, entry.id, data, tx);
+        // Before its lines go: the entry may keep the archived categories or activity it already has
+        const categoryIds = await findLineAccounts(userId, entry.id, data, tx);
         await checkActivity(userId, entry.id, data, tx);
         await ledgerRepository.deleteLines(entry.id, tx);
-        await createLines(userId, entry.id, category.id, data, tx);
+        await createLines(userId, entry.id, categoryIds, data, tx);
 
         return entry;
       });
@@ -182,9 +216,10 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
 
       return await db.transaction(async (tx) => {
         await lockTransferWallets(userId, data, tx);
+        const feeIds = await findLineAccounts(userId, null, { ...data, type: 'expense' }, tx);
 
         const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
-        await createTransferLines(userId, entry.id, data, tx);
+        await createTransferLines(userId, entry.id, feeIds, data, tx);
 
         return entry;
       });
@@ -206,8 +241,9 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
           throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
         }
 
+        const feeIds = await findLineAccounts(userId, entry.id, { ...data, type: 'expense' }, tx);
         await ledgerRepository.deleteLines(entry.id, tx);
-        await createTransferLines(userId, entry.id, data, tx);
+        await createTransferLines(userId, entry.id, feeIds, data, tx);
 
         return entry;
       });

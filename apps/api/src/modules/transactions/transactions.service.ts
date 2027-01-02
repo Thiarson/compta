@@ -3,6 +3,7 @@ import type { buildTransactionsRepository } from './transactions.repository.js';
 import type {
   AddTransactionBody,
   AddTransferBody,
+  TransactionLine,
   UpdateTransactionBody,
   UpdateTransferBody,
 } from '@compta/contracts';
@@ -18,7 +19,32 @@ function isInAccount(row: TransactionRow): row is TransactionRow & { accountId: 
   return row.accountId !== null;
 }
 
-const transferFields = { type: 'transfer', categoryId: null, activityId: null } as const;
+const transferFields = { type: 'transfer', activityId: null } as const;
+
+/** A repayment and its interest, or a transfer and its fees, have the same id but stay apart. */
+function groupLines(rows: (TransactionRow & { accountId: string })[]) {
+  const transactions = new Map<string, (typeof rows)[number] & { lines: TransactionLine[] }>();
+
+  for (const row of rows) {
+    const key = `${row.id}-${row.type}`;
+    const { categoryId, amount, lineDescription: description } = row;
+    const isIncomeOrExpense = row.type === 'income' || row.type === 'expense';
+    const lines = isIncomeOrExpense ? [{ categoryId, amount, description }] : [];
+
+    const transaction = transactions.get(key);
+    if (transaction) {
+      transaction.amount += amount;
+      transaction.lines.push(...lines);
+    } else {
+      transactions.set(key, { ...row, lines });
+    }
+    if (row.isTransferFee) transactions.get(`${row.id}-transfer`)?.lines.push(...lines);
+  }
+  return [...transactions.values()];
+}
+
+const totalOf = ({ lines }: AddTransactionBody) =>
+  lines.reduce((total, { amount }) => total + amount, 0);
 
 export function buildTransactionsService(
   transactionsRepository: TransactionsRepository,
@@ -28,19 +54,19 @@ export function buildTransactionsService(
     async getAllUserTransactions(userId: string) {
       const rows = await transactionsRepository.getAllTransactionsByUserId(userId);
 
-      return rows.filter(isInAccount);
+      return groupLines(rows.filter(isInAccount));
     },
 
     async createTransaction(userId: string, data: AddTransactionBody) {
       const { id, createdAt } = await ledgerService.createTransaction(userId, data);
 
-      return { ...data, id, createdAt };
+      return { ...data, amount: totalOf(data), id, createdAt };
     },
 
     async updateTransaction(userId: string, transactionId: string, data: UpdateTransactionBody) {
       const { id, createdAt } = await ledgerService.updateTransaction(userId, transactionId, data);
 
-      return { ...data, id, createdAt };
+      return { ...data, amount: totalOf(data), id, createdAt };
     },
 
     async createTransfer(userId: string, data: AddTransferBody) {

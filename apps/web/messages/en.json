@@ -331,6 +331,31 @@
   "transaction_delete_title": "Delete transaction?",
   "transaction_delete_description": "{amount}, {date}. This action cannot be undone.",
   "transaction_delete_description_named": "“{description}”, {amount}, {date}. This action cannot be undone.",
+  "line_add": "Add a line",
+  "line_description": "What it is for (optional)",
+  "line_number": "Line {number}",
+  "line_placeholder": "Fees, tip, delivery…",
+  "line_remove": "Remove line {number}",
+  "lines_count": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 line",
+        "plural=*": "{count} lines"
+      }
+    }
+  ],
+  "transfer_fees": [
+    {
+      "declarations": ["input count", "local plural = count: plural"],
+      "selectors": ["plural"],
+      "match": {
+        "plural=one": "1 fee",
+        "plural=*": "{count} fees"
+      }
+    }
+  ],
   "transaction_type": "Transaction type",
   "type": "Type",
   "type_all": "All",
@@ -375,7 +400,13 @@
   "search_title": "Search transactions",
   "search_description": "Choose a result to open its day.",
   "search_label": "Search transactions",
-  "search_placeholder": "Description or amount",
+  "search_placeholder": "Search",
+  "search_hint": "Search by description, amount, category, account or activity. For example “food cash” or “15 000”.",
+  "search_see_all": "See all in Transactions",
+  "search_edit": "Edit search “{query}”",
+  "search_remove": "Remove search",
+  "search_fees": "Fees {amount}",
+  "search_more_lines": "+{count} more",
   "search_empty": "No matching transactions.",
   "error_generic": "Something went wrong",
   "error_too_many_requests": "Too many requests. Please try again later.",
@@ -423,15 +454,6 @@
       "match": {
         "plural=one": "{total} result",
         "plural=*": "{total} results"
-      }
-    }
-  ],
-  "search_count_limited": [
-    {
-      "declarations": ["input shown", "input count", "local total = count: number"],
-      "selectors": ["shown"],
-      "match": {
-        "shown=*": "{shown} of {total} results"
       }
     }
   ],

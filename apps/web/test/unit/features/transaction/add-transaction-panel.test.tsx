@@ -70,10 +70,9 @@ describe('Adding a transaction', () => {
     expect(store.posted).toEqual([
       {
         accountId: 'a1',
-        categoryId: null,
         activityId: null,
         type: 'expense',
-        amount: 2500,
+        lines: [{ categoryId: null, amount: 2500, description: null }],
         description: 'Groceries',
         date: '2025-06-15',
       },
@@ -93,7 +92,12 @@ describe('Adding a transaction', () => {
     await closed();
     // named after its category when it isn't described
     expect(store.posted).toMatchObject([
-      { type: 'income', accountId: 'a2', categoryId: 'c2', description: 'Salary bonus' },
+      {
+        type: 'income',
+        accountId: 'a2',
+        lines: [{ categoryId: 'c2' }],
+        description: 'Salary bonus',
+      },
     ]);
   });
 
@@ -105,7 +109,7 @@ describe('Adding a transaction', () => {
     await user.click(panel.getByRole('button', { name: 'Add income' }));
 
     await closed();
-    expect(store.posted).toMatchObject([{ categoryId: null, description: 'Income' }]);
+    expect(store.posted).toMatchObject([{ lines: [{ categoryId: null }], description: 'Income' }]);
   });
 
   it('records another date, picked from a calendar that opens at once, or today again', async () => {
@@ -129,8 +133,8 @@ describe('Adding a transaction', () => {
 
     await closed();
     expect(store.posted).toMatchObject([
-      { amount: 100, date: '2025-06-02' },
-      { amount: 200, date: '2025-06-15' },
+      { lines: [{ amount: 100 }], date: '2025-06-02' },
+      { lines: [{ amount: 200 }], date: '2025-06-15' },
     ]);
   });
 
@@ -165,8 +169,48 @@ describe('Adding a transaction', () => {
     await user.click(panel.getByRole('button', { name: 'Add expense' }));
     await closed();
     expect(store.posted).toMatchObject([
-      { amount: 100, categoryId: 'c1', description: 'Bread' },
-      { amount: 200, categoryId: 'c1', description: 'Food' },
+      { lines: [{ amount: 100, categoryId: 'c1' }], description: 'Bread' },
+      { lines: [{ amount: 200, categoryId: 'c1' }], description: 'Food' },
+    ]);
+  });
+
+  it('adds other amounts, such as fees, to the total', async () => {
+    const { user, panel, amount, store } = await setup({
+      mockData: () =>
+        mockBudget({
+          month: '2025-06',
+          income: 9_000,
+          amounts: [{ categoryId: 'c1', amount: 3_000 }],
+        }),
+    });
+    await user.type(amount, '1000');
+    await user.type(panel.getByLabelText('Description (optional)'), 'Rabe');
+    await user.click(panel.getByRole('button', { name: 'Add a line' }));
+    const line = within(panel.getByRole('group', { name: 'Line 2' }));
+    await choose(user, panel, 'Category', 'Food');
+    expect(line.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Food');
+
+    await user.click(panel.getByRole('button', { name: 'Add expense' }));
+    expect(line.getByText('Amount must be greater than 0')).toBeInTheDocument();
+    expect(store.posted).toEqual([]);
+
+    await user.type(line.getByLabelText('Amount (Ar)'), '200');
+    await user.type(line.getByLabelText('What it is for (optional)'), 'Fees');
+    expect(plain(panel.getByText(/^Total/))).toBe('Total 1 200 Ar');
+    expect(plain(await panel.findByText(/will be free/))).toBe(
+      '105 299 Ar will be free to spend. Food budget: 1 800 Ar left.',
+    );
+    await user.click(panel.getByRole('button', { name: 'Add expense' }));
+
+    await closed();
+    expect(store.posted).toMatchObject([
+      {
+        description: 'Rabe',
+        lines: [
+          { categoryId: 'c1', amount: 1000, description: null },
+          { categoryId: 'c1', amount: 200, description: 'Fees' },
+        ],
+      },
     ]);
   });
 
@@ -340,8 +384,32 @@ describe('Adding a transfer', () => {
         accountId: 'a1',
         toAccountId: 'a3',
         amount: 2500,
+        lines: [],
         description: 'Transfer',
         date: '2025-06-15',
+      },
+    ]);
+  });
+
+  it('takes its fees on top, which are spent', async () => {
+    const { user, panel, amount, store } = await setup();
+    await choose(user, panel, 'Transaction type', 'Transfer');
+    await user.type(amount, '1000');
+    await user.click(panel.getByRole('button', { name: 'Add a line' }));
+    const line = within(panel.getByRole('group', { name: 'Line 2' }));
+    await user.type(line.getByLabelText('Amount (Ar)'), '200');
+    await user.type(line.getByLabelText('What it is for (optional)'), 'Fees');
+
+    expect(plain(panel.getByText(/^Total/))).toBe('Total 1 200 Ar');
+    expect(plain(await panel.findByText(/will be free/))).toBe('106 299 Ar will be free to spend.');
+    await user.click(panel.getByRole('button', { name: 'Add transfer' }));
+
+    await closed();
+    expect(store.posted).toMatchObject([
+      {
+        type: 'transfer',
+        amount: 1000,
+        lines: [{ categoryId: null, amount: 200, description: 'Fees' }],
       },
     ]);
   });

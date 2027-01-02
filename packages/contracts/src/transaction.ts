@@ -7,14 +7,23 @@ export type TransactionType = (typeof transactionTypes)[number];
 
 const listedTypes = [...transactionTypes, 'opening', 'transfer', 'debt'] as const;
 
+export const MAX_LINES = 20;
+
+const transactionLineSchema = Type.Object({
+  categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
+  amount: Type.Number(),
+  description: Type.Union([Type.String(), Type.Null()]),
+});
+
 const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
   toAccountId: Type.Optional(Type.String({ format: 'uuid' })), // transfers only
+  isTransferFee: Type.Optional(Type.Boolean()),
   debtId: Type.Optional(Type.String({ format: 'uuid' })), // a debt, or the interest paid on it
-  categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]), // null: uncategorized
   activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
   type: Type.Union(listedTypes.map((type) => Type.Literal(type))),
+  lines: Type.Array(transactionLineSchema), // for a transfer, its fees, also listed as an expense
   amount: Type.Number(), // only negative for a debt that takes money out, or an overdrawn opening balance
   description: Type.Union([Type.String(), Type.Null()]),
   date: Type.String({ format: 'date' }),
@@ -29,12 +38,30 @@ const descriptionSchema = Type.String({
 
 const dateSchema = Type.String({ format: 'date', errorMessage: { format: 'Invalid date' } });
 
-export const addTransactionBodySchema = Type.Object(
+const addTransactionLineSchema = Type.Object(
   {
-    accountId: Type.String({ format: 'uuid', errorMessage: { format: 'Invalid account id' } }),
     categoryId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()], {
       errorMessage: 'Invalid category id',
     }),
+    amount: amountSchema,
+    description: Type.Union([descriptionSchema, Type.Null()]),
+  },
+  {
+    errorMessage: {
+      required: {
+        categoryId: 'Category id is required',
+        amount: 'Amount is required',
+        description: 'Description is required',
+      },
+    },
+  },
+);
+
+export type TransactionLine = Static<typeof addTransactionLineSchema>;
+
+export const addTransactionBodySchema = Type.Object(
+  {
+    accountId: Type.String({ format: 'uuid', errorMessage: { format: 'Invalid account id' } }),
     activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()], {
       errorMessage: 'Invalid activity id',
     }),
@@ -42,7 +69,14 @@ export const addTransactionBodySchema = Type.Object(
       transactionTypes.map((type) => Type.Literal(type)),
       { errorMessage: 'Type must be either income or expense' },
     ),
-    amount: amountSchema,
+    lines: Type.Array(addTransactionLineSchema, {
+      minItems: 1,
+      maxItems: MAX_LINES,
+      errorMessage: {
+        minItems: 'At least one line is required',
+        maxItems: 'Too many lines',
+      },
+    }),
     description: descriptionSchema,
     date: dateSchema,
   },
@@ -50,10 +84,9 @@ export const addTransactionBodySchema = Type.Object(
     errorMessage: {
       required: {
         accountId: 'Account id is required',
-        categoryId: 'Category id is required',
         activityId: 'Activity id is required',
         type: 'Type is required',
-        amount: 'Amount is required',
+        lines: 'Lines are required',
         description: 'Description is required',
         date: 'Date is required',
       },
@@ -90,7 +123,11 @@ export const addTransferBodySchema = Type.Object(
       format: 'uuid',
       errorMessage: { format: 'Invalid destination account id' },
     }),
-    amount: amountSchema,
+    amount: amountSchema, // what arrives: the fees are taken on top
+    lines: Type.Array(addTransactionLineSchema, {
+      maxItems: MAX_LINES,
+      errorMessage: { maxItems: 'Too many lines' },
+    }),
     description: descriptionSchema,
     date: dateSchema,
   },
@@ -100,6 +137,7 @@ export const addTransferBodySchema = Type.Object(
         accountId: 'Account id is required',
         toAccountId: 'Destination account id is required',
         amount: 'Amount is required',
+        lines: 'Lines are required',
         description: 'Description is required',
         date: 'Date is required',
       },

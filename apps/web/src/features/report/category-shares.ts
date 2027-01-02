@@ -4,8 +4,9 @@ const MAX_CATEGORIES = 8;
 
 export function categoryShares(transactions: Transaction[]) {
   const totals = new Map<string | null, number>();
-  for (const { type, categoryId, amount } of transactions) {
-    if (type === 'expense') totals.set(categoryId, (totals.get(categoryId) ?? 0) + amount);
+  const lines = transactions.filter(({ type }) => type === 'expense').flatMap(({ lines }) => lines);
+  for (const { categoryId, amount } of lines) {
+    totals.set(categoryId, (totals.get(categoryId) ?? 0) + amount);
   }
   const all = [...totals.values()].reduce((sum, amount) => sum + amount, 0);
   const sorted = [...totals]

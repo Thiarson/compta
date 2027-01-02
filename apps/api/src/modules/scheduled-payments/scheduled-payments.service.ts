@@ -71,7 +71,13 @@ export function buildScheduledPaymentsService(
         await ledgerService.createExpense(
           userId,
           paymentId,
-          { accountId, categoryId, activityId, amount, description: name, date },
+          {
+            accountId,
+            activityId,
+            lines: [{ categoryId, amount, description: null }],
+            description: name,
+            date,
+          },
           tx,
         );
 

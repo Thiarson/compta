@@ -9,6 +9,7 @@ import {
   activities,
   renderWithTransactions,
   transactions,
+  transfer,
   tx,
   type User,
 } from '@test/helpers/transactions';
@@ -264,8 +265,11 @@ describe('Calendar', () => {
 describe('Searching transactions', () => {
   const older = tx('t5', 'a1', 'expense', 4200, 'Café with Sam', '2025-03-02');
 
-  async function openSearch(initial = [...transactions, older]) {
-    const app = await renderShell({ initial });
+  async function openSearch(
+    initial = [...transactions, older],
+    withActivities: AllActivitiesResponse = [],
+  ) {
+    const app = await renderShell({ initial, withActivities });
     await app.user.click(screen.getByRole('button', { name: 'Search' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Search transactions' }));
     return { ...app, dialog, input: dialog.getByRole('combobox', { name: 'Search transactions' }) };
@@ -276,7 +280,9 @@ describe('Searching transactions', () => {
     expect(dialog.queryByRole('option')).toBeNull();
 
     await user.type(input, 'CAFE');
-    expect(plain(dialog.getByRole('option'))).toBe('Café with Sam2 Mar 2025−4 200 Ar');
+    expect(plain(dialog.getByRole('option'))).toBe(
+      'Café with Sam−4 200 Ar2 Mar 2025Account CashCategory Uncategorized',
+    );
     expect(dialog.getByText('1 result')).toBeInTheDocument();
 
     await user.clear(input);
@@ -295,16 +301,86 @@ describe('Searching transactions', () => {
     expect(dialog.getByText('No matching transactions.')).toBeInTheDocument();
   });
 
-  it('draws only the first 50 matches and says how many there are', async () => {
-    const many = Array.from({ length: 1234 }, (_, i) =>
+  it('shows the first 10 matches, and all of them on the transactions page', async () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
       tx(`m${i}`, 'a1', 'expense', 100, `Ticket ${i}`, '2025-01-05'),
     );
-    const { user, dialog, input } = await openSearch(many);
+    const { user, router, dialog, input } = await openSearch(many);
 
     await user.type(input, 'ticket');
 
-    expect(dialog.getAllByRole('option')).toHaveLength(50);
-    expect(dialog.getByText('50 of 1,234 results')).toBeInTheDocument();
+    expect(dialog.getAllByRole('option')).toHaveLength(10);
+    expect(dialog.getByText('12 results')).toBeInTheDocument();
+    expect(plain(dialog.getByText(/^Money out/))).toBe('Money out −1 200 Ar');
+
+    await user.click(dialog.getByRole('link', { name: 'See all in Transactions' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/transactions'));
+    expect(router.state.location.search).toEqual({ period: 'all', q: 'ticket' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(await screen.findByRole('button', { name: 'Edit search “ticket”' }));
+    expect(await screen.findByRole('combobox', { name: 'Search transactions' })).toHaveValue(
+      'ticket',
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('combobox', { name: 'Search transactions' })).toHaveValue('');
+  });
+
+  it('finds every word anywhere, and shows where', async () => {
+    const shopping = {
+      ...tx('t6', 'a1', 'expense', 9000, 'Market', '2025-06-01'),
+      activityId: 'v2',
+      lines: [
+        { categoryId: null, amount: 5000, description: null },
+        { categoryId: 'c1', amount: 3000, description: 'Snacks' },
+        { categoryId: 'c3', amount: 1000, description: 'Soap' },
+      ],
+    };
+    const { user, dialog, input } = await openSearch([...transactions, shopping], activities);
+
+    await user.type(input, 'food orchard cash');
+
+    const option = dialog.getByRole('option');
+    expect(plain(option)).toContain('Activity Garden / Orchard');
+    expect(plain(option)).toContain('Snacks (Food) 3 000 Ar+2 more');
+    expect([...option.querySelectorAll('mark')].map(plain)).toEqual([
+      'Cash',
+      'Food',
+      'Orchard',
+      'Food',
+    ]);
+
+    await user.clear(input);
+    await user.type(input, 'market');
+    expect(plain(dialog.getByRole('option'))).toContain(
+      'Uncategorized 5 000 ArSnacks (Food) 3 000 Ar+1 more',
+    );
+  });
+
+  it('shows both accounts and the fees of a transfer', async () => {
+    const withFees = {
+      ...transfer('t7', 'a2', 'a1', 50_000),
+      lines: [{ categoryId: null, amount: 500, description: 'Operator' }],
+    };
+    const { user, dialog, input } = await openSearch([withFees]);
+
+    await user.type(input, 'bank');
+
+    const option = plain(dialog.getByRole('option'));
+    expect(option).toContain('Account Bank to Cash');
+    expect(option).toContain('Fees 500 Ar');
+  });
+
+  it('matches an amount from its start only', async () => {
+    const { user, dialog, input } = await openSearch();
+
+    await user.type(input, '200');
+
+    expect(dialog.queryByRole('option')).toBeNull();
   });
 
   it('opens the day of the chosen result', async () => {

@@ -14,10 +14,12 @@ const TRANSACTION_ID = 'transaction-1';
 
 const newTransaction: AddTransactionBody = {
   accountId: 'account-1',
-  categoryId: null,
   activityId: null,
   type: 'expense',
-  amount: 1000,
+  lines: [
+    { categoryId: null, amount: 1000, description: null },
+    { categoryId: 'category-1', amount: 200, description: 'Fees' },
+  ],
   description: 'Groceries',
   date: '2026-01-15',
 };
@@ -46,6 +48,7 @@ describe('transactions.service', () => {
 
     await expect(service.createTransaction(USER_ID, newTransaction)).resolves.toEqual({
       ...newTransaction,
+      amount: 1200,
       id: TRANSACTION_ID,
       createdAt: entry.createdAt,
     });
@@ -57,7 +60,12 @@ describe('transactions.service', () => {
 
     await expect(
       service.updateTransaction(USER_ID, TRANSACTION_ID, newTransaction),
-    ).resolves.toEqual({ ...newTransaction, id: TRANSACTION_ID, createdAt: entry.createdAt });
+    ).resolves.toEqual({
+      ...newTransaction,
+      amount: 1200,
+      id: TRANSACTION_ID,
+      createdAt: entry.createdAt,
+    });
     expect(ledgerService.updateTransaction).toHaveBeenCalledWith(
       USER_ID,
       TRANSACTION_ID,
@@ -65,18 +73,18 @@ describe('transactions.service', () => {
     );
   });
 
-  it('returns a saved transfer as a transaction without category or activity', async () => {
+  it('returns a saved transfer as a transaction without activity', async () => {
     const transfer = {
       accountId: 'account-1',
       toAccountId: 'account-2',
       amount: 1000,
+      lines: [{ categoryId: null, amount: 200, description: 'Fees' }],
       description: 'Savings',
       date: '2026-01-15',
     };
     const saved = {
       ...transfer,
       type: 'transfer',
-      categoryId: null,
       activityId: null,
       id: TRANSACTION_ID,
       createdAt: entry.createdAt,
@@ -98,7 +106,30 @@ describe('transactions.service', () => {
     const paidForMe = buildTransaction({ accountId: null });
     repository.getAllTransactionsByUserId.mockResolvedValue([transaction, paidForMe]);
 
-    await expect(service.getAllUserTransactions(USER_ID)).resolves.toEqual([transaction]);
+    await expect(service.getAllUserTransactions(USER_ID)).resolves.toEqual([
+      { ...transaction, lines: [{ categoryId: null, amount: 1000, description: null }] },
+    ]);
     expect(repository.getAllTransactionsByUserId).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('groups the lines of a transaction, but not a repayment with its interest', async () => {
+    const main = buildTransaction({ amount: 1000 });
+    const fees = { ...main, amount: 200, categoryId: 'category-1', lineDescription: 'Fees' };
+    const debt = buildTransaction({ type: 'debt', amount: -80, debtId: 'debt-1' });
+    const interest = { ...debt, type: 'expense' as const, amount: 20 };
+    repository.getAllTransactionsByUserId.mockResolvedValue([main, fees, debt, interest]);
+
+    await expect(service.getAllUserTransactions(USER_ID)).resolves.toMatchObject([
+      {
+        id: main.id,
+        amount: 1200,
+        lines: [
+          { categoryId: null, amount: 1000, description: null },
+          { categoryId: 'category-1', amount: 200, description: 'Fees' },
+        ],
+      },
+      { id: debt.id, type: 'debt', amount: -80, lines: [] },
+      { id: debt.id, type: 'expense', amount: 20, lines: [{ amount: 20 }] },
+    ]);
   });
 });

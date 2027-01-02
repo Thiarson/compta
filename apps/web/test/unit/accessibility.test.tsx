@@ -27,7 +27,7 @@ const transactions = [
   {
     id: 't1',
     accountId: 'a1',
-    categoryId: null,
+    lines: [{ categoryId: null, amount: 5000, description: null }],
     activityId: null,
     type: 'income' as const,
     amount: 5000,

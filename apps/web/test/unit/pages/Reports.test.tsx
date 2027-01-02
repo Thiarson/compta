@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, apiUrl, mockAppApi } from '@test/helpers/handlers';
 import { renderApp } from '@test/helpers/render';
 import { server } from '@test/helpers/server';
-import { tx } from '@test/helpers/transactions';
+import { inCategory, tx } from '@test/helpers/transactions';
 
 import type {
   ActivityReportResponse,
@@ -34,8 +34,8 @@ const reports: Record<string, ActivityReportResponse> = {
   all: [{ activityId: 'v1', categoryId: null, type: 'income', amount: 9000 }],
 };
 const transactions: AllTransactionResponse = [
-  { ...tx('t1', 'a1', 'income', 10_000, 'Salary', '2025-06-15'), categoryId: 'c2' },
-  { ...tx('t2', 'a1', 'expense', 2_500, 'Hammer', '2025-06-15'), categoryId: 'c1' },
+  inCategory(tx('t1', 'a1', 'income', 10_000, 'Salary', '2025-06-15'), 'c2'),
+  inCategory(tx('t2', 'a1', 'expense', 2_500, 'Hammer', '2025-06-15'), 'c1'),
   tx('t3', 'a1', 'expense', 7_500, 'Bus', '2025-03-10'),
   tx('t4', 'a1', 'income', 300, 'Old gift', '2024-12-01'),
 ];
@@ -141,10 +141,12 @@ describe('Reports', () => {
   });
 
   it('group the smallest categories', async () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({
-      ...tx(`t${i}`, 'a1', 'expense', i === 0 ? 5 : 1000 - i, 'Item', '2025-06-10'),
-      categoryId: `x${i}`,
-    }));
+    const many = Array.from({ length: 12 }, (_, i) =>
+      inCategory(
+        tx(`t${i}`, 'a1', 'expense', i === 0 ? 5 : 1000 - i, 'Item', '2025-06-10'),
+        `x${i}`,
+      ),
+    );
     await renderReports({ initial: many });
 
     const rows = rowsOf('Where the money went');
@@ -212,8 +214,8 @@ describe('Result by activity', () => {
 
   it('counts what was recorded without an activity as shared costs', async () => {
     const user = await renderActivities([
-      { ...tx('t1', 'a1', 'expense', 100, 'Paper', '2025-06-02'), categoryId: 'c1' },
-      { ...tx('t2', 'a1', 'expense', 20, 'Pens', '2025-06-03'), categoryId: 'c1' },
+      inCategory(tx('t1', 'a1', 'expense', 100, 'Paper', '2025-06-02'), 'c1'),
+      inCategory(tx('t2', 'a1', 'expense', 20, 'Pens', '2025-06-03'), 'c1'),
       { ...tx('t3', 'a1', 'expense', 9, 'Seeds', '2025-06-03'), activityId: 'v2' },
       tx('t4', 'a1', 'expense', 999, 'Older', '2025-05-03'),
     ]);

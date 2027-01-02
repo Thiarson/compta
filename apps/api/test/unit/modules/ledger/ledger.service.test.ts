@@ -17,12 +17,15 @@ const ENTRY_ID = 'entry-1';
 
 const transaction: AddTransactionBody = {
   accountId: WALLET_ID,
-  categoryId: null,
   activityId: null,
   type: 'expense',
-  amount: 1000,
+  lines: [{ categoryId: null, amount: 1000, description: null }],
   description: 'Groceries',
   date: '2026-01-15',
+};
+const inCategory = {
+  ...transaction,
+  lines: [{ ...transaction.lines[0], categoryId: CATEGORY_ID }],
 };
 const details = { date: transaction.date, description: transaction.description };
 
@@ -38,6 +41,8 @@ const lines = (
     accountId: categoryAccountId,
     activityId,
     amount: -walletAmount,
+    description: null,
+    position: 0,
   },
 ];
 
@@ -95,7 +100,7 @@ describe('ledger.service', () => {
       repository.createEntry.mockResolvedValue(entry);
       repository.findCategory.mockResolvedValue({ id: CATEGORY_ID });
 
-      await service.createTransaction(USER_ID, { ...transaction, categoryId: CATEGORY_ID });
+      await service.createTransaction(USER_ID, inCategory);
 
       expect(repository.findCategory).toHaveBeenCalledWith(
         CATEGORY_ID,
@@ -107,13 +112,34 @@ describe('ledger.service', () => {
       expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(lines(-1000, CATEGORY_ID), tx);
     });
 
+    it('saves one line per amount, and their total on the wallet', async () => {
+      repository.createEntry.mockResolvedValue(entry);
+      repository.findCategory.mockResolvedValue({ id: CATEGORY_ID });
+      const fees = { categoryId: CATEGORY_ID, amount: 200, description: 'Fees' };
+
+      await service.createTransaction(USER_ID, {
+        ...transaction,
+        lines: [...transaction.lines, fees],
+      });
+
+      const [wallet, main] = lines(-1000);
+      expect(repository.createLines).toHaveBeenCalledExactlyOnceWith(
+        [
+          { ...wallet, amount: -1200 },
+          main,
+          { ...main, accountId: CATEGORY_ID, amount: 200, description: 'Fees', position: 1 },
+        ],
+        tx,
+      );
+    });
+
     it('throws NotFoundError when the category cannot be used', async () => {
       repository.createEntry.mockResolvedValue(entry);
       repository.findCategory.mockResolvedValue(undefined);
 
-      await expect(
-        service.createTransaction(USER_ID, { ...transaction, categoryId: CATEGORY_ID }),
-      ).rejects.toThrow(new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND'));
+      await expect(service.createTransaction(USER_ID, inCategory)).rejects.toThrow(
+        new NotFoundError('Category not found', 'CATEGORY_NOT_FOUND'),
+      );
       expect(repository.createLines).not.toHaveBeenCalled();
     });
 
@@ -193,6 +219,7 @@ describe('ledger.service', () => {
       accountId: WALLET_ID,
       toAccountId: 'wallet-2',
       amount: 1000,
+      lines: [],
       ...details,
     };
     const transferLines = [

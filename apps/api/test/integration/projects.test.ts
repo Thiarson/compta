@@ -193,7 +193,9 @@ describe('projects', () => {
     expect(project).toMatchObject({ finishedOn: '2026-03-01', moves: [aMove(1000)] });
     expect(await listTransactions(headers)).toContainEqual(
       expect.objectContaining({
-        ...purchase,
+        accountId: wallet.id,
+        amount: 900,
+        lines: [{ categoryId, amount: 900, description: null }],
         type: 'expense',
         description: 'Laptop',
         date: '2026-03-01',

@@ -34,7 +34,7 @@ const transaction = (
 ): AllTransactionResponse[number] => ({
   id: `${accountId}-${type}`,
   accountId,
-  categoryId: null,
+  lines: [{ categoryId: null, amount, description: null }],
   activityId: null,
   type,
   amount,

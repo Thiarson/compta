@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { DiscardDialog } from '@/components/ui/discard-dialog';
 import { FieldError } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { sumAmounts } from '@/features/budget/budget.utils';
 import { TransactionFields } from '@/features/transaction/components/transaction-fields';
 import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
 import { useTransactionEffect } from '@/features/transaction/hooks/use-transaction-effect';
@@ -37,7 +38,7 @@ export function AddTransactionPanel({
     open,
     onOpenChange,
     // the choices are quick to make again, and stay after adding one
-    values: [form.fields.amount, form.fields.description],
+    values: [form.fields.amount, form.fields.extras, form.fields.description],
   });
 
   return (
@@ -64,7 +65,16 @@ function AddTransactionForm({
   addAnother,
   onClose,
 }: ReturnType<typeof useAddTransactionForm> & { onClose: () => void }) {
-  const effect = useTransactionEffect({ ...fields, amount: parseAmount(fields.amount) });
+  const spent = fields.type === 'transfer' ? fields.extras : [fields, ...fields.extras];
+  const spentLines = spent.map(({ categoryId, amount }) => ({
+    categoryId,
+    amount: parseAmount(amount) ?? 0,
+  }));
+  const effect = useTransactionEffect({
+    ...fields,
+    amount: fields.type === 'transfer' ? sumAmounts(spentLines) : fields.total,
+    lines: spentLines,
+  });
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useIsBusiness } from '@/features/activity/activity.hooks';
+import { sumAmounts } from '@/features/budget/budget.utils';
 import { useTransactionFields } from '@/features/transaction/hooks/use-transaction-fields';
 import { useCreateTransaction } from '@/features/transaction/transaction.hooks';
 import { formatCurrency, formatSignedCurrency, toIsoDate } from '@/lib/utils';
@@ -50,13 +51,14 @@ export function useAddTransactionForm({
     if (input.type === 'transfer') {
       return { text: m.transfer(), amount: formatCurrency(input.amount) };
     }
+    const total = sumAmounts(input.lines);
     const names = [
       activities.find(({ id }) => id === input.activityId)?.fullName,
-      categories.find(({ id }) => id === input.categoryId)?.name ?? input.description,
+      categories.find(({ id }) => id === input.lines[0].categoryId)?.name ?? input.description,
     ];
     return {
       text: names.filter(Boolean).join(', '),
-      amount: formatSignedCurrency(input.type === 'income' ? input.amount : -input.amount),
+      amount: formatSignedCurrency(input.type === 'income' ? total : -total),
     };
   }
 

@@ -87,7 +87,7 @@ describe('debts', () => {
         type: 'debt',
         amount,
         description: 'Rakoto',
-        categoryId: null,
+        lines: [],
       }),
     ]);
   });
@@ -122,7 +122,12 @@ describe('debts', () => {
     expect(repayment).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: 'debt', amount: -80, debtId: debt.id }),
-        expect.objectContaining({ type: 'expense', amount: 20, categoryId, debtId: debt.id }),
+        expect.objectContaining({
+          type: 'expense',
+          amount: 20,
+          lines: [{ categoryId, amount: 20, description: null }],
+          debtId: debt.id,
+        }),
       ]),
     );
   });

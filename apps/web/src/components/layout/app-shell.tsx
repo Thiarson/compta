@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useRouter } from '@tanstack/react-router';
 
 import { AppActionsContext, type AppActions } from '@/components/layout/app-actions';
@@ -37,13 +37,18 @@ export function AppShell() {
   const categories = useCategories().data;
   const activities = useActivities().data;
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const { openedDay, openDay, closeDay } = useOpenedDay();
   const addPanel = useFormDialog<string>();
   const payDialog = useFormDialog<ScheduledPayment>();
   const repayDialog = useFormDialog<Debt>();
   const [updateTarget, setUpdateTarget] = useState<EditableTransaction | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EditableTransaction | null>(null);
-  useSearchShortcut(() => setSearchOpen(true), accounts.length > 0);
+  const openSearch = useCallback((query = '') => {
+    setSearchQuery(query);
+    setSearchOpen(true);
+  }, []);
+  useSearchShortcut(openSearch, accounts.length > 0);
 
   const { show: showAdd } = addPanel;
   const { show: showPay } = payDialog;
@@ -54,11 +59,11 @@ export function AppShell() {
       editTransaction: setUpdateTarget,
       deleteTransaction: setDeleteTarget,
       openDay,
-      openSearch: () => setSearchOpen(true),
+      openSearch,
       pay: showPay,
       repay: showRepay,
     }),
-    [openDay, showAdd, showPay, showRepay],
+    [openDay, openSearch, showAdd, showPay, showRepay],
   );
   // one panel at a time: the day gives way to what it opens, then comes back
   const isDayCovered =
@@ -93,7 +98,11 @@ export function AppShell() {
         </div>
 
         <DayPanel date={openedDay} isCovered={isDayCovered} onClose={closeDay} />
-        <SearchTransactionsDialog open={searchOpen} onOpenChange={setSearchOpen} />
+        <SearchTransactionsDialog
+          initialQuery={searchQuery}
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+        />
 
         {accounts.length > 0 && categories && activities && (
           <>

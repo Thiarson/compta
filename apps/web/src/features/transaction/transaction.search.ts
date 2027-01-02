@@ -7,6 +7,7 @@ const periods = ['day', 'year', 'all'] as const;
 
 // Nothing is said of the filters that are off.
 export type TransactionSearch = {
+  q?: string;
   period?: (typeof periods)[number];
   // « 2026-12 », in the year shown when the period is one
   month?: string;
@@ -33,6 +34,8 @@ export function validateTransactionSearch(search: Record<string, unknown>): Tran
   const day = text(search.day);
 
   return {
+    // a number typed in the address bar is read as one
+    q: text(typeof search.q === 'number' ? String(search.q) : search.q),
     period: periods.find((period) => period === search.period),
     month: toMonth(search.month),
     day: day && isDay(day) ? day : undefined,

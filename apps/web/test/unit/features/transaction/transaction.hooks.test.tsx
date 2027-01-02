@@ -14,29 +14,30 @@ import {
   useUpdateTransaction,
 } from '@/features/transaction/transaction.hooks';
 
+import type { AddTransactionBody, AllTransactionResponse } from '@compta/contracts';
+
 const url = (path: string) => `http://api.test/api/v1${path}`;
 
 const transaction = {
   id: 't1',
   accountId: 'a1',
-  categoryId: null,
+  lines: [{ categoryId: null, amount: 5000, description: null }],
   activityId: null,
-  type: 'income',
+  type: 'income' as const,
   amount: 5000,
   description: 'Salary',
   date: '2025-06-01',
   createdAt: '2025-06-01T08:00:00.000Z',
-} as const;
+} satisfies AllTransactionResponse[number];
 
 const newTransaction = {
   accountId: 'a1',
-  categoryId: null,
+  lines: [{ categoryId: null, amount: 5000, description: null }],
   activityId: null,
-  type: 'income',
-  amount: 5000,
+  type: 'income' as const,
   description: 'Salary',
   date: '2025-06-01',
-} as const;
+} satisfies AddTransactionBody;
 
 function mockTransactionList(initial: (typeof transaction)[]) {
   const state = { list: initial, fetches: 0 };

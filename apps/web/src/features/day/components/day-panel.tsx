@@ -16,18 +16,24 @@ import { useScheduledPayments } from '@/features/scheduled-payment/scheduled-pay
 import { dueKey, groupDues } from '@/features/scheduled-payment/scheduled-payment.utils';
 import { SignedAmount } from '@/features/transaction/components/signed-amount';
 import { TransactionActions } from '@/features/transaction/components/transaction-actions';
+import { TransactionTitle } from '@/features/transaction/components/transaction-title';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
 import {
   accountLabel,
   isIncomeOrExpense,
   shiftDate,
+  shortCategoryLabel,
+  splitLines,
   summarizeTransactions,
-  transactionTitle,
 } from '@/features/transaction/transaction.utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { capitalize, formatDay } from '@/lib/dates';
 import { formatCurrency, fromIsoDate, toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
+
+import type { Account } from '@/features/account/account.hooks';
+import type { Category } from '@/features/category/category.hooks';
+import type { Transaction } from '@/features/transaction/transaction.hooks';
 
 export function DayPanel({
   date,
@@ -114,8 +120,6 @@ function DayContent({
     income > 0 && m.day_received({ amount: formatCurrency(income) }),
     expense > 0 && m.day_spent({ amount: formatCurrency(expense) }),
   ].filter(Boolean);
-  const nameIn = (list: { id: string; name: string }[], id: string | null) =>
-    list.find((item) => item.id === id)?.name;
 
   return (
     <>
@@ -154,25 +158,13 @@ function DayContent({
         {recorded.length > 0 ? (
           <ul>
             {recorded.map((transaction) => (
-              <li
+              <DayTransaction
                 key={`${transaction.id}-${transaction.type}`}
-                className="flex items-center gap-2 border-b py-[11px] last:border-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium wrap-anywhere">{transactionTitle(transaction)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {[
-                      nameIn(activities, transaction.activityId),
-                      nameIn(categories, transaction.categoryId),
-                      accountLabel(transaction, accounts),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </p>
-                </div>
-                <SignedAmount transaction={transaction} />
-                <TransactionActions transaction={transaction} accounts={accounts} />
-              </li>
+                transaction={transaction}
+                accounts={accounts}
+                categories={categories}
+                activity={activities.find(({ id }) => id === transaction.activityId)?.name}
+              />
             ))}
           </ul>
         ) : (
@@ -186,5 +178,58 @@ function DayContent({
         {m.day_add()}
       </Button>
     </>
+  );
+}
+
+function DayTransaction({
+  transaction,
+  accounts,
+  categories,
+  activity,
+}: {
+  transaction: Transaction;
+  accounts: Account[];
+  categories: Category[];
+  activity?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const lines = splitLines(transaction, categories);
+
+  return (
+    <li className="border-b py-[11px] last:border-0">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium wrap-anywhere">
+            <TransactionTitle transaction={transaction} open={open} onOpenChange={setOpen} />
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {[
+              activity,
+              shortCategoryLabel(transaction, categories),
+              accountLabel(transaction, accounts),
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </p>
+        </div>
+        <SignedAmount transaction={transaction} />
+        <TransactionActions transaction={transaction} accounts={accounts} />
+      </div>
+      {open && lines.length > 0 && (
+        <ul className="mt-1 rounded-md bg-muted px-3 text-sm">
+          {lines.map(({ name, category, amount }, index) => (
+            <li key={index} className="flex items-baseline gap-3 border-b py-2 last:border-0">
+              <div className="min-w-0 flex-1 wrap-anywhere">
+                {name}
+                {name !== category && (
+                  <span className="block text-muted-foreground">{category}</span>
+                )}
+              </div>
+              <span className="whitespace-nowrap tabular-nums">{formatCurrency(amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

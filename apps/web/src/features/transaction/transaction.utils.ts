@@ -5,6 +5,7 @@ import { toIsoDate } from '@/lib/utils';
 import { m } from '@/paraglide/messages';
 
 import type { Account } from '@/features/account/account.hooks';
+import type { Category } from '@/features/category/category.hooks';
 import type {
   EditableTransaction,
   Transaction,
@@ -41,8 +42,9 @@ export function isIncomeOrExpense({ type }: Pick<Transaction, 'type'>) {
   return type === 'income' || type === 'expense';
 }
 
-// The interest paid on a debt is an expense, but belongs with the debt too.
-export function isOfType({ type, debtId }: Transaction, filter: TypeFilter) {
+// The interest paid on a debt is an expense, but belongs with the debt too. So do transfer fees.
+export function isOfType({ type, debtId, isTransferFee }: Transaction, filter: TypeFilter) {
+  if (filter === 'transfer' && isTransferFee) return true;
   if (filter === 'debt') return type === 'debt' || debtId !== undefined;
   return filter === 'all' || type === filter;
 }
@@ -75,8 +77,48 @@ export function signedAmount({ type, toAccountId, amount }: Transaction, account
   return isMoneyOut ? -amount : amount;
 }
 
-export function transactionTitle({ type, description }: Transaction) {
-  return type === 'opening' ? m.opening_balance() : (description ?? '');
+export function transactionTitle({ type, description, isTransferFee, lines }: Transaction) {
+  if (type === 'opening') return m.opening_balance();
+  if (!isTransferFee) return description ?? '';
+
+  const fees = lines.length > 1 ? m.transfer_fees({ count: lines.length }) : lines[0]?.description;
+  return [description, fees].filter(Boolean).join(': ');
+}
+
+export const categoryName = (categories: Category[], categoryId: string | null) =>
+  categories.find(({ id }) => id === categoryId)?.name ?? m.category_uncategorized();
+
+function categoryNames(transaction: Transaction, categories: Category[]) {
+  if (transaction.type === 'transfer') return [m.transfer()];
+  if (transaction.type === 'debt') return [m.debt()];
+  if (!isIncomeOrExpense(transaction)) return [];
+  return [
+    ...new Set(transaction.lines.map(({ categoryId }) => categoryName(categories, categoryId))),
+  ];
+}
+
+export function categoryLabel(transaction: Transaction, categories: Category[]) {
+  return categoryNames(transaction, categories).join(', ');
+}
+
+export function shortCategoryLabel(transaction: Transaction, categories: Category[]) {
+  const [first = '', ...others] = categoryNames(transaction, categories);
+  return others.length > 0 ? `${first} +${others.length}` : first;
+}
+
+// The fees of a transfer are listed as an expense of their own.
+export function isSplit(transaction: Transaction) {
+  return isIncomeOrExpense(transaction) && transaction.lines.length > 1;
+}
+
+export function splitLines(transaction: Transaction, categories: Category[]) {
+  if (!isSplit(transaction)) return [];
+  return transaction.lines.map(({ categoryId, amount, description }, index) => {
+    const category = categoryName(categories, categoryId);
+    const isMainLine = index === 0 && !transaction.isTransferFee;
+    const name = description || (isMainLine && transaction.description) || category;
+    return { name, category, amount };
+  });
 }
 
 // « Cash », or « Bank to Cash » for a transfer.
@@ -94,36 +136,16 @@ export function accountLabel(transaction: Transaction, accounts: Account[]) {
   return name ?? m.debt_kind_paid_for_me();
 }
 
-// An opening balance is changed with its account, a debt and its interest from the debts page, and a
-// deleted account keeps its transfers.
+// An opening balance is changed with its account, a debt and its interest from the debts page, fees
+// with their transfer, and a deleted account keeps its transfers.
 export function isEditable(
   transaction: Transaction,
   accounts: Account[],
 ): transaction is EditableTransaction {
-  if (transaction.type === 'opening' || transaction.debtId) return false;
+  if (transaction.type === 'opening' || transaction.debtId || transaction.isTransferFee)
+    return false;
   if (transaction.type !== 'transfer') return true;
 
   const isActive = (accountId?: string) => accounts.some(({ id }) => id === accountId);
   return isActive(transaction.accountId) && isActive(transaction.toAccountId);
-}
-
-const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-
-export function searchTransactions(transactions: Transaction[], query: string) {
-  const text = normalize(query);
-  if (!text) return [];
-
-  const digits = text.replace(/\s/g, '');
-  const isNumber = /^\d+$/.test(digits);
-
-  return transactions.filter(
-    (transaction) =>
-      normalize(transactionTitle(transaction)).includes(text) ||
-      (isNumber && String(transaction.amount).includes(digits)),
-  );
 }

@@ -10,6 +10,7 @@ import { groupDigits } from '@/lib/utils';
 import { server } from '@test/helpers/server';
 import {
   activities,
+  inCategory,
   renderWithTransactions,
   transactions,
   transfer,
@@ -39,6 +40,8 @@ const page = () => within(screen.getByRole('main'));
 const figure = (name: string) => screen.getByText(name, { selector: 'dt' }).parentElement!;
 const row = (name: string) =>
   screen.getByRole('rowheader', { name: new RegExp(`^${name}`) }).closest('tr')!;
+const lines = (name: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${name}, \\d+ lines$`) });
 // the first text only: the rest of the cell is for phones
 const names = () =>
   screen.getAllByRole('rowheader').map((header) => header.firstChild?.textContent);
@@ -242,11 +245,19 @@ describe('Loading the transactions', () => {
   });
 });
 
+const withFees = {
+  ...tx('t1', 'a1', 'expense', 1200, 'Rabe', '2025-06-15'),
+  lines: [
+    { categoryId: null, amount: 1000, description: null },
+    { categoryId: 'c1', amount: 200, description: 'Fees' },
+  ],
+};
+
 describe('Filtering transactions', () => {
   const categorized = [
-    { ...tx('t1', 'a1', 'income', 10000, 'Salary', '2025-06-15'), categoryId: 'c2' },
-    { ...tx('t2', 'a1', 'expense', 2500, 'Groceries', '2025-06-15'), categoryId: 'c1' },
-    { ...tx('t3', 'a2', 'expense', 1000, 'Electricity', '2025-06-10'), categoryId: 'c3' },
+    inCategory(tx('t1', 'a1', 'income', 10000, 'Salary', '2025-06-15'), 'c2'),
+    inCategory(tx('t2', 'a1', 'expense', 2500, 'Groceries', '2025-06-15'), 'c1'),
+    inCategory(tx('t3', 'a2', 'expense', 1000, 'Electricity', '2025-06-10'), 'c3'),
     tx('t4', 'a1', 'expense', 500, 'Bus', '2025-06-10'),
     transfer('m1', 'a1', 'a2', 300),
   ];
@@ -281,12 +292,68 @@ describe('Filtering transactions', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
+  it('by what was searched for, until it is removed', async () => {
+    const { user, router } = await renderTransactions([may, ...transactions], '?q=cash+bus');
+    expect(names()).toEqual(['Bus']);
+    expect(figure('Money out')).toHaveTextContent('−1 000 Ar');
+
+    await user.click(screen.getByRole('button', { name: 'Remove search' }));
+
+    await waitFor(() => expect(names()).toHaveLength(4));
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByRole('button', { name: /^Edit search/ })).toBeNull();
+  });
+
+  it('by a number typed in the URL', async () => {
+    await renderTransactions(undefined, '?q=25');
+
+    expect(names()).toEqual(['Groceries']);
+  });
+
   it('by account, a transfer counting for both', async () => {
     const { user } = await renderTransactions(categorized);
 
     await pick(user, 'Account', 'Bank');
 
     await waitFor(() => expect(names()).toEqual(['Transfer', 'Electricity']));
+  });
+
+  it('by category, counting only the lines that are in it', async () => {
+    const { user } = await renderTransactions([withFees]);
+    expect(row('Rabe')).toHaveTextContent('Uncategorized +1');
+    expect(row('Rabe')).toHaveTextContent('−1 200 Ar');
+    expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'false');
+
+    await pick(user, 'Category', 'Food');
+
+    await waitFor(() => expect(figure('Money out')).toHaveTextContent('−200 Ar'));
+    expect(names()).toHaveLength(1);
+    expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'false'));
+  });
+
+  it('shows the lines of a transaction on demand', async () => {
+    const { user } = await renderTransactions([withFees, transactions[1]]);
+    expect(screen.queryByText('Fees')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Groceries/ })).toBeNull();
+
+    await user.click(lines('Rabe'));
+    const fees = screen.getByRole('cell', { name: /^Fees/ }).closest('tr');
+    expect(fees).toHaveTextContent('Food');
+    expect(fees).toHaveTextContent('200 Ar');
+    const first = screen.getByRole('cell', { name: /^Rabe/ }).closest('tr');
+    expect(first).toHaveTextContent('Uncategorized');
+    expect(first).toHaveTextContent('1 000 Ar');
+
+    await user.click(lines('Rabe'));
+    expect(screen.queryByText('Fees')).toBeNull();
+  });
+
+  it('shows the lines that are searched for', async () => {
+    await renderTransactions([withFees], '?q=fees');
+    expect(lines('Rabe')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('by category, archived or not, or by the lack of one', async () => {
@@ -388,10 +455,9 @@ describe('Editing a transaction', () => {
         id: 't3',
         body: {
           accountId: 'a1',
-          categoryId: null,
           activityId: null,
           type: 'income',
-          amount: 1200,
+          lines: [{ categoryId: null, amount: 1200, description: null }],
           description: 'Refund',
           date: '2025-06-10',
         },
@@ -501,10 +567,33 @@ describe('Editing a transaction', () => {
     expect(screen.getByRole('dialog', { name: 'Edit transaction' })).toBeInTheDocument();
   });
 
+  it('changes and removes its lines', async () => {
+    const { user, store } = await renderTransactions([withFees]);
+
+    const form = await openEditDialog(user, 'Rabe');
+    expect(form.amount).toHaveDisplayValue(/^1\s000$/);
+    const line = within(within(form.dialog).getByRole('group', { name: 'Line 2' }));
+    expect(line.getByLabelText('What it is for (optional)')).toHaveValue('Fees');
+    await user.clear(line.getByLabelText('Amount (Ar)'));
+    await user.type(line.getByLabelText('Amount (Ar)'), '300');
+    await user.click(form.save);
+    await closed();
+    expect(row('Rabe')).toHaveTextContent('−1 300 Ar');
+
+    const again = await openEditDialog(user, 'Rabe');
+    await user.click(within(again.dialog).getByRole('button', { name: 'Remove line 2' }));
+    await user.click(again.save);
+    await closed();
+    expect(store.put).toMatchObject([
+      { body: { lines: [withFees.lines[0], { ...withFees.lines[1], amount: 300 }] } },
+      { body: { lines: [withFees.lines[0]] } },
+    ]);
+  });
+
   it('keeps an archived category, without offering it to other transactions', async () => {
     const { user, store } = await renderTransactions([
-      { ...transactions[1], categoryId: 'c1' },
-      { ...transactions[2], categoryId: 'c3' },
+      inCategory(transactions[1], 'c1'),
+      inCategory(transactions[2], 'c3'),
     ]);
 
     const form = await openEditDialog(user, 'Bus');
@@ -514,7 +603,14 @@ describe('Editing a transaction', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     await user.click(form.save);
     await closed();
-    expect(store.put).toEqual([{ id: 't3', body: expect.objectContaining({ categoryId: 'c3' }) }]);
+    expect(store.put).toEqual([
+      {
+        id: 't3',
+        body: expect.objectContaining({
+          lines: [{ categoryId: 'c3', amount: 1000, description: null }],
+        }),
+      },
+    ]);
 
     const other = await openEditDialog(user, 'Groceries');
     expect(choices(other.dialog, 'Category')).toEqual(['Food']);
@@ -612,6 +708,60 @@ describe('Debts, transfers and opening balances', () => {
     expect(within(row('Transfer')).getAllByRole('button')).toHaveLength(2);
   });
 
+  const fee = { categoryId: 'c1', amount: 200, description: 'Fees' };
+  const moved = { ...transfer('m1', 'a1', 'a2', 1000), lines: [fee] };
+  const transferFee: AllTransactionResponse[number] = {
+    ...tx('m1', 'a1', 'expense', 200, 'Transfer', '2025-06-15'),
+    lines: [fee],
+    isTransferFee: true,
+  };
+
+  it('count the fees of a transfer as spent, in their category', async () => {
+    const { user } = await renderTransactions([moved, transferFee]);
+    expect(names()).toEqual(['Transfer', 'Transfer: Fees']);
+    expect(row('Transfer: Fees')).toHaveTextContent('Food');
+    expect(figure('Money out')).toHaveTextContent('−200 Ar');
+    expect(within(row('Transfer: Fees')).queryByRole('button')).toBeNull();
+
+    await chooseType(user, 'Transfers');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    await chooseType(user, 'Expenses');
+    await waitFor(() => expect(names()).toEqual(['Transfer: Fees']));
+    await chooseType(user, 'All');
+    await pick(user, 'Category', 'Food');
+    await waitFor(() => expect(names()).toEqual(['Transfer: Fees']));
+  });
+
+  it('count several fees of a transfer, and list them on demand', async () => {
+    const tip = { categoryId: null, amount: 50, description: null };
+    const { user } = await renderTransactions([
+      { ...moved, lines: [fee, tip] },
+      { ...transferFee, amount: 250, lines: [fee, tip] },
+    ]);
+    expect(names()).toEqual(['Transfer', 'Transfer: 2 fees']);
+    expect(screen.getAllByRole('button', { name: / lines$/ })).toHaveLength(1);
+
+    await user.click(lines('Transfer: 2 fees'));
+    const unnamed = screen.getAllByRole('cell', { name: 'Uncategorized' })[0];
+    expect(unnamed.closest('tr')).toHaveTextContent('50 Ar');
+  });
+
+  it('edits the fees of a transfer', async () => {
+    const { user, store } = await renderTransactions([moved, transferFee]);
+
+    const form = await openEditDialog(user, 'Transfer');
+    expect(form.amount).toHaveDisplayValue(/^1\s000$/);
+    const line = within(within(form.dialog).getByRole('group', { name: 'Line 2' }));
+    await user.clear(line.getByLabelText('Amount (Ar)'));
+    await user.type(line.getByLabelText('Amount (Ar)'), '300');
+    await user.click(form.save);
+
+    await closed();
+    expect(store.put).toMatchObject([
+      { id: 'm1', body: { amount: 1000, lines: [{ ...fee, amount: 300 }] } },
+    ]);
+  });
+
   it('edits a transfer, which cannot become an income or expense', async () => {
     const { user, store } = await renderTransactions([transfer('m1', 'a2', 'a1', 500)]);
 
@@ -635,6 +785,7 @@ describe('Debts, transfers and opening balances', () => {
           accountId: 'a2',
           toAccountId: 'a1',
           amount: 650,
+          lines: [],
           description: 'Transfer',
           date: '2025-06-15',
         },
