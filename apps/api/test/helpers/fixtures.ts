@@ -32,6 +32,7 @@ export function buildTransaction(overrides: Partial<Transaction> = {}): Transact
     toAccountId: null,
     otherAccountName: null,
     isOtherAccountActive: true,
+    isTransferFee: false,
     debtId: null,
     categoryId: null,
     activityId: null,

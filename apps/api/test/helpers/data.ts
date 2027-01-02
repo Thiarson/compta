@@ -119,6 +119,7 @@ export function buildTransferPayload(
     accountId,
     toAccountId,
     amount: 1500,
+    lines: [],
     description: 'Savings',
     date: '2026-01-15',
     ...overrides,

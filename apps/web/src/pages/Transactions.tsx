@@ -105,7 +105,8 @@ export function TransactionsPage() {
         isInPeriod(transaction.date, period, date) &&
         isOfType(transaction, type) &&
         (account === ALL || isInAccount(transaction, account)) &&
-        (category === ALL || transaction.lines.some(isInCategory)) &&
+        (category === ALL ||
+          (isIncomeOrExpense(transaction) && transaction.lines.some(isInCategory))) &&
         (activity === ALL || (isIncomeOrExpense(transaction) && isInActivity(transaction))),
     )
     .toSorted((a, b) => b.date.localeCompare(a.date));

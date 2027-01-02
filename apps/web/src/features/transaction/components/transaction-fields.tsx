@@ -10,6 +10,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ExtraLines } from '@/features/transaction/components/extra-lines';
 import { useIsBusiness } from '@/features/activity/activity.hooks';
 import { useTransactions } from '@/features/transaction/transaction.hooks';
+import { isIncomeOrExpense } from '@/features/transaction/transaction.utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { onAmountChange } from '@/lib/amount-input';
 import { groupDigits, toIsoDate } from '@/lib/utils';
@@ -52,7 +53,9 @@ export function TransactionFields({
 
   // the most used first, as the short list holds only a few
   const uses = new Map<string | null, number>();
-  for (const { categoryId } of transactions.flatMap(({ lines }) => lines)) {
+  for (const { categoryId } of transactions
+    .filter(isIncomeOrExpense)
+    .flatMap(({ lines }) => lines)) {
     uses.set(categoryId, (uses.get(categoryId) ?? 0) + 1);
   }
   const categories = fields.categories.toSorted(
@@ -185,7 +188,7 @@ export function TransactionFields({
         </Choice>
       )}
 
-      {type !== 'transfer' && <ExtraLines fields={fields} />}
+      <ExtraLines fields={fields} />
 
       {accounts.length > 1 && hasAccount && (
         <Choice id="transaction-account" label={accountLabels[type]()}>

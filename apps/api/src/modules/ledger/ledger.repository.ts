@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, isNull, ne, not, or, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, inArray, isNull, lt, not, or, sql } from 'drizzle-orm';
 import { accounts, activities, entryLines, journalEntries, scheduledPayments } from '@compta/db';
 
 import { isRepaymentLine } from './ledger.queries.js';
@@ -11,13 +11,20 @@ import type { Database, DbTransaction, NewEntryLine, NewJournalEntry } from '@co
 type EntryDetails = Pick<NewJournalEntry, 'date' | 'description'>;
 
 export function buildLedgerRepository(db: Database['db']) {
-  function hasLineOn(account: SQL | undefined, executor: Database['db'] | DbTransaction) {
+  function hasLineOn(condition: SQL | undefined, executor: Database['db'] | DbTransaction) {
     return exists(
       executor
         .select({ id: entryLines.id })
         .from(entryLines)
         .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
-        .where(and(eq(entryLines.entryId, journalEntries.id), account)),
+        .where(and(eq(entryLines.entryId, journalEntries.id), condition)),
+    );
+  }
+
+  function isBetweenWallets(tx: DbTransaction) {
+    return and(
+      hasLineOn(and(eq(accounts.purpose, 'wallet'), lt(entryLines.amount, 0)), tx),
+      hasLineOn(and(eq(accounts.purpose, 'wallet'), gt(entryLines.amount, 0)), tx),
     );
   }
 
@@ -211,14 +218,16 @@ export function buildLedgerRepository(db: Database['db']) {
         hasLineOn(eq(accounts.id, walletId), tx),
         hasLineOn(eq(accounts.purpose, 'category'), tx),
         not(hasLineOn(eq(accounts.purpose, 'debt'), tx)),
+        not(isBetweenWallets(tx)!),
       );
 
       return updateEntry(id, userId, data, isInWallet, tx);
     },
 
     async updateTransferEntry(id: string, userId: string, data: EntryDetails, tx: DbTransaction) {
-      const isBetweenActiveWallets = not(
-        hasLineOn(or(ne(accounts.purpose, 'wallet'), eq(accounts.isActive, false)), tx),
+      const isBetweenActiveWallets = and(
+        isBetweenWallets(tx),
+        not(hasLineOn(and(eq(accounts.purpose, 'wallet'), eq(accounts.isActive, false)), tx)),
       );
 
       return updateEntry(id, userId, data, isBetweenActiveWallets, tx);

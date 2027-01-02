@@ -107,7 +107,7 @@ describe('transfers', () => {
     expect(await list(alice.headers)).toEqual([]);
   });
 
-  it.each(['accountId', 'toAccountId', 'amount', 'description', 'date'])(
+  it.each(['accountId', 'toAccountId', 'amount', 'lines', 'description', 'date'])(
     'rejects a missing %s',
     async (field) => {
       const alice = await aUser();
@@ -191,6 +191,141 @@ describe('transfers', () => {
     expect(asExpense.statusCode).toBe(404);
     expect(asTransfer.statusCode).toBe(404);
     expect(await list(alice.headers)).toEqual([expense, transfer]);
+  });
+
+  describe('fees', () => {
+    async function aTransferWithFees() {
+      const alice = await aUser();
+      const { id: categoryId } = await createCategory(ctx.app, alice.headers, {
+        name: 'Bank fees',
+      });
+      const lines = [
+        { categoryId, amount: 200, description: 'Fees' },
+        { categoryId: null, amount: 50, description: null },
+      ];
+      const transfer = await createTransfer(ctx.app, alice.headers, alice.cash.id, alice.bank.id, {
+        amount: 1000,
+        lines,
+      });
+      const fees = {
+        ...omit(transfer, 'toAccountId'),
+        type: 'expense',
+        isTransferFee: true,
+        amount: 250,
+      };
+      return { alice, categoryId, lines, transfer, fees };
+    }
+
+    it('are taken on top of what arrives, and listed as an expense of the source', async () => {
+      const { alice, categoryId, lines, transfer, fees } = await aTransferWithFees();
+
+      expect(transfer).toMatchObject({ type: 'transfer', amount: 1000, lines });
+      const listed = await list(alice.headers);
+      expect(listed).toHaveLength(2);
+      expect(listed).toEqual(expect.arrayContaining([transfer, fees]));
+      expect(await findLines(ctx.app, transfer.id)).toEqual(
+        expect.arrayContaining([
+          { key: null, accountId: alice.cash.id, activityId: null, amount: -1250 },
+          { key: null, accountId: alice.bank.id, activityId: null, amount: 1000 },
+          { key: null, accountId: categoryId, activityId: null, amount: 200 },
+          expect.objectContaining({ key: 'uncategorized_expense', amount: 50 }),
+        ]),
+      );
+    });
+
+    it('count once in the budget, without the money moved', async () => {
+      const { alice, categoryId } = await aTransferWithFees();
+
+      const res = await call(ctx.app, {
+        method: 'GET',
+        url: `${API}/budgets/expenses?month=2026-01`,
+        headers: alice.headers,
+      });
+
+      expect(res.json()).toHaveLength(2);
+      expect(res.json()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ categoryId, amount: 200 }),
+          expect.objectContaining({ categoryId: null, amount: 50 }),
+        ]),
+      );
+    });
+
+    it('can be changed, removed and added back, even in an archived category', async () => {
+      const { alice, categoryId, transfer, lines } = await aTransferWithFees();
+      await remove(alice.headers, `categories/${categoryId}`);
+      const change = (next: typeof lines) =>
+        update(
+          alice.headers,
+          transfer.id,
+          buildTransferPayload(alice.cash.id, alice.bank.id, { amount: 1000, lines: next }),
+        );
+
+      const changed = await change([{ ...lines[0], amount: 300 }]);
+      expect(changed.statusCode).toBe(200);
+      expect(await list(alice.headers)).toMatchObject([
+        { type: 'transfer', amount: 1000, lines: [{ amount: 300 }] },
+        { type: 'expense', amount: 300 },
+      ]);
+
+      expect((await change([])).statusCode).toBe(200);
+      expect(await list(alice.headers)).toMatchObject([{ type: 'transfer', lines: [] }]);
+
+      expect((await change([lines[1]])).statusCode).toBe(200);
+      expect(await list(alice.headers)).toHaveLength(2);
+    });
+
+    it('never let the transfer be edited as an expense', async () => {
+      const { alice, transfer } = await aTransferWithFees();
+      const before = await list(alice.headers);
+
+      for (const accountId of [alice.cash.id, alice.bank.id]) {
+        const res = await call(ctx.app, {
+          method: 'PUT',
+          url: `${API}/transactions/${transfer.id}`,
+          headers: alice.headers,
+          payload: buildTransactionPayload(accountId),
+        });
+        expect(res.statusCode).toBe(404);
+      }
+      expect(await list(alice.headers)).toEqual(before);
+    });
+
+    it('are deleted with the transfer', async () => {
+      const { alice, transfer } = await aTransferWithFees();
+
+      expect((await remove(alice.headers, `transactions/${transfer.id}`)).statusCode).toBe(204);
+
+      expect(await list(alice.headers)).toEqual([]);
+    });
+
+    it('refuse an income category, and save nothing', async () => {
+      const alice = await aUser();
+      const income = await createCategory(ctx.app, alice.headers, { type: 'income' });
+
+      const res = await create(
+        alice.headers,
+        buildTransferPayload(alice.cash.id, alice.bank.id, {
+          lines: [{ categoryId: income.id, amount: 200, description: null }],
+        }),
+      );
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json().code).toBe('CATEGORY_NOT_FOUND');
+      expect(await ctx.app.db.select().from(journalEntries)).toHaveLength(0);
+    });
+
+    it.each(['cash', 'bank'] as const)(
+      'stay an expense of their account (%s deleted)',
+      async (name) => {
+        const { alice, fees } = await aTransferWithFees();
+        await remove(alice.headers, `accounts/${alice[name].id}`);
+
+        const expenses = (await list(alice.headers)).filter(({ type }) => type === 'expense');
+
+        expect(expenses).toEqual(name === 'cash' ? [] : [fees]);
+      },
+    );
   });
 
   describe('when an account is deleted', () => {

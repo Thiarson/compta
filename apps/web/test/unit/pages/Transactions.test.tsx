@@ -662,6 +662,46 @@ describe('Debts, transfers and opening balances', () => {
     expect(within(row('Transfer')).getAllByRole('button')).toHaveLength(2);
   });
 
+  const fee = { categoryId: 'c1', amount: 200, description: 'Fees' };
+  const moved = { ...transfer('m1', 'a1', 'a2', 1000), lines: [fee] };
+  const transferFee: AllTransactionResponse[number] = {
+    ...tx('m1', 'a1', 'expense', 200, 'Transfer', '2025-06-15'),
+    lines: [fee],
+    isTransferFee: true,
+  };
+
+  it('count the fees of a transfer as spent, in their category', async () => {
+    const { user } = await renderTransactions([moved, transferFee]);
+    expect(names()).toEqual(['Transfer', 'Transfer: Fees']);
+    expect(row('Transfer: Fees')).toHaveTextContent('Food');
+    expect(figure('Money out')).toHaveTextContent('−200 Ar');
+    expect(within(row('Transfer: Fees')).queryByRole('button')).toBeNull();
+
+    await chooseType(user, 'Transfers');
+    await waitFor(() => expect(names()).toHaveLength(2));
+    await chooseType(user, 'Expenses');
+    await waitFor(() => expect(names()).toEqual(['Transfer: Fees']));
+    await chooseType(user, 'All');
+    await pick(user, 'Category', 'Food');
+    await waitFor(() => expect(names()).toEqual(['Transfer: Fees']));
+  });
+
+  it('edits the fees of a transfer', async () => {
+    const { user, store } = await renderTransactions([moved, transferFee]);
+
+    const form = await openEditDialog(user, 'Transfer');
+    expect(form.amount).toHaveDisplayValue(/^1\s000$/);
+    const line = within(within(form.dialog).getByRole('group', { name: 'Line 2' }));
+    await user.clear(line.getByLabelText('Amount (Ar)'));
+    await user.type(line.getByLabelText('Amount (Ar)'), '300');
+    await user.click(form.save);
+
+    await closed();
+    expect(store.put).toMatchObject([
+      { id: 'm1', body: { amount: 1000, lines: [{ ...fee, amount: 300 }] } },
+    ]);
+  });
+
   it('edits a transfer, which cannot become an income or expense', async () => {
     const { user, store } = await renderTransactions([transfer('m1', 'a2', 'a1', 500)]);
 
@@ -685,6 +725,7 @@ describe('Debts, transfers and opening balances', () => {
           accountId: 'a2',
           toAccountId: 'a1',
           amount: 650,
+          lines: [],
           description: 'Transfer',
           date: '2025-06-15',
         },

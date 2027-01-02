@@ -19,13 +19,9 @@ function isInAccount(row: TransactionRow): row is TransactionRow & { accountId: 
   return row.accountId !== null;
 }
 
-const transferFields = {
-  type: 'transfer',
-  activityId: null,
-  lines: [] as TransactionLine[],
-} as const;
+const transferFields = { type: 'transfer', activityId: null } as const;
 
-/** A repayment and its interest have the same id, but stay apart. */
+/** A repayment and its interest, or a transfer and its fees, have the same id but stay apart. */
 function groupLines(rows: (TransactionRow & { accountId: string })[]) {
   const transactions = new Map<string, (typeof rows)[number] & { lines: TransactionLine[] }>();
 
@@ -42,6 +38,7 @@ function groupLines(rows: (TransactionRow & { accountId: string })[]) {
     } else {
       transactions.set(key, { ...row, lines });
     }
+    if (row.isTransferFee) transactions.get(`${row.id}-transfer`)?.lines.push(...lines);
   }
   return [...transactions.values()];
 }

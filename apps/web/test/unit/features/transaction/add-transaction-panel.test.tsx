@@ -384,8 +384,32 @@ describe('Adding a transfer', () => {
         accountId: 'a1',
         toAccountId: 'a3',
         amount: 2500,
+        lines: [],
         description: 'Transfer',
         date: '2025-06-15',
+      },
+    ]);
+  });
+
+  it('takes its fees on top, which are spent', async () => {
+    const { user, panel, amount, store } = await setup();
+    await choose(user, panel, 'Transaction type', 'Transfer');
+    await user.type(amount, '1000');
+    await user.click(panel.getByRole('button', { name: 'Add a line' }));
+    const line = within(panel.getByRole('group', { name: 'Line 2' }));
+    await user.type(line.getByLabelText('Amount (Ar)'), '200');
+    await user.type(line.getByLabelText('What it is for (optional)'), 'Fees');
+
+    expect(plain(panel.getByText(/^Total/))).toBe('Total 1 200 Ar');
+    expect(plain(await panel.findByText(/will be free/))).toBe('106 299 Ar will be free to spend.');
+    await user.click(panel.getByRole('button', { name: 'Add transfer' }));
+
+    await closed();
+    expect(store.posted).toMatchObject([
+      {
+        type: 'transfer',
+        amount: 1000,
+        lines: [{ categoryId: null, amount: 200, description: 'Fees' }],
       },
     ]);
   });

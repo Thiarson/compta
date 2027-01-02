@@ -42,8 +42,9 @@ export function isIncomeOrExpense({ type }: Pick<Transaction, 'type'>) {
   return type === 'income' || type === 'expense';
 }
 
-// The interest paid on a debt is an expense, but belongs with the debt too.
-export function isOfType({ type, debtId }: Transaction, filter: TypeFilter) {
+// The interest paid on a debt is an expense, but belongs with the debt too. So do transfer fees.
+export function isOfType({ type, debtId, isTransferFee }: Transaction, filter: TypeFilter) {
+  if (filter === 'transfer' && isTransferFee) return true;
   if (filter === 'debt') return type === 'debt' || debtId !== undefined;
   return filter === 'all' || type === filter;
 }
@@ -76,19 +77,26 @@ export function signedAmount({ type, toAccountId, amount }: Transaction, account
   return isMoneyOut ? -amount : amount;
 }
 
-export function transactionTitle({ type, description }: Transaction) {
-  return type === 'opening' ? m.opening_balance() : (description ?? '');
+export function transactionTitle({ type, description, isTransferFee, lines }: Transaction) {
+  if (type === 'opening') return m.opening_balance();
+  if (!isTransferFee) return description ?? '';
+
+  const fees = lines.map((line) => line.description).filter(Boolean);
+  return [description, fees.join(', ')].filter(Boolean).join(': ');
 }
 
 const categoryName = (categories: Category[], categoryId: string | null) =>
   categories.find(({ id }) => id === categoryId)?.name;
 
-export function categoryNames({ lines }: Transaction, categories: Category[]) {
+export function categoryNames(transaction: Transaction, categories: Category[]) {
+  if (!isIncomeOrExpense(transaction)) return [];
+  const { lines } = transaction;
   return [...new Set(lines.map(({ categoryId }) => categoryName(categories, categoryId)))];
 }
 
-export function extraLinesLabel({ lines }: Transaction, categories: Category[]) {
-  if (lines.length < 2) return null;
+export function extraLinesLabel(transaction: Transaction, categories: Category[]) {
+  const { lines, isTransferFee } = transaction;
+  if (!isIncomeOrExpense(transaction) || isTransferFee || lines.length < 2) return null;
 
   const details = lines.slice(1).map(({ categoryId, amount, description }) => {
     const name = description ?? categoryName(categories, categoryId) ?? m.category_uncategorized();
@@ -112,13 +120,14 @@ export function accountLabel(transaction: Transaction, accounts: Account[]) {
   return name ?? m.debt_kind_paid_for_me();
 }
 
-// An opening balance is changed with its account, a debt and its interest from the debts page, and a
-// deleted account keeps its transfers.
+// An opening balance is changed with its account, a debt and its interest from the debts page, fees
+// with their transfer, and a deleted account keeps its transfers.
 export function isEditable(
   transaction: Transaction,
   accounts: Account[],
 ): transaction is EditableTransaction {
-  if (transaction.type === 'opening' || transaction.debtId) return false;
+  if (transaction.type === 'opening' || transaction.debtId || transaction.isTransferFee)
+    return false;
   if (transaction.type !== 'transfer') return true;
 
   const isActive = (accountId?: string) => accounts.some(({ id }) => id === accountId);

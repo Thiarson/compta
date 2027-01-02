@@ -73,18 +73,18 @@ describe('transactions.service', () => {
     );
   });
 
-  it('returns a saved transfer as a transaction without lines or activity', async () => {
+  it('returns a saved transfer as a transaction without activity', async () => {
     const transfer = {
       accountId: 'account-1',
       toAccountId: 'account-2',
       amount: 1000,
+      lines: [{ categoryId: null, amount: 200, description: 'Fees' }],
       description: 'Savings',
       date: '2026-01-15',
     };
     const saved = {
       ...transfer,
       type: 'transfer',
-      lines: [],
       activityId: null,
       id: TRANSACTION_ID,
       createdAt: entry.createdAt,

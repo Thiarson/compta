@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { accounts, entryLines, journalEntries } from '@compta/db';
 import { linesOn } from '../ledger/ledger.queries.js';
 
@@ -9,11 +9,13 @@ export function buildTransactionsRepository(db: Database['db']) {
   return {
     /**
      * One row per line that isn't on a wallet, so a repayment with interest gives two. A transfer
-     * is read once, from the wallet it leaves. An expense paid by someone else has no wallet,
-     * and a debt older than the records is left out, since no money moved.
+     * is read once, from the wallet it leaves, and its fees are expenses of that wallet. An expense
+     * paid by someone else has no wallet, and a debt older than the records is left out, since no
+     * money moved.
      */
     async getAllTransactionsByUserId(userId: string) {
       const wallet = linesOn(db, 'wallet', 'wallet');
+      const destination = linesOn(db, 'wallet', 'destination');
       const debt = linesOn(db, 'debt', 'debt');
       const opening = linesOn(db, 'opening', 'opening');
 
@@ -28,6 +30,7 @@ export function buildTransactionsRepository(db: Database['db']) {
           >`CASE WHEN ${accounts.purpose} = 'wallet' THEN ${accounts.id} END`,
           otherAccountName: accounts.name,
           isOtherAccountActive: accounts.isActive,
+          isTransferFee: sql<boolean>`${destination.lineId} IS NOT NULL`,
           debtId: debt.accountId,
           // the built-in "uncategorized" accounts are never exposed
           categoryId: sql<
@@ -53,7 +56,19 @@ export function buildTransactionsRepository(db: Database['db']) {
         .innerJoin(accounts, eq(accounts.id, entryLines.accountId))
         .leftJoin(
           wallet,
-          and(eq(wallet.entryId, journalEntries.id), ne(wallet.lineId, entryLines.id)),
+          and(
+            eq(wallet.entryId, journalEntries.id),
+            ne(wallet.lineId, entryLines.id),
+            or(ne(accounts.type, 'expense'), lt(wallet.amount, 0)),
+          ),
+        )
+        .leftJoin(
+          destination,
+          and(
+            eq(destination.entryId, journalEntries.id),
+            eq(accounts.type, 'expense'),
+            gt(destination.amount, 0),
+          ),
         )
         .leftJoin(debt, eq(debt.entryId, journalEntries.id))
         .leftJoin(opening, eq(opening.entryId, journalEntries.id))

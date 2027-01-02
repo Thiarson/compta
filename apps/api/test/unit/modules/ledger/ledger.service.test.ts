@@ -219,6 +219,7 @@ describe('ledger.service', () => {
       accountId: WALLET_ID,
       toAccountId: 'wallet-2',
       amount: 1000,
+      lines: [],
       ...details,
     };
     const transferLines = [

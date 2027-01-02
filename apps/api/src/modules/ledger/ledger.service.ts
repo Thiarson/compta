@@ -105,13 +105,24 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
   async function createTransferLines(
     userId: string,
     entryId: string,
-    { accountId, toAccountId, amount }: AddTransferBody,
+    feeAccountIds: string[],
+    { accountId, toAccountId, amount, lines }: AddTransferBody,
     tx: DbTransaction,
   ) {
+    const fees = lines.reduce((sum, line) => sum + line.amount, 0);
+
     await ledgerRepository.createLines(
       [
-        { userId, entryId, accountId, amount: -amount },
+        { userId, entryId, accountId, amount: -amount - fees },
         { userId, entryId, accountId: toAccountId, amount },
+        ...lines.map((line, index) => ({
+          userId,
+          entryId,
+          accountId: feeAccountIds[index],
+          amount: line.amount,
+          description: line.description,
+          position: index + 1,
+        })),
       ],
       tx,
     );
@@ -205,9 +216,10 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
 
       return await db.transaction(async (tx) => {
         await lockTransferWallets(userId, data, tx);
+        const feeIds = await findLineAccounts(userId, null, { ...data, type: 'expense' }, tx);
 
         const entry = await ledgerRepository.createEntry({ userId, date, description }, tx);
-        await createTransferLines(userId, entry.id, data, tx);
+        await createTransferLines(userId, entry.id, feeIds, data, tx);
 
         return entry;
       });
@@ -229,8 +241,9 @@ export function buildLedgerService(db: Database['db'], ledgerRepository: LedgerR
           throw new NotFoundError('Transaction not found', 'TRANSACTION_NOT_FOUND');
         }
 
+        const feeIds = await findLineAccounts(userId, entry.id, { ...data, type: 'expense' }, tx);
         await ledgerRepository.deleteLines(entry.id, tx);
-        await createTransferLines(userId, entry.id, data, tx);
+        await createTransferLines(userId, entry.id, feeIds, data, tx);
 
         return entry;
       });

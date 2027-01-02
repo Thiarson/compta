@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { DiscardDialog } from '@/components/ui/discard-dialog';
 import { FieldError } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { sumAmounts } from '@/features/budget/budget.utils';
 import { TransactionFields } from '@/features/transaction/components/transaction-fields';
 import { useAddTransactionForm } from '@/features/transaction/hooks/use-add-transaction-form';
 import { useTransactionEffect } from '@/features/transaction/hooks/use-transaction-effect';
@@ -64,13 +65,15 @@ function AddTransactionForm({
   addAnother,
   onClose,
 }: ReturnType<typeof useAddTransactionForm> & { onClose: () => void }) {
+  const spent = fields.type === 'transfer' ? fields.extras : [fields, ...fields.extras];
+  const spentLines = spent.map(({ categoryId, amount }) => ({
+    categoryId,
+    amount: parseAmount(amount) ?? 0,
+  }));
   const effect = useTransactionEffect({
     ...fields,
-    amount: fields.total,
-    lines: [fields, ...fields.extras].map(({ categoryId, amount }) => ({
-      categoryId,
-      amount: parseAmount(amount) ?? 0,
-    })),
+    amount: fields.type === 'transfer' ? sumAmounts(spentLines) : fields.total,
+    lines: spentLines,
   });
 
   return (

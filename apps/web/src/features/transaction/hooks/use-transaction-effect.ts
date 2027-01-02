@@ -33,13 +33,13 @@ export function useTransactionEffect({
   const budget = useMonthBudget(month);
   const report = useActivityReport(month).data;
 
-  if (type === 'transfer') return m.effect_transfer();
+  if (type === 'transfer' && !amount) return m.effect_transfer();
   if (amount === null) return null;
 
   const isThisMonth = date.startsWith(month);
   const signed = type === 'income' ? amount : -amount;
 
-  const activity = activities.find(({ id }) => id === activityId);
+  const activity = type !== 'transfer' && activities.find(({ id }) => id === activityId);
   if (activity) {
     if (!report || !isThisMonth) return null;
     const lines = report.filter((line) => line.activityId === activity.id);
@@ -59,7 +59,7 @@ export function useTransactionEffect({
 
   for (const { categoryId, limit, spent } of budget.spending.planned) {
     const own = lines.filter((line) => line.categoryId === categoryId);
-    if (type !== 'expense' || !isThisMonth || own.length === 0) continue;
+    if (type === 'income' || !isThisMonth || own.length === 0) continue;
 
     const left = limit - spent - sumAmounts(own);
     const inputs = {

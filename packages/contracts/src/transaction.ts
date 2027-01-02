@@ -19,10 +19,11 @@ const transactionSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   accountId: Type.String({ format: 'uuid' }),
   toAccountId: Type.Optional(Type.String({ format: 'uuid' })), // transfers only
+  isTransferFee: Type.Optional(Type.Boolean()),
   debtId: Type.Optional(Type.String({ format: 'uuid' })), // a debt, or the interest paid on it
   activityId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
   type: Type.Union(listedTypes.map((type) => Type.Literal(type))),
-  lines: Type.Array(transactionLineSchema), // empty unless income or expense
+  lines: Type.Array(transactionLineSchema), // for a transfer, its fees, also listed as an expense
   amount: Type.Number(), // only negative for a debt that takes money out, or an overdrawn opening balance
   description: Type.Union([Type.String(), Type.Null()]),
   date: Type.String({ format: 'date' }),
@@ -122,7 +123,11 @@ export const addTransferBodySchema = Type.Object(
       format: 'uuid',
       errorMessage: { format: 'Invalid destination account id' },
     }),
-    amount: amountSchema,
+    amount: amountSchema, // what arrives: the fees are taken on top
+    lines: Type.Array(addTransactionLineSchema, {
+      maxItems: MAX_LINES,
+      errorMessage: { maxItems: 'Too many lines' },
+    }),
     description: descriptionSchema,
     date: dateSchema,
   },
@@ -132,6 +137,7 @@ export const addTransferBodySchema = Type.Object(
         accountId: 'Account id is required',
         toAccountId: 'Destination account id is required',
         amount: 'Amount is required',
+        lines: 'Lines are required',
         description: 'Description is required',
         date: 'Date is required',
       },

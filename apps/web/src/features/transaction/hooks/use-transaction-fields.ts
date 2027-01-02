@@ -51,18 +51,22 @@ export function useTransactionFields({
   transaction?: EditableTransaction | null;
   defaultType?: TransactionFormType;
 }) {
+  const [mainLine, extraLines] =
+    transaction?.type === 'transfer'
+      ? [undefined, transaction.lines]
+      : [transaction?.lines[0], transaction?.lines.slice(1) ?? []];
   const [type, setType] = useState<TransactionFormType>(transaction?.type ?? defaultType);
   const [accountId, setAccountId] = useState(transaction?.accountId ?? defaultAccountId);
   const [toAccountId, setToAccountId] = useState(
     transaction?.toAccountId ?? otherAccountId(accounts, defaultAccountId),
   );
-  const [categoryId, setCategoryId] = useState(transaction?.lines[0]?.categoryId ?? null);
+  const [categoryId, setCategoryId] = useState(mainLine?.categoryId ?? null);
   const [activityId, setActivityId] = useState(transaction?.activityId ?? null);
   const [amount, setAmount] = useState(
-    transaction ? String(transaction.lines[0]?.amount ?? transaction.amount) : '',
+    transaction ? String(mainLine?.amount ?? transaction.amount) : '',
   );
   const [extras, setExtras] = useState<ExtraLine[]>(() =>
-    (transaction?.lines ?? []).slice(1).map((line, key) => ({
+    extraLines.map((line, key) => ({
       key,
       categoryId: line.categoryId,
       amount: String(line.amount),
@@ -76,8 +80,7 @@ export function useTransactionFields({
   const parsedAmount = parseAmount(amount);
   const trimmedDescription = description.trim();
   const isDescriptionValid = isTextValid(description);
-  const extraLines = type === 'transfer' ? [] : extras;
-  const areExtrasValid = extraLines.every(
+  const areExtrasValid = extras.every(
     (line) => parseAmount(line.amount) !== null && isTextValid(line.description),
   );
   const isValid = parsedAmount !== null && isDescriptionValid && areExtrasValid;
@@ -85,12 +88,12 @@ export function useTransactionFields({
   const total =
     parsedAmount === null
       ? null
-      : extraLines.reduce((sum, line) => sum + (parseAmount(line.amount) ?? 0), parsedAmount);
+      : extras.reduce((sum, line) => sum + (parseAmount(line.amount) ?? 0), parsedAmount);
 
   // An archived category or activity is only offered to the transaction that already has it.
   const availableCategories = categories.filter(
     (category) =>
-      category.type === type &&
+      category.type === (type === 'income' ? 'income' : 'expense') &&
       (!category.isArchived ||
         transaction?.lines.some(({ categoryId }) => categoryId === category.id)),
   );
@@ -159,17 +162,17 @@ export function useTransactionFields({
       date,
       description: trimmedDescription || category?.name || defaultDescriptions[type](),
     };
+    const lines = extras.map((line) => ({
+      categoryId: line.categoryId,
+      amount: parseAmount(line.amount)!,
+      description: line.description.trim() || null,
+    }));
     if (type === 'transfer') {
-      return toAccountId && { type, accountId, toAccountId, amount: parsedAmount, ...values };
+      return (
+        toAccountId && { type, accountId, toAccountId, amount: parsedAmount, lines, ...values }
+      );
     }
-    const lines = [
-      { categoryId, amount: parsedAmount, description: null },
-      ...extras.map((line) => ({
-        categoryId: line.categoryId,
-        amount: parseAmount(line.amount)!,
-        description: line.description.trim() || null,
-      })),
-    ];
+    lines.unshift({ categoryId, amount: parsedAmount, description: null });
     return { type, accountId, activityId, lines, ...values };
   }
 
@@ -191,7 +194,7 @@ export function useTransactionFields({
       setActivityId,
       amount,
       setAmount,
-      extras: extraLines,
+      extras,
       canAddExtra: extras.length < MAX_LINES - 1,
       addExtra,
       changeExtra,
